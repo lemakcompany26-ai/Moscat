@@ -1,0 +1,4 @@
+
+import React from "react";
+import InnerPage from "../components/InnerPage";
+export default function AdminDashboard(){return <InnerPage title="Admin Dashboard" desc="MOSCAT platform administration preview."><div className="mos-admin-grid">{[["Users","—"],["Transactions","—"],["Service orders","—"],["Wallet volume","₦0.00"]].map(([a,b])=><article className="mos-content-card" key={a}><small>{a}</small><h2>{b}</h2><span>Backend data pending</span></article>)}</div><div className="mos-content-card"><h2>Administration</h2><p>Manage platform users, transactions, service availability and system settings after secure admin authentication is connected.</p><div className="mos-admin-links"><a href="/admin/users">Manage users</a><a href="/admin/transactions">Transactions</a><a href="/admin/services">Services</a><a href="/admin/settings">Settings</a></div></div></InnerPage>}
