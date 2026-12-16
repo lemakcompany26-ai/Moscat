@@ -1,252 +1,265 @@
 
-import {useState} from 'react';
-import {Routes,Route,Navigate} from 'react-router-dom';
+import React from "react";
+import {Link} from "react-router-dom";
+import ServicesPage from "./pages/ServicesPage";
+import ServicePage from "./pages/ServicePage";
+import Dashboard from "./pages/Dashboard";
 import {
- Home,History,ShoppingCart,Settings,Grid2X2,Mail,
- Smartphone,Shield,Plane,Wallet,Headphones,Menu,X,
- Search,Copy,Sun,UserRound
-} from 'lucide-react';
+ Menu,X,ArrowRight,ArrowUpRight,ShieldCheck,
+ Smartphone,Mail,Globe,Wifi,CreditCard,Code2,
+ CalendarDays,Wallet,Zap,CheckCircle2,Clock,
+ Copy,Headphones,ChevronRight,Activity,Lock,
+ Plane,Signal,Server
+} from "lucide-react";
+import {useState} from "react";
 
 const services=[
- ['SMS OTP','Receive verification codes',Smartphone],
- ['EMAIL OTP','Temporary email inboxes',Mail],
- ['RENT NUMBER','Rent numbers for longer use',Smartphone],
- ['PROXIES','Private proxy services',Shield],
- ['TRAVEL eSIMS','Stay connected while travelling',Plane],
- ['VIRTUAL CARDS','Virtual payment cards',Wallet]
+ {name:"SMS OTP",desc:"Receive verification codes using virtual numbers.",icon:Smartphone,tag:"190+ Countries",url:"/sms"},
+ {name:"Email OTP",desc:"Temporary email inboxes for online verification.",icon:Mail,tag:"Instant Inbox",url:"/email-otp"},
+ {name:"Number Rentals",desc:"Rent virtual numbers for weeks or months.",icon:CalendarDays,tag:"Long-term Access",url:"/rentals"},
+ {name:"Residential Proxies",desc:"Private residential IP connections worldwide.",icon:Globe,tag:"Global Locations",url:"/proxies"},
+ {name:"Travel eSIMs",desc:"Stay connected with international data plans.",icon:Wifi,tag:"220+ Destinations",url:"/esim"},
+ {name:"Virtual USD Cards",desc:"Virtual payment cards for supported customers.",icon:CreditCard,tag:"Nigeria Availability",url:"/cards"},
+ {name:"Airtime & Data",desc:"Recharge supported Nigerian mobile networks.",icon:Zap,tag:"Nigeria",url:"/airtime"},
+ {name:"Bill Payments",desc:"Pay supported utility and subscription bills.",icon:Wallet,tag:"Nigeria",url:"/bills"},
+ {name:"Developer API",desc:"Connect digital services to your application.",icon:Code2,tag:"For Developers",url:"/developer"}
 ];
 
-function App(){
- const [tab,setTab]=useState('Home');
- const [menu,setMenu]=useState(false);
+const features=[
+ ["Fast OTP Delivery","Receive verification messages through supported providers.",Signal],
+ ["One Wallet","Manage supported digital service purchases in one place.",Wallet],
+ ["Global Services","Explore supported destinations and digital products.",Globe],
+ ["Secure Platform","Account protection and monitored transactions.",ShieldCheck]
+];
 
- return <div className="app-shell">
-  <header className="topbar">
-   <button className="icon-btn mobile-menu"
-    onClick={()=>setMenu(!menu)}>
-    {menu?<X/>:<Menu/>}
-   </button>
-
-   <div className="brand-mark">
-    M<span>OSCAT</span>
+function DashboardPreview(){
+ return <div className="preview-wrap">
+  <div className="preview-glow"/>
+  <div className="preview-window">
+   <div className="preview-top">
+    <div className="preview-brand"><span/> MOSCAT</div>
+    <div className="preview-dots"><i/><i/><i/></div>
    </div>
-
-   <div className="top-actions">
-    <button className="icon-btn"><Sun/></button>
-    <button className="icon-btn"><Headphones/></button>
-    <div className="avatar">M</div>
+   <div className="preview-body">
+    <aside className="preview-side">
+     <div className="side-active"><Activity/> Overview</div>
+     <div><Smartphone/> SMS OTP</div>
+     <div><Mail/> Email OTP</div>
+     <div><Globe/> Proxies</div>
+     <div><Wallet/> Wallet</div>
+     <div><SettingsIcon/> Settings</div>
+    </aside>
+    <div className="preview-main">
+     <div className="preview-heading">
+      <div><small>WELCOME BACK</small><h3>Your dashboard</h3></div>
+      <div className="preview-avatar">M</div>
+     </div>
+     <div className="preview-balance">
+      <div><small>WALLET BALANCE</small><h2>₦25,000.00</h2><span>Demo preview</span></div>
+      <div className="wallet-symbol"><Wallet/></div>
+     </div>
+     <div className="preview-stats">
+      <div><Smartphone/><b>12</b><small>Orders</small></div>
+      <div><Signal/><b>08</b><small>Active numbers</small></div>
+      <div><CheckCircle2/><b>10</b><small>Completed</small></div>
+     </div>
+     <div className="preview-label">RECENT ACTIVITY</div>
+     <div className="preview-transaction">
+      <div className="transaction-icon"><Smartphone/></div>
+      <div><b>SMS Verification</b><small>Demo transaction</small></div>
+      <strong>₦1,500</strong>
+     </div>
+     <div className="preview-transaction">
+      <div className="transaction-icon"><Mail/></div>
+      <div><b>Email OTP</b><small>Demo transaction</small></div>
+      <strong>₦800</strong>
+     </div>
+    </div>
    </div>
-  </header>
-
-  <main className="main-content">
-   <Routes>
-    <Route path="/" element={<Dashboard/>}/>
-    <Route path="/history" element={
-     <SimplePage title="Transaction History"
-      subtitle="Review your wallet activity and purchases."/>
-    }/>
-    <Route path="/orders" element={
-     <SimplePage title="My Orders"
-      subtitle="Track your active and completed orders."/>
-    }/>
-    <Route path="/settings" element={
-     <SimplePage title="Settings"
-      subtitle="Manage your MOSCAT account."/>
-    }/>
-    <Route path="/sms" element={
-     <ServicePage title="SMS OTP"
-      subtitle="Choose a service to receive verification."/>
-    }/>
-    <Route path="/email" element={
-     <ServicePage title="Email OTP"
-      subtitle="Choose an email domain and purchase."/>
-    }/>
-    <Route path="/rent" element={
-     <ServicePage title="Rent Number"
-      subtitle="Choose a country and rental service."/>
-    }/>
-    <Route path="*" element={<Navigate to="/" replace/>}/>
-   </Routes>
-  </main>
-
-  <nav className="bottom-nav">
-   {[
-    ['Home',Home,'/'],
-    ['History',History,'/history'],
-    ['',Grid2X2,'/'],
-    ['Orders',ShoppingCart,'/orders'],
-    ['Settings',Settings,'/settings']
-   ].map(([label,Icon,path],i)=>
-    <button key={i}
-     className={(tab===label?'active ':'')+
-      (i===2?'nav-center':'')}
-     onClick={()=>{
-      setTab(label||'Home');
-      window.location.href=path;
-     }}>
-     <Icon/>
-     <small>{label||'Services'}</small>
-    </button>
-   )}
-  </nav>
+  </div>
+  <div className="floating-card float-one">
+   <span className="float-icon"><CheckCircle2/></span>
+   <div><b>OTP Received</b><small>Verification complete</small></div>
+  </div>
+  <div className="floating-card float-two">
+   <span className="float-icon"><Wallet/></span>
+   <div><b>Wallet Active</b><small>Manage your funds</small></div>
+  </div>
  </div>;
 }
 
-function Dashboard(){
- return <>
-  <section className="welcome">
-   <div className="welcome-row">
-    <div>
-     <p className="eyebrow">GOOD EVENING</p>
-     <h2>@moscat_user</h2>
-    </div>
-    <div className="avatar large">M</div>
-   </div>
+function SettingsIcon(){return <Lock size={15}/>}
 
-   <div className="account-chip">
-    MOSCAT Wallet
-    <b>•••• ••••</b>
-    <Copy size={17}/>
+function Header(){
+ const [open,setOpen]=useState(false);
+ return <header className="mos-header">
+  <div className="nav-inner">
+   <Link to="/" className="mos-logo"><span>M</span> MOSCAT</Link>
+   <nav className={open?"nav-links show":"nav-links"}>
+    <a href="#home" onClick={()=>setOpen(false)}>Home</a>
+    <a href="#services" onClick={()=>setOpen(false)}>Services</a>
+    <a href="#features" onClick={()=>setOpen(false)}>Features</a>
+    <a href="#about" onClick={()=>setOpen(false)}>About</a>
+    <Link to="/login" className="mobile-login">Login</Link>
+    <Link to="/register" className="mobile-register">Create Account</Link>
+   </nav>
+   <div className="nav-actions">
+    <Link to="/login" className="login-link">Login</Link>
+    <Link to="/register" className="nav-cta">Get Started <ArrowUpRight size={16}/></Link>
    </div>
-
-   <div className="balance-row">
-    <div>
-     <p className="muted">Available Balance</p>
-     <h1>₦0.00</h1>
-    </div>
-    <button className="outline-btn">
-     <Wallet size={18}/> Fund Wallet
-    </button>
-   </div>
-  </section>
-
-  <section className="service-panel">
-   <div className="service-grid">
-    {services.map(([name,desc,Icon])=>
-     <a className="service-tile"
-      href={
-       name==='SMS OTP'?'/sms':
-       name==='EMAIL OTP'?'/email':
-       name==='RENT NUMBER'?'/rent':'#'
-      }
-      key={name}>
-      <span className="service-icon">
-       <Icon/>
-      </span>
-      <b>{name}</b>
-      <small>{desc}</small>
-     </a>
-    )}
-   </div>
-  </section>
-
-  <section className="section-head">
-   <div>
-    <p className="eyebrow">YOUR ACCOUNT</p>
-    <h3>Quick overview</h3>
-   </div>
-   <span className="live-dot">● READY</span>
-  </section>
-
-  <div className="overview-grid">
-   <div className="overview-card">
-    <span>Wallet balance</span>
-    <strong>₦0.00</strong>
-    <small>Available to spend</small>
-   </div>
-   <div className="overview-card">
-    <span>Active orders</span>
-    <strong>0</strong>
-    <small>Orders in progress</small>
-   </div>
+   <button className="menu-toggle" onClick={()=>setOpen(!open)} aria-label="Toggle menu">
+    {open?<X/>:<Menu/>}
+   </button>
   </div>
-
-  <section className="section-head activity-head">
-   <div>
-    <p className="eyebrow">RECENT ACTIVITY</p>
-    <h3>Latest transactions</h3>
-   </div>
-   <a href="/history">VIEW ALL</a>
-  </section>
-
-  <div className="empty-state">
-   <div className="empty-icon"><History/></div>
-   <b>No transactions yet</b>
-   <p>Your purchases and wallet activity will appear here.</p>
-  </div>
- </>;
+ </header>;
 }
 
-function ServicePage({title,subtitle}){
- const [search,setSearch]=useState('');
-
- const items=[
-  'WhatsApp','TikTok','Snapchat','Instagram',
-  'Google','Telegram','Facebook'
- ];
-
- const prices=[3650,2120,2090,2165,2750,1800,2300];
-
- const filtered=items.filter(x=>
-  x.toLowerCase().includes(search.toLowerCase())
- );
-
- return <>
-  <div className="page-heading">
-   <a href="/">‹</a>
-   <div>
-    <h2>{title}</h2>
-    <p>{subtitle}</p>
+function Hero(){
+ return <section className="hero" id="home">
+  <div className="hero-grid"/>
+  <div className="hero-content">
+   <div className="hero-pill"><span/> YOUR DIGITAL SERVICES PLATFORM</div>
+   <h1>Everything digital.<br/><span>One powerful platform.</span></h1>
+   <p className="hero-description">
+    Access virtual numbers, SMS verification, email OTP,
+    residential proxies, travel eSIMs and more — all from
+    one simple MOSCAT account.
+   </p>
+   <div className="hero-buttons">
+    <Link to="/register" className="primary-button">Create Free Account <ArrowRight size={18}/></Link>
+    <a href="#services" className="secondary-button">Explore Services <ChevronRight size={18}/></a>
+   </div>
+   <div className="hero-trust">
+    <ShieldCheck size={17}/>
+    <span>Secure account</span>
+    <i/>
+    <Globe size={17}/>
+    <span>Global services</span>
+    <i/>
+    <Zap size={17}/>
+    <span>Simple experience</span>
    </div>
   </div>
-
-  <button className="primary-btn full">
-   <Smartphone size={18}/>
-   MY {title==='Email OTP'?'EMAILS':'NUMBERS'}
-  </button>
-
-  <div className="search-box">
-   <Search/>
-   <input
-    value={search}
-    onChange={e=>setSearch(e.target.value)}
-    placeholder="Search services..."
-   />
+  <DashboardPreview/>
+  <div className="hero-bottom">
+   <div><b>ONE ACCOUNT</b><span>Multiple digital services</span></div>
+   <div><b>GLOBAL REACH</b><span>Supported countries</span></div>
+   <div><b>ONE DASHBOARD</b><span>Manage your activity</span></div>
   </div>
+ </section>;
+}
 
-  {filtered.map(x=>{
-   const i=items.indexOf(x);
-   return <div className="list-row" key={x}>
-    <div className="service-icon"><Smartphone/></div>
-    <div className="row-copy">
-     <b>{x}</b>
-     <small>{title} verification</small>
+function Services(){
+ return <section className="services-section section-space" id="services">
+  <div className="section-heading">
+   <span className="section-tag">WHAT MOSCAT OFFERS</span>
+   <h2>Explore our <span>digital services</span></h2>
+   <p>Everything you need to access digital services from one convenient platform.</p>
+  </div>
+  <div className="services-grid">
+   {services.map(({name,desc,icon:Icon,tag,url},i)=>
+    <Link to="/register" className="service-card" key={name}>
+     <div className="service-card-top">
+      <div className="service-icon"><Icon/></div>
+      <ArrowUpRight className="service-arrow"/>
+     </div>
+     <h3>{name}</h3>
+     <p>{desc}</p>
+     <div className="service-card-bottom">
+      <span>{tag}</span><ChevronRight size={16}/>
+     </div>
+    </Link>
+   )}
+  </div>
+  <div className="services-bottom">
+   <span>More services and destinations will be added as providers become available.</span>
+   <Link to="/register">Get started <ArrowRight size={16}/></Link>
+  </div>
+ </section>;
+}
+
+function FeatureSection(){
+ return <section className="features-section section-space" id="features">
+  <div className="section-heading">
+   <span className="section-tag">WHY MOSCAT</span>
+   <h2>One platform.<br/><span>More possibilities.</span></h2>
+   <p>A straightforward experience for managing your digital services.</p>
+  </div>
+  <div className="features-grid">
+   {features.map(([name,desc,Icon])=>
+    <div className="feature-card" key={name}>
+     <div className="feature-icon"><Icon/></div>
+     <h3>{name}</h3><p>{desc}</p>
     </div>
-    <strong>
-     ₦{prices[i].toLocaleString('en-NG')}.00
-    </strong>
-    <button className="buy-btn">Buy</button>
-   </div>;
-  })}
- </>;
+   )}
+  </div>
+ </section>;
 }
 
-function SimplePage({title,subtitle}){
- return <>
-  <div className="page-heading">
-   <a href="/">‹</a>
-   <div>
-    <h2>{title}</h2>
-    <p>{subtitle}</p>
+function HowItWorks(){
+ return <section className="how-section section-space" id="about">
+  <div className="section-heading">
+   <span className="section-tag">GETTING STARTED</span>
+   <h2>Start in <span>three simple steps</span></h2>
+   <p>Getting started with MOSCAT is straightforward.</p>
+  </div>
+  <div className="steps-grid">
+   <div className="step-card"><span>01</span><UserIcon/><h3>Create your account</h3><p>Register for your MOSCAT account and complete the required verification.</p></div>
+   <div className="step-card"><span>02</span><Wallet/><h3>Fund your wallet</h3><p>Choose an available payment method and fund your wallet securely.</p></div>
+   <div className="step-card"><span>03</span><ArrowUpRight/><h3>Choose a service</h3><p>Explore available services, select a product and track your order.</p></div>
+  </div>
+ </section>;
+}
+function UserIcon(){return <Lock/>}
+
+function AppDownload(){
+ return <section className="download-section">
+  <div className="download-content">
+   <span className="section-tag">MOSCAT ON THE GO</span>
+   <h2>Your digital services.<br/><span>Wherever you go.</span></h2>
+   <p>Access your MOSCAT account from your phone. Manage services, view orders and stay updated.</p>
+   <Link to="/register" className="primary-button">Get Started <ArrowRight size={18}/></Link>
+  </div>
+  <div className="phone-preview">
+   <div className="phone-camera"/>
+   <div className="phone-logo">M</div>
+   <small>WELCOME TO</small>
+   <h2>MOSCAT</h2>
+   <p>Your digital world, connected.</p>
+   <div className="phone-balance"><small>WALLET BALANCE</small><b>₦••••••</b></div>
+   <div className="phone-shortcuts"><span><Smartphone/></span><span><Mail/></span><span><Globe/></span></div>
+  </div>
+ </section>;
+}
+
+function Footer(){
+ return <footer className="mos-footer">
+  <div className="footer-main">
+   <div className="footer-brand">
+    <Link to="/" className="mos-logo"><span>M</span> MOSCAT</Link>
+    <p>Your digital services platform. One account for multiple digital products and services.</p>
    </div>
+   <div><h4>Platform</h4><a href="#services">Services</a><a href="#features">Features</a><Link to="/register">Create account</Link><Link to="/login">Login</Link></div>
+   <div><h4>Services</h4><Link to="/sms">SMS OTP</Link><Link to="/email-otp">Email OTP</Link><Link to="/rentals">Number rentals</Link><Link to="/proxies">Proxies</Link><Link to="/esim">Travel eSIM</Link></div>
+   <div><h4>More</h4><Link to="/developer">Developer API</Link><Link to="/support">Support</Link><Link to="/privacy">Privacy policy</Link><Link to="/terms">Terms of service</Link></div>
   </div>
-
-  <div className="empty-state">
-   <div className="empty-icon"><UserRound/></div>
-   <b>Nothing to show yet</b>
-   <p>Your {title.toLowerCase()} will appear here.</p>
+  <div className="footer-bottom">
+   <span>© {new Date().getFullYear()} MOSCAT. All rights reserved.</span>
+   <span>Built for a connected digital world.</span>
   </div>
- </>;
+ </footer>;
 }
 
-export default App;
+export default function App(){
+ return <div className="moscat-site">
+  <Header/>
+  <main>
+   <Hero/>
+   <Services/>
+   <FeatureSection/>
+   <HowItWorks/>
+   <AppDownload/>
+  </main>
+  <Footer/>
+ </div>;
+}
