@@ -1,0 +1,4 @@
+
+import React,{useState} from "react";
+import InnerPage from "../components/InnerPage";
+export default function Wallet(){const[amount,setAmount]=useState("");return <InnerPage title="My Wallet" desc="Manage your MOSCAT wallet and funding options."><div className="mos-balance-card"><small>AVAILABLE BALANCE · PREVIEW</small><h2>₦0.00</h2><span>Live balance will appear after account integration.</span></div><div className="mos-content-card"><h2>Fund wallet</h2><label>Amount in naira<input type="number" min="100" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="Enter amount"/></label><button className="mos-primary-btn" onClick={()=>alert("Payment will be enabled after backend integration.")}>Continue to payment</button><p>Payment is not processed in this frontend preview.</p></div></InnerPage>}
