@@ -1,81 +1,127 @@
 
-import React,{useState} from "react";
+import React,{useEffect,useState} from "react";
+import {supabase} from "../lib/supabase";
 import InnerPage from "../components/InnerPage";
+import {Wallet as WalletIcon,ArrowDownLeft,RefreshCw} from "lucide-react";
 
-const account="9022143559";
-const accountName="Moscat intl";
+const money=n=>new Intl.NumberFormat("en-NG",{
+ style:"currency",currency:"NGN"
+}).format(Number(n||0));
 
 export default function Wallet(){
  const [amount,setAmount]=useState("");
+ const [balance,setBalance]=useState(0);
+ const [history,setHistory]=useState([]);
+ const [loading,setLoading]=useState(true);
+ const [paying,setPaying]=useState(false);
  const [notice,setNotice]=useState("");
 
- async function copy(text){
-  try{await navigator.clipboard.writeText(text);setNotice("Copied successfully.");}
-  catch{setNotice("Copy failed. Please select and copy the details manually.");}
+ async function load(){
+  const {data:{user}}=await supabase.auth.getUser();
+  if(!user){setLoading(false);return;}
+  const [w,t]=await Promise.all([
+   supabase.from("wallets").select("balance").eq("user_id",user.id).maybeSingle(),
+   supabase.from("wallet_transactions")
+    .select("id,type,amount,description,status,created_at,reference")
+    .eq("user_id",user.id).order("created_at",{ascending:false}).limit(20)
+  ]);
+  if(w.error)setNotice(w.error.message);
+  else setBalance(Number(w.data?.balance||0));
+  if(!t.error)setHistory(t.data||[]);
+  setLoading(false);
  }
 
- const valid=Number(amount)>=100&&Number.isFinite(Number(amount));
+ useEffect(()=>{
+  load();
+  const params=new URLSearchParams(window.location.search);
+  const reference=params.get("reference");
+  if(reference){
+   setNotice("Checking your Korapay payment...");
+   supabase.functions.invoke("korapay-wallet",{
+    body:{action:"verify",reference}
+   }).then(async({data,error})=>{
+    if(error)setNotice("Payment verification is still pending. Refresh shortly.");
+    else if(data?.status==="successful"){
+     setNotice("Payment confirmed. Your wallet has been credited.");
+     await load();
+    }else setNotice("Payment status: "+(data?.status||"pending"));
+    window.history.replaceState({},document.title,window.location.pathname);
+   });
+  }
+ },[]);
 
- return <InnerPage title="My Wallet" desc="Fund your MOSCAT wallet securely using an online payment gateway or direct bank transfer.">
+ async function fund(e){
+  e.preventDefault();
+  setNotice("");
+  const value=Number(amount);
+  if(!Number.isFinite(value)||value<100){
+   setNotice("Minimum wallet funding is ₦100.");return;
+  }
+  setPaying(true);
+  try{
+   const {data,error}=await supabase.functions.invoke("korapay-wallet",{
+    body:{action:"init",amount:value}
+   });
+   if(error)throw error;
+   if(!data?.checkout_url)throw new Error(data?.error||"Could not start payment.");
+   window.location.assign(data.checkout_url);
+  }catch(e){
+   setNotice(e.message||"Payment initialization failed.");
+   setPaying(false);
+  }
+ }
+
+ return <InnerPage title="My Wallet" desc="Fund your MOSCAT wallet and track your verified transactions.">
   <div className="mos-wallet-balance">
-   <div><small>AVAILABLE WALLET BALANCE</small><h2>Not connected yet</h2><p>Your verified balance will appear here when the wallet ledger is enabled.</p></div>
-   <span>◈</span>
+   <div>
+    <small>AVAILABLE WALLET BALANCE</small>
+    <h2>{loading?"Loading...":money(balance)}</h2>
+    <p>Your balance updates after confirmed payments.</p>
+   </div>
+   <WalletIcon size={35}/>
   </div>
 
-  <div className="mos-content-card">
+  <form className="mos-content-card" onSubmit={fund}>
    <span className="mos-eyebrow">ADD MONEY</span>
-   <h2>Enter funding amount</h2>
+   <h2>Fund your wallet</h2>
    <label>Amount in naira
-    <input type="number" min="100" step="1" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="Minimum ₦100"/>
+    <input type="number" min="100" max="5000000" step="1"
+     value={amount} onChange={e=>setAmount(e.target.value)}
+     placeholder="Enter amount (minimum ₦100)" required/>
    </label>
-   <p className="mos-form-note">Enter the amount you want to add. Your wallet should only be credited after payment verification.</p>
-  </div>
+   <p className="mos-form-note">Payments are credited only after Korapay confirms the transaction.</p>
+   <button className="mos-kora-pay" disabled={paying||!amount||Number(amount)<100}>
+    {paying?"Connecting to Korapay...":"Continue with Korapay"}
+   </button>
+  </form>
 
   <section className="mos-payment-section">
-   <span className="mos-eyebrow">ONLINE PAYMENT</span>
-   <h2>Pay with a gateway</h2>
-   <div className="mos-payment-grid">
-    <article className="mos-payment-card">
-     <div className="mos-payment-logo korapay">K</div>
-     <h3>Korapay</h3><p>Pay securely using the Korapay checkout.</p>
-     <button disabled={!valid} onClick={()=>setNotice("Korapay checkout is awaiting the MOSCAT payment initialization Edge Function.")}>Pay with Korapay</button>
-     <small>Gateway connection pending</small>
-    </article>
-    <article className="mos-payment-card">
-     <div className="mos-payment-logo paystack">P</div>
-     <h3>Paystack</h3><p>Pay securely using the Paystack checkout.</p>
-     <button disabled={!valid} onClick={()=>setNotice("Paystack checkout is awaiting the MOSCAT payment initialization Edge Function.")}>Pay with Paystack</button>
-     <small>Gateway connection pending</small>
-    </article>
+   <span className="mos-eyebrow">OTHER PAYMENT OPTION</span>
+   <h2>Direct bank transfer</h2>
+   <div className="mos-bank-card">
+    <div className="mos-bank-heading"><strong>OPay / PalmPay</strong><span>Manual transfer</span></div>
+    <small>ACCOUNT NUMBER</small>
+    <div className="mos-account-number">9022143559</div>
+    <small>ACCOUNT NAME</small>
+    <strong className="mos-account-name">Moscat intl</strong>
+    <p className="mos-form-note">Manual transfers are not automatically credited. Contact support with your receipt for verification.</p>
    </div>
   </section>
 
   <section className="mos-payment-section">
-   <span className="mos-eyebrow">DIRECT BANK TRANSFER</span>
-   <h2>Transfer to MOSCAT</h2>
-   <p className="mos-form-note">Use either of the following accounts. The account number and account name are the same for both payment apps.</p>
-   <div className="mos-bank-card">
-    <div className="mos-bank-heading"><strong>OPay</strong><span>Direct transfer</span></div>
-    <small>ACCOUNT NUMBER</small>
-    <div className="mos-account-number">{account}<button onClick={()=>copy(account)}>Copy</button></div>
-    <small>ACCOUNT NAME</small><strong className="mos-account-name">{accountName}</strong>
+   <div className="mos-wallet-history-head">
+    <div><span className="mos-eyebrow">YOUR RECORDS</span><h2>Wallet history</h2></div>
+    <button type="button" onClick={()=>{setLoading(true);load();}}><RefreshCw size={17}/> Refresh</button>
    </div>
-   <div className="mos-bank-card">
-    <div className="mos-bank-heading"><strong>PalmPay</strong><span>Direct transfer</span></div>
-    <small>ACCOUNT NUMBER</small>
-    <div className="mos-account-number">{account}<button onClick={()=>copy(account)}>Copy</button></div>
-    <small>ACCOUNT NAME</small><strong className="mos-account-name">{accountName}</strong>
-   </div>
-   <div className="mos-content-card">
-    <h3>Transfer instructions</h3>
-    <ol>
-     <li>Enter the amount you want to fund above.</li>
-     <li>Open OPay or PalmPay and transfer to the displayed account.</li>
-     <li>Confirm the recipient name is Moscat intl before sending.</li>
-     <li>Keep your transfer receipt and transaction reference.</li>
-    </ol>
-    <p className="mos-form-note">Direct transfers will only reflect after MOSCAT's payment verification and wallet-crediting backend is connected. Do not send money if the recipient details shown by your banking app do not match.</p>
-   </div>
+   {history.length===0?<div className="mos-content-card">No wallet transactions yet.</div>:
+    history.map(t=><article className="mos-wallet-history" key={t.id}>
+     <span className={t.type==="credit"||t.type==="refund"?"positive":""}><ArrowDownLeft/></span>
+     <div><b>{t.description||"Wallet transaction"}</b><small>{new Date(t.created_at).toLocaleString()}</small></div>
+     <strong className={t.type==="credit"||t.type==="refund"?"positive":""}>
+      {t.type==="credit"||t.type==="refund"?"+":"-"}{money(t.amount)}
+     </strong>
+    </article>)
+   }
   </section>
   {notice&&<p className="mos-message" role="status">{notice}</p>}
  </InnerPage>;
