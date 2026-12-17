@@ -13,8 +13,8 @@ const services=[
  {name:"EMAIL OTP",icon:Mail,to:"/services/email-otp"},
  {name:"RENT NUMBER",icon:Smartphone,to:"/services/number-rentals"},
  {name:"PROXIES",icon:Shield,to:"/services/residential-proxies"},
- {name:"TRAVEL ESIMS",icon:Globe,to:"/services"},
- {name:"VIRTUAL CARDS",icon:CreditCard,to:"/services/virtual-usd-cards",disabled:true}
+ {name:"BILLS",icon:Globe,to:"/services/bills"},
+ {name:"VIRTUAL CARDS",icon:CreditCard,to:"/services/virtual-usd-cards"},
 ];
 
 export default function Dashboard(){
