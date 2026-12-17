@@ -1,0 +1,11 @@
+
+.mos-promo-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.mos-promo-form label{display:block;font-size:12px;color:var(--muted)}
+.mos-promo-form input{display:block;width:100%;box-sizing:border-box;margin-top:7px;padding:12px;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--text)}
+.mos-promo-form button{align-self:end}
+.mos-promo-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid var(--border)}
+.mos-promo-row p{font-size:11px;color:var(--muted);margin:5px 0}
+.mos-promo-row button{border:1px solid var(--border);background:var(--panel2);color:var(--text);padding:9px 12px;border-radius:8px}
+.promo-on{color:#16a34a;font-size:11px;font-weight:800}
+.promo-off{color:#dc2626;font-size:11px;font-weight:800}
+@media(max-width:600px){.mos-promo-form{grid-template-columns:1fr}.mos-promo-row{flex-wrap:wrap}}
