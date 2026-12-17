@@ -584,3 +584,170 @@ button{font:inherit}
  .mos-account-number{font-size:20px}
  .mos-profile-heading{padding:15px}
 }
+/* MOSCAT OTP inbox */
+.mos-otp-layout{display:grid;grid-template-columns:minmax(260px,.8fr) minmax(0,1.4fr);gap:18px;align-items:start}
+.mos-otp-heading,.mos-chat-top,.mos-chat-actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mos-otp-heading h2{margin:0 0 15px}
+.mos-otp-heading button,.mos-chat-actions button{border:1px solid var(--border);background:#1b1922;color:var(--text);padding:10px 14px;border-radius:9px;cursor:pointer}
+.mos-otp-order{width:100%;display:flex;align-items:center;gap:11px;text-align:left;background:#15141b;border:1px solid var(--border);padding:13px;margin:8px 0;border-radius:12px;color:var(--text);cursor:pointer}
+.mos-otp-order.active{border-color:var(--purple);background:#a783ff13}
+.mos-otp-order-icon{width:38px;height:38px;display:grid;place-items:center;background:#a783ff20;border-radius:10px}
+.mos-otp-order-info{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
+.mos-otp-order-info strong{font-size:13px}
+.mos-otp-order-info small,.mos-otp-order-state small{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.mos-otp-order-state{display:flex;flex-direction:column;gap:5px;text-align:right}
+.mos-otp-order-state b{font-size:10px;color:#c3aaff;text-transform:capitalize}
+.mos-chat-top{padding-bottom:15px;border-bottom:1px solid var(--border)}
+.mos-chat-top small{font-size:9px;letter-spacing:1px;color:var(--muted)}
+.mos-chat-top h2{font-size:19px;margin:6px 0}
+.mos-chat-top span{font-size:11px;color:var(--muted)}
+.mos-chat-status{padding:7px 10px;background:#a783ff18;border-radius:20px;color:#c9b5ff!important;text-transform:capitalize}
+.mos-chat-messages{min-height:300px;max-height:480px;overflow:auto;padding:18px 5px;display:flex;flex-direction:column;gap:13px}
+.mos-chat-empty{margin:auto;text-align:center;color:var(--muted);padding:35px 10px}
+.mos-chat-empty>span{font-size:30px}
+.mos-chat-empty strong{display:block;color:var(--text);margin:12px 0}
+.mos-chat-message{max-width:85%;padding:12px 14px;border-radius:13px;background:#1b1922;border:1px solid var(--border);align-self:flex-start}
+.mos-chat-message.mine{align-self:flex-end;background:#33244d;border-color:#7655a9}
+.mos-chat-message small,.mos-chat-message time{font-size:9px;color:#b7a8d1}
+.mos-chat-message p{font-size:13px;line-height:1.6;margin:7px 0;overflow-wrap:anywhere}
+.mos-chat-message time{display:block;text-align:right}
+.mos-typing{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:11px;padding:8px}
+.mos-typing-dots{display:flex;gap:4px}
+.mos-typing-dots i{width:6px;height:6px;border-radius:50%;background:var(--purple);animation:mosTyping 1s infinite ease-in-out}
+.mos-typing-dots i:nth-child(2){animation-delay:.15s}
+.mos-typing-dots i:nth-child(3){animation-delay:.3s}
+@keyframes mosTyping{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-4px)}}
+.mos-chat-actions{justify-content:flex-start;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:14px}
+.mos-chat-actions .mos-danger-btn{background:#451d2a;border:1px solid #8d3d55;color:#ffdce5}
+.mos-chat-actions button:disabled{opacity:.5;cursor:not-allowed}
+.mos-refund-note{padding:12px;background:#153326;border:1px solid #286d4c;color:#a8f0c8;border-radius:10px;font-size:12px}
+@media(max-width:760px){.mos-otp-layout{grid-template-columns:1fr}.mos-chat-messages{min-height:240px}.mos-otp-order{padding:11px}}
+.mos-six-grid,.mos-bills-grid,.mos-support-grid{
+ display:grid;
+ grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:16px;
+}
+.mos-bills-grid{margin-top:18px}
+.mos-quick-card{
+ display:flex;flex-direction:column;gap:10px;
+ padding:20px;border:1px solid #292432;
+ border-radius:14px;background:#111116;
+ color:#fff;text-decoration:none;min-height:145px;
+ transition:.2s;
+}
+.mos-quick-card:hover{
+ border-color:#a783ff;transform:translateY(-2px);
+}
+.mos-quick-card>span{font-size:27px}
+.mos-quick-card>strong{font-size:16px}
+.mos-quick-card>small{color:#aaa;font-size:12px}
+.mos-support-topics{
+ display:grid;gap:9px;margin:16px 0;
+}
+.mos-support-topics button{
+ text-align:left;padding:12px;border-radius:9px;
+}
+.mos-content-card{
+ background:#111116;border:1px solid #292432;
+ border-radius:14px;padding:20px;margin-bottom:18px;
+}
+.mos-content-card textarea{
+ width:100%;box-sizing:border-box;margin-top:10px;
+ padding:13px;background:#08080b;color:#fff;
+ border:1px solid #393344;border-radius:9px;
+ resize:vertical;
+}
+.mos-content-card label{display:block;margin-top:18px}
+.mos-form-note{color:#aaa;font-size:12px;line-height:1.6}
+.mos-secondary-btn{
+ background:#211b2d;color:#fff;border:1px solid #493765;
+ border-radius:9px;padding:12px;cursor:pointer;
+}
+@media(max-width:700px){
+ .mos-six-grid,.mos-bills-grid,.mos-support-grid{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+ }
+ .mos-quick-card{padding:14px;min-height:130px}
+}
+@media(max-width:390px){
+ .mos-six-grid,.mos-bills-grid,.mos-support-grid{
+  grid-template-columns:1fr;
+ }
+}
+
+.mos-order-toolbar{
+ display:flex;justify-content:space-between;
+ align-items:center;gap:12px;margin-bottom:16px;
+}
+.mos-order-card,.mos-transaction-card{
+ background:#111116;border:1px solid #292432;
+ border-radius:14px;padding:18px;margin-bottom:14px;
+ color:#fff;
+}
+.mos-order-heading{
+ display:flex;justify-content:space-between;
+ align-items:center;gap:12px;margin-bottom:18px;
+}
+.mos-order-heading>div,.mos-order-details>div{
+ display:flex;flex-direction:column;gap:6px;
+}
+.mos-order-heading small,.mos-order-details small,
+.mos-transaction-card small{color:#aaa;font-size:12px}
+.mos-order-details{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:16px;padding:15px 0;
+ border-top:1px solid #292432;
+ border-bottom:1px solid #292432;
+}
+.mos-order-status{
+ display:inline-block;padding:5px 9px;
+ border-radius:20px;background:#282333;
+ color:#d5c5ff;font-size:11px;
+}
+.mos-order-status.completed,.mos-order-status.success{
+ background:#123525;color:#75e6a5;
+}
+.mos-order-status.failed,.mos-order-status.cancelled{
+ background:#3a2025;color:#ff9ba5;
+}
+.mos-otp-code{
+ display:flex;align-items:center;gap:12px;
+ flex-wrap:wrap;padding:15px 0;
+}
+.mos-otp-code small{color:#aaa;width:100%}
+.mos-otp-code strong{
+ font-size:24px;letter-spacing:3px;color:#c6aaff;
+}
+.mos-otp-code button{
+ background:#282039;color:white;border:1px solid #59417e;
+ padding:8px 12px;border-radius:8px;
+}
+.mos-order-messages{
+ border-top:1px solid #292432;padding-top:12px;
+}
+.mos-order-messages>div{
+ background:#201b2b;border-radius:9px;
+ padding:10px;margin-top:9px;
+}
+.mos-order-messages p{margin:0 0 7px}
+.mos-transaction-card{
+ display:flex;justify-content:space-between;
+ align-items:center;gap:12px;flex-wrap:wrap;
+}
+.mos-transaction-card p{margin:6px 0;color:#bbb}
+.mos-transaction-right{
+ display:flex;flex-direction:column;
+ align-items:flex-end;gap:8px;
+}
+.mos-transaction-filters{margin-bottom:15px}
+.mos-transaction-filters select{
+ background:#111116;color:white;
+ border:1px solid #493765;padding:11px;
+ border-radius:9px;width:100%;
+}
+@media(max-width:480px){
+ .mos-order-heading{align-items:flex-start}
+ .mos-order-details{gap:12px}
+ .mos-transaction-card{align-items:flex-start}
+}
