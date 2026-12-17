@@ -19,6 +19,7 @@ import AdminDashboard from "./pages/AdminDashboard";
 import AdminUsers from "./pages/AdminUsers";
 import AdminTransactions from "./pages/AdminTransactions";
 import AdminServices from "./pages/AdminServices";
+import AdminRoute from "./components/AdminRoute";
 import AdminSettings from "./pages/AdminSettings";
 import Privacy from "./pages/Privacy";
 import Terms from "./pages/Terms";
@@ -43,6 +44,7 @@ export default function App(){return <Routes>
 <Route path="/admin/users" element={<AdminUsers/>}/>
 <Route path="/admin/transactions" element={<AdminTransactions/>}/>
 <Route path="/admin/services" element={<AdminServices/>}/>
+<Route path="/admin/route" element={<AdminRoute/>}/>
 <Route path="/admin/settings" element={<AdminSettings/>}/>
 <Route path="/support" element={<Support/>}/>
 <Route path="/privacy" element={<Privacy/>}/>
