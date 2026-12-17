@@ -17,6 +17,7 @@ const nav = [
   ["Transactions","/admin/transactions","⇄"],
   ["Services & Pricing","/admin/services","▦"],
   ["Settings","/admin/settings","⚙"]
+  ["Manual Deposits","/admin/manual-deposits","₦"],
 ];
 
 export default function AdminDashboard() {
