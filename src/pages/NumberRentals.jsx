@@ -3,14 +3,15 @@ import React,{useEffect,useMemo,useState} from "react";
 import InnerPage from "../components/InnerPage";
 import {fleexa,getProviderRows} from "../lib/providerApi";
 
-const rentalPrices=[5900,11800,17700,23600,29500,35400];
-
-const flag=c=>{
- const code=String(c?.code||c?.country_code||c?.iso||"").toUpperCase();
- return code.length===2?
-  String.fromCodePoint(...[...code].map(x=>127397+x.charCodeAt(0))):
-  c?.flag||"🌍";
+const nameOf=c=>c?.name||c?.country||c?.country_name||c?.title||"Country";
+const codeOf=c=>String(c?.code||c?.country_code||c?.iso||"").toUpperCase();
+const idOf=c=>c?.id||c?.country_id||c?.code||c?.country_code;
+const flagOf=c=>{
+ const code=codeOf(c);
+ return code.length===2?String.fromCodePoint(...[...code].map(x=>127397+x.charCodeAt(0))):c?.flag||"🌍";
 };
+const labelOf=x=>typeof x==="string"?x:x?.name||x?.title||x?.duration||x?.label||x?.period||"Provider option";
+const priceOf=x=>x?.selling_price??x?.price??x?.amount??x?.cost??null;
 
 export default function NumberRentals(){
  const [server,setServer]=useState("server_1");
@@ -18,8 +19,9 @@ export default function NumberRentals(){
  const [areas,setAreas]=useState([]);
  const [durations,setDurations]=useState([]);
  const [country,setCountry]=useState(null);
+ const [duration,setDuration]=useState(null);
  const [platform,setPlatform]=useState("WhatsApp");
- const [months,setMonths]=useState(1);
+ const [search,setSearch]=useState("");
  const [loading,setLoading]=useState(true);
  const [notice,setNotice]=useState("");
 
@@ -29,121 +31,111 @@ export default function NumberRentals(){
    setLoading(true);setNotice("");
    try{
     const [a,d,c]=await Promise.all([
-     fleexa.rentalAreas(),
-     fleexa.rental4Durations(),
-     fleexa.internationalCountries()
+     fleexa.rentalAreas(),fleexa.rental4Durations(),fleexa.internationalCountries()
     ]);
-    if(active){
-     setAreas(getProviderRows(a));
-     setDurations(getProviderRows(d));
-     setCountries(getProviderRows(c));
-     if(!country&&getProviderRows(c).length)setCountry(getProviderRows(c)[0]);
-    }
-   }catch(e){if(active)setNotice(e.message||"Could not load rental information.");}
+    if(!active)return;
+    const countryRows=getProviderRows(c);
+    setAreas(getProviderRows(a));
+    setDurations(getProviderRows(d));
+    setCountries(countryRows);
+    setCountry(countryRows.find(x=>codeOf(x)==="US")||countryRows[0]||null);
+   }catch(e){if(active)setNotice(e.message||"Could not load rental catalogue.");}
    finally{if(active)setLoading(false);}
   }
   load();
   return()=>{active=false;};
  },[]);
 
- const countryName=country?.name||country?.country||country?.country_name||"Selected country";
- const availableAreas=useMemo(()=>areas.filter(x=>{
-  if(server==="server_1")return true;
-  const id=country?.id||country?.country_id||country?.code||country?.country_code;
-  return String(x.country_id||x.country_code||x.id||"")===String(id||"");
- }),[areas,server,country]);
+ const availableAreas=useMemo(()=>{
+  if(server==="server_1")return areas.filter(a=>{
+   const code=String(a.country_code||a.code||"").toUpperCase();
+   const countryName=String(a.country_name||a.country||"").toLowerCase();
+   return code==="US"||countryName.includes("united states")||countryName==="usa";
+  });
+  const selectedId=idOf(country);
+  if(!selectedId)return [];
+  return areas.filter(a=>String(a.country_id||a.country_code||a.code||"")===String(selectedId));
+ },[areas,server,country]);
 
- return <InnerPage title="Number Rentals" desc="Rent a number for a longer period and receive OTPs while your rental is active.">
+ const filteredCountries=countries.filter(c=>
+  nameOf(c).toLowerCase().includes(search.toLowerCase())||
+  codeOf(c).toLowerCase().includes(search.toLowerCase())
+ );
+
+ return <InnerPage title="Number Rentals" desc="Choose a country, platform and provider-supported rental period.">
   <div className="mc-otp-page">
    {notice&&<p className="mos-message">{notice}</p>}
 
    <section className="mc-otp-panel">
     <h3>SELECT RENTAL SERVER</h3>
     <div className="mc-server-grid">
-     <button className={server==="server_1"?"active":""}
-      onClick={()=>{setServer("server_1");}}>
-      <b>SERVER 1</b><span>🇺🇸 United States only</span>
+     <button className={server==="server_1"?"active":""} onClick={()=>setServer("server_1")}>
+      <b>SERVER 1</b><span>🇺🇸 United States</span>
      </button>
-     <button className={server==="server_2"?"active":""}
-      onClick={()=>setServer("server_2")}>
-      <b>SERVER 2</b><span>🌍 All supported countries</span>
+     <button className={server==="server_2"?"active":""} onClick={()=>setServer("server_2")}>
+      <b>SERVER 2</b><span>🌍 International countries</span>
      </button>
     </div>
    </section>
 
-   {server==="server_1"?(
-    <section className="mc-otp-panel">
-     <h3>COUNTRY</h3>
-     <div className="mc-us-country">🇺🇸 <b>United States</b></div>
-    </section>
-   ):(
-    <section className="mc-otp-panel">
-     <h3>CHOOSE COUNTRY</h3>
-     <div className="mc-country-grid">
-      {countries.map((c,i)=>{
-       const id=c.id||c.country_id||c.code||c.country_code||String(i);
-       const selected=(country?.id||country?.country_id||country?.code||country?.country_code)===id;
-       return <button key={id} className={selected?"chosen":""}
-        onClick={()=>setCountry(c)}>
-        <span>{flag(c)}</span>
-        <b>{c.name||c.country||c.country_name||"Country"}</b>
-       </button>;
-      })}
-     </div>
-    </section>
-   )}
+   {server==="server_1"?<section className="mc-otp-panel">
+    <h3>SELECTED COUNTRY</h3>
+    <div className="mc-us-country"><span>🇺🇸</span><b>United States</b><small>Server 1</small></div>
+   </section>:<section className="mc-otp-panel">
+    <h3>CHOOSE COUNTRY</h3>
+    <input className="mc-platform-search" placeholder="Search countries…" value={search} onChange={e=>setSearch(e.target.value)}/>
+    <div className="mc-country-grid">
+     {filteredCountries.map((c,i)=>{
+      const selected=String(idOf(country))===String(idOf(c));
+      return <button type="button" key={idOf(c)||i} className={selected?"chosen":""} onClick={()=>setCountry(c)}>
+       <span className="mc-country-flag">{flagOf(c)}</span>
+       <b>{nameOf(c)}</b>
+       <small>{codeOf(c)}</small>
+      </button>;
+     })}
+    </div>
+    {!filteredCountries.length&&<p className="mc-muted">No countries match your search.</p>}
+   </section>}
 
    <section className="mc-otp-panel">
     <h3>SELECT PLATFORM</h3>
-    <select value={platform} onChange={e=>setPlatform(e.target.value)}>
-     {["WhatsApp","Facebook","TikTok","Telegram","Instagram","Google",
-       "YouTube","X / Twitter","Fiverr","Upwork","Freelancer","GitHub",
-       "Vercel","LinkedIn","Discord","Other"].map(p=><option key={p}>{p}</option>)}
-    </select>
-   </section>
-
-   <section className="mc-otp-panel">
-    <h3>RENTAL DURATION</h3>
-    <div className="mc-duration-grid">
-     {rentalPrices.map((price,i)=><button key={i}
-      className={months===i+1?"chosen":""}
-      onClick={()=>setMonths(i+1)}>
-      <b>{i+1} {i===0?"Month":"Months"}</b>
-      <strong>₦{price.toLocaleString()}</strong>
-     </button>)}
-    </div>
-    <div className="mc-rental-summary">
-     <span>{months} {months===1?"month":"months"} selected</span>
-     <b>₦{rentalPrices[months-1].toLocaleString()}</b>
+    <div className="mc-platform-grid">
+     {["WhatsApp","TikTok","Telegram","Facebook","Instagram","Google","YouTube","X / Twitter","Fiverr","Upwork","GitHub","LinkedIn","Discord","Other"].map(p=>
+      <button type="button" key={p} className={platform===p?"chosen":""} onClick={()=>setPlatform(p)}>{p==="WhatsApp"?"🟢 ":""}{p}</button>
+     )}
     </div>
    </section>
 
    <section className="mc-otp-panel">
-    <h3>NUMBER AVAILABILITY</h3>
-    {loading?<p className="mc-muted">Checking rental catalogue…</p>:
-     server==="server_1"&&availableAreas.length?
-      availableAreas.map((a,i)=><div className="mc-live-row" key={a.id||i}>
-       <div><b>{a.name||a.area||a.country||"US number"}</b>
-        <small>United States rental area</small></div>
-       <span>{a.price!=null?`₦${Number(a.price).toLocaleString()}`:"Availability returned"}</span>
-      </div>):
-      <p className="mc-muted">
-       {server==="server_2"?
-        "Country selection is ready. Live long-term rental availability for this country must be confirmed by the rental provider before checkout.":
-        "No US rental areas are currently returned by the provider."}
-      </p>
-    }
-    {durations.length>0&&<p className="mc-muted">Provider duration catalogue connected. MOSCAT rental periods and prices are displayed above.</p>}
+    <h3>PROVIDER RENTAL DURATIONS</h3>
+    {loading?<p className="mc-muted">Loading rental durations…</p>:durations.length?
+     <div className="mc-duration-grid">
+      {durations.map((d,i)=>{
+       const chosen=duration===d;
+       const price=priceOf(d);
+       return <button type="button" key={d.id||i} className={chosen?"chosen":""} onClick={()=>setDuration(d)}>
+        <b>{labelOf(d)}</b>
+        <strong>{price!=null?`₦${Number(price).toLocaleString()}`:"Provider price not returned"}</strong>
+       </button>;
+      })}
+     </div>:<p className="mc-muted">No rental duration options were returned by the provider.</p>}
+   </section>
+
+   <section className="mc-otp-panel">
+    <div className="mc-otp-heading"><h3>AVAILABLE RENTAL AREAS</h3><span>{loading?"Loading…":`${availableAreas.length} results`}</span></div>
+    {loading?<p className="mc-muted">Checking provider availability…</p>:availableAreas.length?
+     availableAreas.map((a,i)=><article className="mc-live-row" key={a.id||i}>
+      <div><b>{a.name||a.area||a.title||nameOf(country)}</b><small>{server==="server_1"?"United States":nameOf(country)} · {platform}</small></div>
+      <div className="mc-live-price"><b>{priceOf(a)!=null?`₦${Number(priceOf(a)).toLocaleString()}`:"Price not returned"}</b></div>
+     </article>):<p className="mc-muted">No matching rental areas were returned for this server and country.</p>}
    </section>
 
    <section className="mc-rental-note">
-    <b>Rental terms</b>
-    <p>Your number is available to receive verification messages during the active rental period only. Renew before expiry to continue using it.</p>
-    <p>Renewal and checkout will be enabled after secure provider reservation, wallet deduction and renewal processing are connected.</p>
+    <b>Rental information</b>
+    <p>Only countries, areas and durations returned by the provider are displayed. The selected platform and country are preferences until the provider confirms availability.</p>
+    <p>Rental checkout is not enabled here yet. Do not treat a displayed catalogue option as a reserved number.</p>
    </section>
-   <button className="mc-rental-buy" disabled>
-    Continue · ₦{rentalPrices[months-1].toLocaleString()}
-   </button>
+   <button className="mc-rental-buy" disabled>Rental checkout unavailable</button>
   </div>
  </InnerPage>;
 }
