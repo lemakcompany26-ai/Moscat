@@ -1758,3 +1758,76 @@ button{font:inherit}
  .mc-proxy-slot>button{width:100%}
  .mc-proxy-order-head{flex-direction:column}
 }
+
+/* MOSCAT WALLET REFRESH */
+.mw-balance{
+ display:flex;justify-content:space-between;align-items:center;gap:18px;
+ padding:25px;margin:20px 0;
+ border:1px solid #59427c;border-radius:18px;
+ background:linear-gradient(120deg,#35215d,#15121d);
+}
+.mw-balance>div>small,.mw-section-heading>span,.mw-history-head>div>span{
+ color:#c6b4e9;font-size:9px;font-weight:800;letter-spacing:1.5px;
+}
+.mw-balance h2{font-size:clamp(27px,5vw,38px);margin:12px 0}
+.mw-balance p{display:flex;align-items:center;gap:7px;color:#c6b4e9;font-size:11px}
+.mw-balance>svg{color:#d1baff}
+.mw-fund,.mw-direct,.mw-history{margin:35px 0}
+.mw-section-heading h2,.mw-history-head h2{font-size:23px;margin:8px 0}
+.mw-section-heading p{font-size:12px;color:#999;line-height:1.7}
+.mw-amount{display:grid;gap:9px;margin:20px 0;padding:18px;border:1px solid #302b38;border-radius:15px;background:#111116}
+.mw-amount span{font-size:11px;color:#ddd;font-weight:700}
+.mw-amount input{width:100%;padding:15px;border:1px solid #3c334b;border-radius:11px;background:#09090d;color:#fff;font:inherit;font-size:20px;outline:none}
+.mw-amount input:focus{border-color:#a783ff}
+.mw-amount small,.mw-hint{font-size:10px;color:#999;line-height:1.6}
+.mw-method-grid,.mw-direct-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.mw-method,.mw-bank{min-width:0;padding:20px;border:1px solid #302b38;border-radius:16px;background:#111116}
+.mw-method-top,.mw-bank-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mw-logo{width:43px;height:43px;display:grid;place-items:center;border-radius:12px;font-size:20px;font-weight:900}
+.mw-kora{background:#dff7ee;color:#087b53}
+.mw-stack{background:#e5e4ff;color:#5545c7}
+.mw-opay{background:#e4f6eb;color:#087a43}
+.mw-palm{background:#fff0e7;color:#e26a2e}
+.mw-status{padding:6px 9px;border-radius:30px;font-size:9px;font-weight:800}
+.mw-active{background:#123323;color:#8de6ad}
+.mw-pending{background:#342b1c;color:#e9c68b}
+.mw-method h3,.mw-bank h3{font-size:17px;margin:15px 0 6px}
+.mw-method>p{min-height:38px;color:#aaa6b6;font-size:11px;line-height:1.7}
+.mw-primary{width:100%;display:flex;align-items:center;justify-content:center;gap:9px;padding:13px;border:0;border-radius:10px;background:#a783ff;color:#10091e;font-weight:900;font-size:11px;cursor:pointer}
+.mw-primary:disabled{opacity:.4;cursor:not-allowed}
+.mw-guide{margin-top:18px;padding-top:15px;border-top:1px solid #302b38}
+.mw-guide-heading{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+.mw-guide-heading span{font-size:8px;letter-spacing:1.3px;color:#b99aff;font-weight:800}
+.mw-guide-heading strong{font-size:11px;color:#eee}
+.mw-guide video{display:block;width:100%;max-height:310px;aspect-ratio:9/16;object-fit:contain;border:1px solid #393047;border-radius:12px;background:#050505}
+.mw-bank-head{justify-content:flex-start;margin-bottom:20px}
+.mw-bank-head h3{margin:0 0 4px}
+.mw-bank-head small{font-size:10px;color:#999}
+.mw-label{display:block;margin-top:17px;color:#b99aff;font-size:9px;font-weight:800;letter-spacing:1.2px}
+.mw-account{display:block;margin:8px 0;font-size:25px;letter-spacing:1px}
+.mw-copy{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid #44365b;border-radius:9px;background:#211936;color:#d4c1ff;font-size:10px;font-weight:800}
+.mw-account-name{display:block;margin-top:8px;font-size:16px}
+.mw-transfer-note{margin:15px 0;color:#aaa6b6;font-size:11px;line-height:1.7}
+.mw-warning{display:flex;align-items:flex-start;gap:12px;margin-top:15px;padding:15px;border:1px solid #604a2b;border-radius:12px;background:#211b12;color:#e9c68b}
+.mw-warning svg{flex-shrink:0}
+.mw-warning p{margin:0;font-size:11px;line-height:1.7}
+.mw-history-head{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:15px}
+.mw-history-head button{display:flex;align-items:center;gap:7px;padding:10px 12px;border:1px solid #44365b;border-radius:9px;background:#171323;color:#d5c4ff;font-size:10px}
+.mw-transaction{display:flex;align-items:center;gap:12px;padding:14px 4px;border-bottom:1px solid #292630}
+.mw-tx-icon{width:38px;height:38px;flex-shrink:0;display:grid;place-items:center;border-radius:11px;background:#2a202b;color:#ffb3b3}
+.mw-tx-icon.mw-positive{background:#123323;color:#8de6ad}
+.mw-tx-info{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
+.mw-tx-info strong{font-size:11px;overflow-wrap:anywhere}
+.mw-tx-info small{font-size:9px;color:#999}
+.mw-transaction>strong{font-size:12px;white-space:nowrap}
+.mw-green{color:#8de6ad}
+.mw-empty{padding:22px;border:1px dashed #40364e;border-radius:12px;color:#999;font-size:11px;text-align:center}
+.mw-notice{display:flex;align-items:flex-start;gap:10px;margin:20px 0;padding:14px;border:1px solid #493766;border-radius:12px;background:#171323;color:#d8c8f5;font-size:11px;line-height:1.7;overflow-wrap:anywhere}
+.mw-notice svg{flex-shrink:0}
+@media(max-width:650px){
+ .mw-method-grid,.mw-direct-grid{grid-template-columns:1fr}
+ .mw-balance{padding:19px}
+ .mw-method,.mw-bank{padding:16px}
+ .mw-account{font-size:23px}
+ .mw-section-heading h2,.mw-history-head h2{font-size:20px}
+}
