@@ -214,7 +214,7 @@ export default function Wallet(){
       disabled={!!paying||!amount}
       onClick={()=>fund("paystack")}
      >
-      {paying==="Paystack"?"connecting...":"Continue with Paystack"}
+      {paystackReady ? "Continue with Paystack" : "Coming soon"}
       <ArrowUpRight size={17}/>
      </button>
      <Guide title="How to pay with Paystack" src={videos.paystack}/>
