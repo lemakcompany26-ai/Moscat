@@ -1,0 +1,285 @@
+
+.mos-admin-deposits {
+  width: 100%;
+  color: #fff;
+}
+
+.mos-admin-deposit-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 22px;
+}
+
+.mos-admin-deposit-label {
+  color: #a783ff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.mos-admin-deposit-top h2 {
+  margin: 8px 0;
+  color: #fff;
+  font-size: 23px;
+  font-weight: 850;
+}
+
+.mos-admin-deposit-top p {
+  margin: 0;
+  color: #9993a3;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.mos-admin-refresh {
+  padding: 11px 17px;
+  border: 1px solid #44365f;
+  border-radius: 10px;
+  background: #1a1425;
+  color: #d8c6ff;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.mos-admin-refresh:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.mos-admin-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-bottom: 20px;
+}
+
+.mos-admin-filter button {
+  padding: 10px 15px;
+  border: 1px solid #302a3a;
+  border-radius: 30px;
+  background: #111116;
+  color: #aaa4b5;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mos-admin-filter button.active {
+  border-color: #a783ff;
+  background: #241a35;
+  color: #d9c7ff;
+}
+
+.mos-admin-deposit-message {
+  margin: 15px 0;
+  padding: 13px;
+  border: 1px solid #51406d;
+  border-radius: 10px;
+  background: #1a1425;
+  color: #d8c6ff;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.mos-admin-empty {
+  padding: 25px;
+  border: 1px dashed #393142;
+  border-radius: 14px;
+  color: #9993a3;
+  text-align: center;
+  font-size: 13px;
+}
+
+.mos-admin-deposit-list {
+  display: grid;
+  gap: 15px;
+}
+
+.mos-admin-deposit-card {
+  padding: 20px;
+  border: 1px solid #292333;
+  border-radius: 17px;
+  background: #111116;
+}
+
+.mos-admin-deposit-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 15px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #292333;
+}
+
+.mos-admin-deposit-card-head h3 {
+  margin: 8px 0 0;
+  color: #fff;
+  font-size: 23px;
+  font-weight: 850;
+}
+
+.mos-admin-deposit-status {
+  padding: 7px 11px;
+  border-radius: 25px;
+  background: #332817;
+  color: #ffcf7d;
+  font-size: 10px;
+  font-weight: 850;
+  text-transform: uppercase;
+}
+
+.mos-admin-deposit-status.approved {
+  background: #123321;
+  color: #76e5a0;
+}
+
+.mos-admin-deposit-status.rejected {
+  background: #3a191e;
+  color: #ff929c;
+}
+
+.mos-admin-deposit-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  padding: 17px 0;
+}
+
+.mos-admin-deposit-details p {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  min-width: 0;
+}
+
+.mos-admin-deposit-details p span {
+  color: #858090;
+  font-size: 11px;
+}
+
+.mos-admin-deposit-details p strong {
+  color: #e8e3ef;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.mos-admin-receipt-link {
+  display: inline-flex;
+  margin: 0 0 17px;
+  padding: 10px 13px;
+  border: 1px solid #51406d;
+  border-radius: 9px;
+  background: #1a1425;
+  color: #cbb4ff;
+  font-size: 12px;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.mos-admin-receipt-link:hover {
+  border-color: #a783ff;
+  color: #fff;
+}
+
+.mos-admin-review {
+  padding-top: 16px;
+  border-top: 1px solid #292333;
+}
+
+.mos-admin-review label {
+  display: grid;
+  gap: 8px;
+  color: #d5cfdf;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.mos-admin-review textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #332d3d;
+  border-radius: 10px;
+  outline: none;
+  resize: vertical;
+  background: #09090d;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+}
+
+.mos-admin-review textarea:focus {
+  border-color: #a783ff;
+}
+
+.mos-admin-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 13px;
+}
+
+.mos-admin-review-actions button {
+  padding: 12px 17px;
+  border: 0;
+  border-radius: 10px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mos-admin-approve {
+  background: #238653;
+}
+
+.mos-admin-reject {
+  background: #a53645;
+}
+
+.mos-admin-review-actions button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.mos-admin-existing-note {
+  margin: 15px 0 0;
+  padding: 12px;
+  border-radius: 9px;
+  background: #19151f;
+  color: #bcb2ca;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 650px) {
+  .mos-admin-deposit-top {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .mos-admin-deposit-top h2 {
+    font-size: 20px;
+  }
+
+  .mos-admin-deposit-details {
+    grid-template-columns: 1fr;
+    gap: 13px;
+  }
+
+  .mos-admin-deposit-card {
+    padding: 15px;
+  }
+
+  .mos-admin-review-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .mos-admin-review-actions button {
+    padding: 12px 8px;
+  }
+}
