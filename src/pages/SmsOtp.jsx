@@ -1,167 +1,166 @@
 
 import React,{useEffect,useMemo,useState} from "react";
-import {fleexa,getProviderRows} from "../lib/providerApi";
 import InnerPage from "../components/InnerPage";
+import {otpCatalog,otpName,otpId,otpRows,otpCountryName,otpCountryCode,otpCountryId,otpFlag,otpPrice} from "../lib/otpApi";
 
-const platforms=[
-"WhatsApp","Facebook","TikTok","Telegram","Instagram","Google","YouTube",
-"X / Twitter","Discord","Snapchat","LinkedIn","Reddit","Pinterest","Twitch",
-"Microsoft","Apple","Amazon","PayPal","Binance","Coinbase","Steam","Roblox",
-"Netflix","Spotify","Uber","Bolt","Airbnb","Yahoo","Outlook","Gmail",
-"Fiverr","Upwork","Freelancer","GitHub","Vercel","GitLab","Notion","Canva",
-"OpenAI","ChatGPT","Claude","Dropbox","Tinder","Bumble","Zan","Temu",
-"Shein","eBay","TikTok Shop","Other"
-];
-
-const label=x=>typeof x==="string"?x:
- x?.name||x?.serviceName||x?.service_name||x?.title||x?.label||x?.app||"";
-
-const flag=x=>{
- const code=String(x?.code||x?.country_code||x?.iso||"").toUpperCase();
- if(code.length===2)return String.fromCodePoint(...[...code].map(c=>127397+c.charCodeAt(0)));
- return x?.flag||"🌍";
-};
+const money=n=>"₦"+Number(n).toLocaleString("en-NG");
 
 export default function SmsOtp(){
  const [server,setServer]=useState("server_1");
  const [country,setCountry]=useState(null);
  const [countries,setCountries]=useState([]);
- const [providerApps,setProviderApps]=useState([]);
+ const [services,setServices]=useState([]);
  const [prices,setPrices]=useState([]);
- const [platform,setPlatform]=useState("WhatsApp");
+ const [stock,setStock]=useState([]);
+ const [platform,setPlatform]=useState(null);
  const [search,setSearch]=useState("");
- const [busy,setBusy]=useState(false);
+ const [loading,setLoading]=useState(false);
  const [notice,setNotice]=useState("");
+ const [fx,setFx]=useState(null);
+
+ async function load(params={}){
+  setLoading(true);setNotice("");
+  try{
+   const data=await otpCatalog(server,"sms-otp",params);
+   setCountries(otpRows(data.countries));
+   setServices(otpRows(data.services));
+   setPrices(otpRows(data.prices));
+   setStock(otpRows(data.stock));
+   setFx(data.fx_rate_configured?data.fx_rate:null);
+   if(server==="server_1"){
+    setCountry({name:"United States",code:"US",flag:"🇺🇸"});
+   }
+  }catch(e){setNotice(e.message);}
+  finally{setLoading(false);}
+ }
 
  useEffect(()=>{
-  let active=true;
-  async function loadCountries(){
-   try{
-    const result=await fleexa.internationalCountries();
-    const list=getProviderRows(result);
-    if(active){
-     setCountries(list);
-     if(!country&&list.length)setCountry(list[0]);
-    }
-   }catch(e){if(active)setNotice(e.message);}
-  }
-  loadCountries();
-  return()=>{active=false;};
- },[]);
-
- useEffect(()=>{
-  let active=true;
-  async function load(){
-   setBusy(true);setNotice("");setProviderApps([]);setPrices([]);
-   try{
-    if(server==="server_1"){
-     const [apps,priceRows]=await Promise.all([
-      fleexa.usApps(),fleexa.usPrices(platform)
-     ]);
-     if(active){
-      setProviderApps(getProviderRows(apps));
-      setPrices(getProviderRows(priceRows));
-     }
-    }else if(country){
-     const result=await fleexa.internationalApps(
-      country.id||country.country_id||country.code||country.country_code
-     );
-     if(active)setProviderApps(getProviderRows(result));
-    }
-   }catch(e){if(active)setNotice(e.message||"Could not load catalogue.");}
-   finally{if(active)setBusy(false);}
-  }
+  setCountry(null);setPlatform(null);setPrices([]);setStock([]);
   load();
-  return()=>{active=false;};
- },[server,country,platform]);
+ },[server]);
 
- const filtered=useMemo(()=>platforms.filter(p=>
-  p.toLowerCase().includes(search.toLowerCase())
- ),[search]);
+ const available=useMemo(()=>{
+  const list=services.map(s=>({
+   raw:s,id:otpId(s),name:otpName(s)
+  })).filter(x=>x.name);
+  list.sort((a,b)=>{
+   if(a.name.toLowerCase().includes("whatsapp"))return -1;
+   if(b.name.toLowerCase().includes("whatsapp"))return 1;
+   return a.name.localeCompare(b.name);
+  });
+  return list;
+ },[services]);
 
- const availableNames=providerApps.map(label).filter(Boolean);
- const priceFor=prices.find(x=>
-  String(label(x)).toLowerCase()===platform.toLowerCase()
+ const filtered=available.filter(s=>
+  s.name.toLowerCase().includes(search.toLowerCase())
  );
 
- return <InnerPage title="SMS OTP" desc="Choose a country and platform to view SMS availability.">
+ async function chooseCountry(c){
+  setCountry(c);setPrices([]);setStock([]);
+  if(platform){
+   await load({
+    country_code:otpCountryCode(c)||String(otpCountryId(c)),
+    platform_key:String(platform.id)
+   });
+  }
+ }
+
+ async function choosePlatform(s){
+  setPlatform(s);setPrices([]);setStock([]);
+  const params={platform_key:String(s.id)};
+  if(server==="server_2"&&country){
+   params.country_code=otpCountryCode(country)||String(otpCountryId(country));
+  }
+  await load(params);
+ }
+
+ function priceFor(row){
+  const value=otpPrice(row);
+  if(value===null)return "Price unavailable";
+  if(row.selling_price_ngn!=null)return money(row.selling_price_ngn);
+  if(server==="server_2")return "$"+Number(value).toFixed(2);
+  return money(value);
+ }
+
+ return <InnerPage title="SMS OTP" desc="Live SMS availability from our two provider servers.">
   <div className="mc-otp-page">
    {notice&&<p className="mos-message">{notice}</p>}
 
    <section className="mc-otp-panel">
     <h3>SELECT SERVER</h3>
     <div className="mc-server-grid">
-     <button className={server==="server_1"?"active":""}
-      onClick={()=>{setServer("server_1");setCountry(null);}}>
-      <b>SERVER 1</b><span>🇺🇸 United States only</span>
+     <button className={server==="server_1"?"active":""} onClick={()=>setServer("server_1")}>
+      <b>SERVER 1</b><span>🇺🇸 United States · Fleexa</span>
      </button>
-     <button className={server==="server_2"?"active":""}
-      onClick={()=>setServer("server_2")}>
-      <b>SERVER 2</b><span>🌍 Worldwide countries</span>
+     <button className={server==="server_2"?"active":""} onClick={()=>setServer("server_2")}>
+      <b>SERVER 2</b><span>🌍 Worldwide · International</span>
      </button>
     </div>
    </section>
 
-   {server==="server_1"?(
-    <section className="mc-otp-panel">
-     <h3>COUNTRY</h3>
-     <div className="mc-us-country">🇺🇸 <b>United States</b><small>US only</small></div>
-    </section>
-   ):(
-    <section className="mc-otp-panel">
-     <h3>SELECT COUNTRY</h3>
-     <div className="mc-country-grid">
-      {countries.map((c,i)=>{
-       const id=c.id||c.country_id||c.code||c.country_code||String(i);
-       const name=c.name||c.country||c.country_name||c.title||"Country";
-       const chosen=(country?.id||country?.country_id||country?.code||country?.country_code)===id;
-       return <button key={id} className={chosen?"chosen":""}
-        onClick={()=>setCountry(c)}>
-        <span>{flag(c)}</span><b>{name}</b>
-       </button>;
-      })}
-     </div>
-    </section>
-   )}
+   {server==="server_1"?<section className="mc-otp-panel">
+    <h3>COUNTRY</h3>
+    <div className="mc-us-country">
+     <span>🇺🇸</span><b>United States</b><small>US only</small>
+    </div>
+   </section>:<section className="mc-otp-panel">
+    <h3>SELECT COUNTRY</h3>
+    <input className="mc-platform-search" placeholder="Search countries…" value={search} onChange={e=>setSearch(e.target.value)}/>
+    <div className="mc-country-grid">
+     {countries.filter(c=>
+      otpCountryName(c).toLowerCase().includes(search.toLowerCase())||
+      otpCountryCode(c).toLowerCase().includes(search.toLowerCase())
+     ).map((c,i)=>
+      <button type="button" key={otpCountryId(c)||i}
+       className={String(otpCountryId(country))===String(otpCountryId(c))?"chosen":""}
+       onClick={()=>chooseCountry(c)}>
+       <span className="mc-country-flag">{otpFlag(c)}</span>
+       <b>{otpCountryName(c)}</b>
+       <small>{otpCountryCode(c)}</small>
+      </button>
+     )}
+    </div>
+   </section>}
 
    <section className="mc-otp-panel">
-    <h3>CHOOSE PLATFORM</h3>
-    <input className="mc-platform-search" placeholder="Search 50 platforms..."
-     value={search} onChange={e=>setSearch(e.target.value)}/>
+    <h3>SELECT PLATFORM</h3>
+    <input className="mc-platform-search" placeholder="Search provider services…" value={search} onChange={e=>setSearch(e.target.value)}/>
     <div className="mc-platform-grid">
-     {filtered.map((p,i)=><button key={p}
-      className={platform===p?"chosen":""}
-      onClick={()=>setPlatform(p)}>
-      {i===0&&p==="WhatsApp"?"🟢":""} {p}
-     </button>)}
+     {filtered.map(s=>
+      <button type="button" key={s.id}
+       className={String(platform?.id)===String(s.id)?"chosen":""}
+       onClick={()=>choosePlatform(s)}>
+       {s.name.toLowerCase().includes("whatsapp")?"🟢 ":""}{s.name}
+      </button>
+     )}
     </div>
+    {!loading&&!services.length&&<p className="mc-muted">No provider services were returned.</p>}
    </section>
 
    <section className="mc-otp-panel">
     <div className="mc-otp-heading">
-     <h3>LIVE SERVICE LISTINGS</h3>
-     <span>{busy?"Updating…":`${availableNames.length} provider results`}</span>
+     <h3>LIVE NUMBER PRICES</h3>
+     <span>{loading?"Updating…":`${prices.length} prices`}</span>
     </div>
-    {busy?<p className="mc-muted">Loading live catalogue…</p>:
-     <div className="mc-live-list">
-      {(server==="server_1"?[platform]:availableNames).map((name,i)=>{
-       const match=prices.find(x=>
-        String(x.serviceName||x.name||x.service||x.id).toLowerCase()===String(name).toLowerCase()
-       );
-       return <div className="mc-live-row" key={`${name}-${i}`}>
-        <div><b>{name}</b><small>{server==="server_1"?"United States":"Selected country"}</small></div>
-        <div className="mc-live-price">
-         <b>{match?.price!=null?`₦${Number(match.price).toLocaleString()}`:
-          priceFor?.price!=null?`₦${Number(priceFor.price).toLocaleString()}`:"Price unavailable"}</b>
-         <button disabled>Buy</button>
-        </div>
-       </div>;
-      })}
-      {!availableNames.length&&server==="server_2"&&
-       <p className="mc-muted">No live platform results returned for this country yet.</p>}
+    {server==="server_2"&&!fx&&
+     <p className="mc-muted">Server 2 needs an admin-configured USD to NGN exchange rate before Naira selling prices can be displayed.</p>}
+    {prices.length?prices.map((p,i)=><article className="mc-live-row" key={p.id||i}>
+     <div>
+      <b>{otpName(p)||platform?.name}</b>
+      <small>{server==="server_1"?"United States":otpCountryName(country)}</small>
      </div>
-    }
-    <p className="mc-muted">Prices and availability are shown only when returned by the live catalogue. Checkout will be enabled after secure wallet and order processing is deployed.</p>
+     <div className="mc-live-price">
+      <b>{priceFor(p)}</b>
+      <button disabled>Buy</button>
+     </div>
+    </article>):<p className="mc-muted">{loading?"Loading live provider prices…":"Choose a country and platform to view current prices."}</p>}
+    {stock.length>0&&<p className="mc-muted">{stock.length} stock entries returned by provider.</p>}
+   </section>
+
+   <section className="mc-rental-note">
+    <b>Provider availability</b>
+    <p>Prices and availability are retrieved from the provider. They can change before an order is placed.</p>
+    <p>Purchasing is not enabled in this catalogue release. No customer wallet is charged by these listing requests.</p>
    </section>
   </div>
  </InnerPage>;
