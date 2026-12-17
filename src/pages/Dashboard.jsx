@@ -1,4 +1,4 @@
-
+import AdSlider from "../components/AdSlider";
 import React,{useState} from "react";
 import {Link,useLocation} from "react-router-dom";
 
@@ -98,6 +98,7 @@ export default function Dashboard(){
       <div><h2>Quick Account Access</h2>
        <p>Manage your account and get assistance.</p></div>
      </div>
+     <AdSlider />
      <div className="mos-quick-grid">
       <Link to="/dashboard/wallet" className="mos-quick-card">
        <span>◈</span><strong>My Wallet</strong><small>Funding and account details</small>
