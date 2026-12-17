@@ -1,4 +1,4 @@
-
+import BillServicePanel from "../components/BillServicePanel";
 import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { services } from "../data/services";
@@ -245,12 +245,8 @@ export default function ServicePage() {
       )}
 
       {["airtime","data-bundles","betting-funding","electricity"].includes(slug) && (
-        <section className="mos-content-card">
-          <h2>{service.name} provider setup</h2>
-          <p>These services are assigned to Bigisub, but the authenticated Bigisub Edge Function and its verified endpoint schemas have not yet been connected to this frontend.</p>
-          <p className="mos-form-note">No payment will be taken and no transaction will be simulated here.</p>
-        </section>
-      )}
+  <BillServicePanel service={slug} />
+)}
 
       {!["sms-otp","number-rentals","email-otp","residential-proxies","virtual-usd-cards","airtime","data-bundles","betting-funding","electricity"].includes(slug) && (
         <section className="mos-content-card">
