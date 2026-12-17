@@ -89,11 +89,15 @@ export default function Profile(){
     <a href="#profile-form" className="mc-profile-edit">PROFILE ›</a>
    </section>
 
-   <section className="mc-referral-card">
-    <span className="mc-setting-icon"><Gift size={25}/></span>
-    <div><b>Refer & Earn</b><small>Referral rewards and invite features</small></div>
-    <span className="mc-referral-status">Coming soon</span>
-   </section>
+   
+<section className="mc-referral-card">
+ <span className="mc-setting-icon"><Gift size={25}/></span>
+ <div>
+  <b>Refer & Earn with MOSCAT</b>
+  <small>Invite friends and earn rewards when the referral programme is activated.</small>
+  <strong className="mc-referral-status">Referral programme setup pending</strong>
+ </div>
+</section>
 
    <section className="mc-setting-section">
     <h3>ACCOUNT SETTINGS</h3>
