@@ -993,3 +993,366 @@ button{font:inherit}
  .mc-fund{font-size:12px;padding:11px}
  .mc-service strong{font-size:10px}
 }
+
+/* MOSCAT OTP CHAT */
+.mc-chat-toolbar{display:flex;justify-content:space-between;align-items:center;margin:12px 0 18px}
+.mc-chat-layout{display:grid;grid-template-columns:minmax(240px,.75fr) minmax(0,1.5fr);gap:16px;align-items:start}
+.mc-chat-list,.mc-chat-window{background:#111116;border:1px solid #292630;border-radius:15px;padding:17px;min-width:0}
+.mc-chat-list h3{margin:3px 0 15px}
+.mc-chat-order{width:100%;display:flex;align-items:center;gap:10px;text-align:left;padding:12px;margin:7px 0;background:#17151e;border:1px solid #292630;border-radius:11px;color:#fff;cursor:pointer}
+.mc-chat-order.selected{border-color:#a783ff;background:#a783ff14}
+.mc-chat-avatar{width:38px;height:38px;display:grid;place-items:center;background:#a783ff20;color:#c5aaff;border-radius:10px;flex-shrink:0}
+.mc-chat-order-info{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.mc-chat-order-info b{font-size:12px}
+.mc-chat-order-info small,.mc-chat-order-status{font-size:10px;color:#9693a2;overflow-wrap:anywhere}
+.mc-chat-header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:15px;border-bottom:1px solid #292630}
+.mc-chat-header small,.mc-chat-code small{font-size:9px;letter-spacing:1.3px;color:#a783ff;font-weight:800}
+.mc-chat-header h2{font-size:19px;margin:7px 0}
+.mc-chat-header p{margin:0;color:#aaa6b6;font-size:12px}
+.mc-chat-live{white-space:nowrap;font-size:10px;color:#b99aff;background:#a783ff16;padding:8px 10px;border-radius:20px}
+.mc-chat-live i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#a783ff;margin-right:5px}
+.mc-chat-details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;padding:14px 0}
+.mc-chat-details>div{display:flex;flex-direction:column;gap:7px;background:#17151e;border:1px solid #292630;padding:11px;border-radius:9px;min-width:0}
+.mc-chat-details small{font-size:9px;color:#9693a2}
+.mc-chat-details b,.mc-chat-details strong{font-size:11px;overflow-wrap:anywhere}
+.mc-time-expired{color:#ff9daa}
+.mc-chat-code{display:flex;align-items:center;gap:13px;flex-wrap:wrap;background:#211936;border:1px solid #493765;border-radius:12px;padding:15px;margin:5px 0 14px}
+.mc-chat-code small{width:100%}
+.mc-chat-code strong{font-size:27px;letter-spacing:5px;color:#d1baff}
+.mc-chat-code button{background:#a783ff;color:#10091e;border:0;padding:9px 12px;border-radius:8px;font-weight:800}
+.mc-chat-messages{height:330px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:15px 3px}
+.mc-chat-welcome{margin:auto;text-align:center;color:#9693a2;padding:20px}
+.mc-chat-welcome span{font-size:30px;color:#a783ff}
+.mc-chat-welcome b{display:block;color:#fff;margin:12px 0 7px}
+.mc-chat-welcome p{font-size:12px;line-height:1.6}
+.mc-chat-bubble{align-self:flex-start;max-width:85%;background:#1b1922;border:1px solid #302b39;border-radius:12px;padding:12px 14px}
+.mc-chat-bubble.mine{align-self:flex-end;background:#33244d;border-color:#7655a9}
+.mc-chat-bubble small,.mc-chat-bubble time{font-size:9px;color:#b7a8d1}
+.mc-chat-bubble p{font-size:13px;line-height:1.6;overflow-wrap:anywhere;margin:7px 0}
+.mc-chat-bubble time{display:block;text-align:right}
+.mc-chat-typing{display:flex;align-items:center;gap:5px;color:#aaa6b6;font-size:11px;padding:8px}
+.mc-chat-typing i{width:5px;height:5px;border-radius:50%;background:#a783ff;animation:mcTyping .9s infinite alternate}
+.mc-chat-typing i:nth-child(3){animation-delay:.2s}
+.mc-chat-typing i:nth-child(4){animation-delay:.4s}
+@keyframes mcTyping{to{opacity:.25;transform:translateY(-4px)}}
+.mc-chat-footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid #292630;padding-top:12px}
+.mc-chat-footer small{width:100%;font-size:10px;color:#9693a2}
+.mc-chat-footer button:disabled{opacity:.4;cursor:not-allowed}
+.mc-chat-empty{text-align:center;padding:35px 20px}
+.mc-chat-empty-icon{font-size:38px;color:#a783ff}
+@media(max-width:760px){.mc-chat-layout{grid-template-columns:1fr}.mc-chat-list{padding:13px}.mc-chat-messages{height:290px}.mc-chat-details{grid-template-columns:1fr 1fr}}
+@media(max-width:420px){.mc-chat-header{align-items:flex-start;flex-direction:column}.mc-chat-details{grid-template-columns:1fr 1fr}.mc-chat-order-status{display:none}}
+
+/* MOSCAT bills and payments */
+.mc-bills-hero{
+ padding:23px 20px;border-radius:18px;
+ background:linear-gradient(135deg,#382157,#15111e);
+ border:1px solid #493765;margin-bottom:22px
+}
+.mc-bills-hero>span{font-size:10px;letter-spacing:2px;color:#c5aaff}
+.mc-bills-hero h2{font-size:24px;margin:12px 0 7px}
+.mc-bills-hero p{font-size:12px;color:#aaa}
+.mc-bills-heading{display:flex;justify-content:space-between;align-items:center;margin:15px 0}
+.mc-bills-heading h3{font-size:13px;letter-spacing:1px}
+.mc-bills-heading small{font-size:11px;color:#aaa}
+.mc-bills-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.mc-bill-card{
+ display:flex;flex-direction:column;min-width:0;
+ padding:17px;background:#111116;border:1px solid #302b38;
+ border-radius:15px;text-decoration:none;color:inherit;
+ transition:border-color .2s
+}
+.mc-bill-card:hover{border-color:#a783ff}
+.mc-bill-card-top{display:flex;justify-content:space-between;align-items:center}
+.mc-bill-icon{font-size:27px}
+.mc-bill-tag{font-size:9px;color:#c5aaff;background:#292039;padding:6px 9px;border-radius:20px}
+.mc-bill-card h3{font-size:15px;margin:17px 0 7px}
+.mc-bill-card p{font-size:11px;line-height:1.6;color:#aaa;min-height:36px}
+.mc-bill-open{display:flex;justify-content:space-between;margin-top:15px;padding-top:12px;border-top:1px solid #302b38;color:#c5aaff;font-size:11px}
+.mc-bills-note{margin-top:20px;padding:16px;background:#111116;border:1px solid #302b38;border-radius:13px}
+.mc-bills-note b{font-size:13px}
+.mc-bills-note p{font-size:11px;line-height:1.7;color:#aaa}
+@media(max-width:480px){.mc-bills-grid{grid-template-columns:1fr}}
+
+/* MOSCAT residential proxy catalogue */
+.mc-proxy-page{display:flex;flex-direction:column;gap:18px;padding:10px 0 35px}
+.mc-proxy-hero{
+ padding:24px 20px;border-radius:20px;
+ background:linear-gradient(130deg,#382157,#15111e);
+ border:1px solid #493765
+}
+.mc-proxy-hero>small,.mc-proxy-modal-card>small{
+ color:#c5aaff;font-size:10px;letter-spacing:2px
+}
+.mc-proxy-hero h2{font-size:25px;margin:12px 0}
+.mc-proxy-hero p,.mc-muted{font-size:12px;color:#aaa;line-height:1.7}
+.mc-proxy-stats{display:flex;gap:35px;margin-top:22px}
+.mc-proxy-stats div{display:flex;flex-direction:column;gap:5px}
+.mc-proxy-stats b{font-size:22px;color:#d1baff}
+.mc-proxy-stats small{font-size:10px;color:#aaa}
+.mc-proxy-filter{display:grid;grid-template-columns:1fr 160px;gap:10px}
+.mc-proxy-filter input,.mc-proxy-filter select{
+ min-width:0;width:100%;box-sizing:border-box;
+ padding:13px;background:#111116;color:white;
+ border:1px solid #393344;border-radius:10px
+}
+.mc-proxy-heading{display:flex;justify-content:space-between;align-items:center}
+.mc-proxy-heading h3{font-size:13px;letter-spacing:1px}
+.mc-proxy-heading small{color:#aaa}
+.mc-proxy-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.mc-proxy-card{
+ min-width:0;padding:16px;background:#111116;
+ border:1px solid #302b38;border-radius:15px
+}
+.mc-proxy-card-top{display:flex;justify-content:space-between;align-items:center}
+.mc-proxy-icon{font-size:25px}
+.mc-proxy-live{font-size:9px;color:#a9efc4;background:#143324;padding:6px 8px;border-radius:20px}
+.mc-proxy-card h3{font-size:15px;margin:14px 0 7px}
+.mc-proxy-country{font-size:11px;color:#aaa}
+.mc-proxy-details{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:17px 0}
+.mc-proxy-details div{display:flex;flex-direction:column;gap:5px;min-width:0}
+.mc-proxy-details small{font-size:9px;color:#888}
+.mc-proxy-details b{font-size:11px;overflow-wrap:anywhere}
+.mc-proxy-price{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:13px 0;border-top:1px solid #302b38}
+.mc-proxy-price span{font-size:10px;color:#aaa}
+.mc-proxy-price b{font-size:15px;color:#c5aaff}
+.mc-proxy-card>button,.mc-proxy-disabled{
+ width:100%;padding:12px;border:0;border-radius:9px;
+ background:#9368ed;color:white;font-weight:800
+}
+.mc-proxy-empty{padding:35px 15px;text-align:center;background:#111116;border:1px solid #302b38;border-radius:13px;color:#aaa;font-size:13px}
+.mc-proxy-modal{position:fixed;inset:0;z-index:1000;background:#000b;display:grid;place-items:center;padding:18px}
+.mc-proxy-modal-card{position:relative;width:min(100%,420px);box-sizing:border-box;padding:24px;background:#111116;border:1px solid #493765;border-radius:18px}
+.mc-proxy-modal-card h2{font-size:22px;margin:15px 0 8px}
+.mc-proxy-close{float:right;background:#292333;color:white;border:0;border-radius:8px;padding:8px}
+.mc-proxy-disabled:disabled{opacity:.55}
+@media(max-width:520px){
+ .mc-proxy-grid{grid-template-columns:1fr}
+ .mc-proxy-filter{grid-template-columns:1fr}
+}
+
+/* MOSCAT virtual cards */
+.mc-card-page{display:flex;flex-direction:column;gap:18px;padding:12px 0 35px}
+.mc-card-hero{
+ padding:25px 20px;border-radius:22px;
+ background:linear-gradient(130deg,#362052,#17111f);
+ border:1px solid #493765;
+}
+.mc-card-hero small{color:#c5aaff;letter-spacing:2px;font-size:10px}
+.mc-card-hero h2{font-size:24px;margin:13px 0}
+.mc-card-hero p{font-size:12px;color:#c0b7cc;line-height:1.7}
+.mc-card-types{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mc-card-types button{
+ display:flex;flex-direction:column;align-items:flex-start;gap:9px;
+ padding:17px 13px;background:#09090d;color:white;
+ border:1px solid #302b38;border-radius:15px;text-align:left
+}
+.mc-card-types button.chosen{border-color:#a783ff;background:#241a35}
+.mc-card-types button span{font-size:27px}
+.mc-card-types button b{font-size:13px}
+.mc-card-types button small{font-size:10px;color:#aaa}
+.mc-fee-row,.mc-fee-total{
+ display:flex;justify-content:space-between;gap:12px;
+ padding:14px 0;border-bottom:1px solid #302b38;font-size:12px
+}
+.mc-fee-row span,.mc-fee-total span{color:#aaa}
+.mc-fee-row b,.mc-fee-total b{color:#c2a5ff}
+.mc-fee-total{border:0;padding-top:19px;font-size:14px}
+.mc-card-page label{
+ display:flex;flex-direction:column;gap:8px;
+ margin:16px 0;color:#c9c1d5;font-size:12px
+}
+.mc-card-page input,.mc-card-page select{
+ width:100%;height:47px;box-sizing:border-box;
+ padding:11px 13px;background:#09090d;color:white;
+ border:1px solid #393344;border-radius:11px
+}
+.mc-card-page input:focus,.mc-card-page select:focus{
+ outline:1px solid #a783ff;border-color:#a783ff
+}
+.mc-card-status{
+ padding:7px 10px;background:#241a35;color:#c5aaff;
+ border-radius:20px;font-size:10px;text-transform:capitalize
+}
+@media(max-width:370px){
+ .mc-card-types{grid-template-columns:1fr}
+ .mc-card-hero h2{font-size:20px}
+}
+
+/* MOSCAT Email OTP */
+.mc-email-selected-platform{
+ display:flex;justify-content:space-between;align-items:center;
+ background:#09090d;border:1px solid #302b38;
+ padding:13px;border-radius:12px;margin-bottom:13px
+}
+.mc-email-selected-platform span,.mc-email-confirm span{
+ font-size:11px;color:#999
+}
+.mc-email-selected-platform b{color:#b99aff;font-size:14px}
+.mc-email-row{
+ display:flex;justify-content:space-between;align-items:center;
+ gap:10px;padding:15px 0;border-bottom:1px solid #292630
+}
+.mc-email-row.selected{background:#1b1426;padding-left:9px;padding-right:9px;border-radius:12px}
+.mc-email-main{display:flex;flex-direction:column;gap:6px;min-width:0}
+.mc-email-main b{font-size:13px;overflow-wrap:anywhere}
+.mc-email-main small{font-size:10px;color:#999}
+.mc-email-action{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.mc-email-action b{font-size:12px;color:#b99aff}
+.mc-email-action button{
+ border:0;border-radius:9px;background:#a783ff;color:#10091e;
+ padding:9px 13px;font-weight:800;font-size:11px
+}
+.mc-email-confirm{
+ display:grid;grid-template-columns:1fr 1.3fr;
+ gap:13px;padding:15px;background:#09090d;border-radius:13px;
+ margin-bottom:15px;overflow-wrap:anywhere
+}
+.mc-email-confirm b{font-size:12px;color:#eee}
+.mc-email-buy{
+ width:100%;height:49px;border:0;border-radius:12px;
+ background:#a783ff;color:#10091e;font-weight:900
+}
+.mc-email-buy:disabled{opacity:.45}
+.mc-email-inbox-link{
+ display:block;text-align:center;padding:14px;
+ border:1px solid #493663;border-radius:12px;
+ color:#b99aff;font-size:13px;font-weight:700
+}
+
+/* MOSCAT SMS OTP and number rental */
+.mc-otp-page{display:flex;flex-direction:column;gap:18px;padding:12px 0 35px}
+.mc-otp-panel{
+ background:#101014;border:1px solid #292630;
+ border-radius:22px;padding:18px 14px;
+}
+.mc-otp-panel h3{font-size:12px;letter-spacing:1.5px;color:#c9c1d5;margin:0 0 16px}
+.mc-server-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mc-server-grid button{
+ display:flex;flex-direction:column;gap:8px;text-align:left;
+ background:#09090d;color:#fff;border:1px solid #34303b;
+ border-radius:15px;padding:16px 12px;min-height:85px;
+}
+.mc-server-grid button.active{border-color:#a783ff;background:#20152f}
+.mc-server-grid button b{font-size:13px;color:#c7aaff}
+.mc-server-grid button span{font-size:11px;color:#aaa}
+.mc-us-country{
+ display:flex;align-items:center;gap:12px;
+ background:#09090d;border:1px solid #34303b;
+ padding:15px;border-radius:14px
+}
+.mc-us-country small{margin-left:auto;color:#a783ff}
+.mc-country-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.mc-country-grid button{
+ min-width:0;min-height:90px;padding:8px 3px;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+ background:#09090d;color:#fff;border:1px solid #302b38;border-radius:14px
+}
+.mc-country-grid button.chosen,.mc-platform-grid button.chosen,
+.mc-duration-grid button.chosen{border-color:#a783ff;background:#241a35}
+.mc-country-grid button span{font-size:25px}
+.mc-country-grid button b{font-size:10px;text-align:center;overflow-wrap:anywhere}
+.mc-platform-search,.mc-otp-panel select{
+ width:100%;height:46px;padding:10px 13px;margin-bottom:14px;
+ background:#09090d;color:#fff;border:1px solid #35303d;border-radius:12px
+}
+.mc-platform-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mc-platform-grid button{
+ min-height:43px;padding:8px 5px;border:1px solid #302b38;
+ border-radius:11px;background:#09090d;color:#eee;font-size:12px
+}
+.mc-otp-heading{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mc-otp-heading span{font-size:10px;color:#a783ff}
+.mc-live-list{display:flex;flex-direction:column}
+.mc-live-row{
+ display:flex;align-items:center;justify-content:space-between;gap:10px;
+ padding:14px 0;border-bottom:1px solid #28242e
+}
+.mc-live-row>div:first-child{display:flex;flex-direction:column;gap:5px}
+.mc-live-row b{font-size:13px}
+.mc-live-row small,.mc-muted{font-size:11px;color:#96919f;line-height:1.6}
+.mc-live-price{display:flex;align-items:center;gap:9px}
+.mc-live-price button{
+ background:#a783ff;color:#10091e;border:0;border-radius:9px;
+ padding:9px 13px;font-weight:800;font-size:11px
+}
+.mc-live-price button:disabled{opacity:.45}
+.mc-duration-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mc-duration-grid button{
+ display:flex;flex-direction:column;gap:9px;text-align:left;
+ padding:15px 12px;background:#09090d;color:#fff;
+ border:1px solid #302b38;border-radius:14px
+}
+.mc-duration-grid button b{font-size:12px;color:#c9c1d5}
+.mc-duration-grid button strong{font-size:17px;color:#b99aff}
+.mc-rental-summary{
+ display:flex;justify-content:space-between;align-items:center;
+ border-top:1px solid #302b38;margin-top:17px;padding-top:16px;font-size:13px
+}
+.mc-rental-summary b{font-size:19px;color:#b99aff}
+.mc-rental-note{
+ background:#171020;border:1px solid #38294c;border-radius:17px;
+ padding:16px;color:#cfc3e2;font-size:12px;line-height:1.7
+}
+.mc-rental-note b{color:#fff}
+.mc-rental-note p{margin:8px 0 0}
+.mc-rental-buy{
+ width:100%;min-height:52px;border:0;border-radius:14px;
+ background:#a783ff;color:#10091e;font-weight:900
+}
+.mc-rental-buy:disabled{opacity:.45}
+@media(max-width:380px){
+ .mc-country-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+ .mc-country-grid button{min-height:78px}
+ .mc-country-grid button b{font-size:9px}
+ .mc-otp-panel{padding:15px 11px}
+}
+
+/* MOSCAT OTP CHAT */
+.mc-chat-toolbar{display:flex;justify-content:space-between;align-items:center;margin:12px 0 18px}
+.mc-chat-layout{display:grid;grid-template-columns:minmax(240px,.75fr) minmax(0,1.5fr);gap:16px;align-items:start}
+.mc-chat-list,.mc-chat-window{background:#111116;border:1px solid #292630;border-radius:15px;padding:17px;min-width:0}
+.mc-chat-list h3{margin:3px 0 15px}
+.mc-chat-order{width:100%;display:flex;align-items:center;gap:10px;text-align:left;padding:12px;margin:7px 0;background:#17151e;border:1px solid #292630;border-radius:11px;color:#fff;cursor:pointer}
+.mc-chat-order.selected{border-color:#a783ff;background:#a783ff14}
+.mc-chat-avatar{width:38px;height:38px;display:grid;place-items:center;background:#a783ff20;color:#c5aaff;border-radius:10px;flex-shrink:0}
+.mc-chat-order-info{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.mc-chat-order-info b{font-size:12px}
+.mc-chat-order-info small,.mc-chat-order-status{font-size:10px;color:#9693a2;overflow-wrap:anywhere}
+.mc-chat-header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:15px;border-bottom:1px solid #292630}
+.mc-chat-header small,.mc-chat-code small{font-size:9px;letter-spacing:1.3px;color:#a783ff;font-weight:800}
+.mc-chat-header h2{font-size:19px;margin:7px 0}
+.mc-chat-header p{margin:0;color:#aaa6b6;font-size:12px}
+.mc-chat-live{white-space:nowrap;font-size:10px;color:#b99aff;background:#a783ff16;padding:8px 10px;border-radius:20px}
+.mc-chat-live i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#a783ff;margin-right:5px}
+.mc-chat-details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;padding:14px 0}
+.mc-chat-details>div{display:flex;flex-direction:column;gap:7px;background:#17151e;border:1px solid #292630;padding:11px;border-radius:9px;min-width:0}
+.mc-chat-details small{font-size:9px;color:#9693a2}
+.mc-chat-details b,.mc-chat-details strong{font-size:11px;overflow-wrap:anywhere}
+.mc-time-expired{color:#ff9daa}
+.mc-chat-code{display:flex;align-items:center;gap:13px;flex-wrap:wrap;background:#211936;border:1px solid #493765;border-radius:12px;padding:15px;margin:5px 0 14px}
+.mc-chat-code small{width:100%}
+.mc-chat-code strong{font-size:27px;letter-spacing:5px;color:#d1baff}
+.mc-chat-code button{background:#a783ff;color:#10091e;border:0;padding:9px 12px;border-radius:8px;font-weight:800}
+.mc-chat-messages{height:330px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:15px 3px}
+.mc-chat-welcome{margin:auto;text-align:center;color:#9693a2;padding:20px}
+.mc-chat-welcome span{font-size:30px;color:#a783ff}
+.mc-chat-welcome b{display:block;color:#fff;margin:12px 0 7px}
+.mc-chat-welcome p{font-size:12px;line-height:1.6}
+.mc-chat-bubble{align-self:flex-start;max-width:85%;background:#1b1922;border:1px solid #302b39;border-radius:12px;padding:12px 14px}
+.mc-chat-bubble.mine{align-self:flex-end;background:#33244d;border-color:#7655a9}
+.mc-chat-bubble small,.mc-chat-bubble time{font-size:9px;color:#b7a8d1}
+.mc-chat-bubble p{font-size:13px;line-height:1.6;overflow-wrap:anywhere;margin:7px 0}
+.mc-chat-bubble time{display:block;text-align:right}
+.mc-chat-typing{display:flex;align-items:center;gap:5px;color:#aaa6b6;font-size:11px;padding:8px}
+.mc-chat-typing i{width:5px;height:5px;border-radius:50%;background:#a783ff;animation:mcTyping .9s infinite alternate}
+.mc-chat-typing i:nth-child(3){animation-delay:.2s}
+.mc-chat-typing i:nth-child(4){animation-delay:.4s}
+@keyframes mcTyping{to{opacity:.25;transform:translateY(-4px)}}
+.mc-chat-footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid #292630;padding-top:12px}
+.mc-chat-footer small{width:100%;font-size:10px;color:#9693a2}
+.mc-chat-footer button:disabled{opacity:.4;cursor:not-allowed}
+.mc-chat-empty{text-align:center;padding:35px 20px}
+.mc-chat-empty-icon{font-size:38px;color:#a783ff}
+@media(max-width:760px){.mc-chat-layout{grid-template-columns:1fr}.mc-chat-list{padding:13px}.mc-chat-messages{height:290px}.mc-chat-details{grid-template-columns:1fr 1fr}}
+@media(max-width:420px){.mc-chat-header{align-items:flex-start;flex-direction:column}.mc-chat-details{grid-template-columns:1fr 1fr}.mc-chat-order-status{display:none}}
