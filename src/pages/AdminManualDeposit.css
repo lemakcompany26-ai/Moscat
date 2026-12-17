@@ -2,23 +2,25 @@
 .mos-admin-deposits {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
   width: 100%;
-  color: #f4f0ff;
+  color: #f5f2ff;
 }
 
 .mos-admin-deposit-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 16px;
+  gap: 15px;
+  flex-wrap: wrap;
   padding: 22px;
   background: #111116;
   border: 1px solid #292333;
-  border-radius: 18px;
+  border-radius: 17px;
 }
 
 .mos-admin-deposit-label {
+  display: inline-block;
   color: #a783ff;
   font-size: 10px;
   font-weight: 800;
@@ -46,6 +48,8 @@
   border-radius: 10px;
   background: #19151f;
   color: #eee8fa;
+  font: inherit;
+  font-size: 12px;
   font-weight: 750;
   cursor: pointer;
 }
@@ -53,33 +57,6 @@
 .mos-admin-refresh:disabled {
   opacity: .5;
   cursor: not-allowed;
-}
-
-.mos-admin-deposit-summary {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.mos-admin-deposit-summary > div {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 17px;
-  background: #111116;
-  border: 1px solid #292333;
-  border-radius: 14px;
-}
-
-.mos-admin-deposit-summary span {
-  color: #aaa4b8;
-  font-size: 12px;
-}
-
-.mos-admin-deposit-summary strong {
-  color: #fff;
-  font-size: 23px;
-  font-weight: 850;
 }
 
 .mos-admin-filter {
@@ -90,7 +67,6 @@
 
 .mos-admin-filter button {
   text-transform: capitalize;
-  font-size: 12px;
 }
 
 .mos-admin-filter button.active {
@@ -100,22 +76,22 @@
 }
 
 .mos-admin-deposit-message {
-  padding: 13px 16px;
+  padding: 14px 16px;
   border: 1px solid #59438a;
+  border-radius: 12px;
   background: #211832;
   color: #d9c9ff;
-  border-radius: 12px;
   font-size: 13px;
   overflow-wrap: anywhere;
 }
 
 .mos-admin-empty {
-  padding: 30px 16px;
-  text-align: center;
-  color: #aaa4b8;
-  background: #111116;
+  padding: 28px 16px;
   border: 1px dashed #393044;
   border-radius: 14px;
+  background: #111116;
+  color: #aaa4b8;
+  text-align: center;
 }
 
 .mos-admin-deposit-list {
@@ -127,9 +103,9 @@
 .mos-admin-deposit-card {
   min-width: 0;
   padding: 19px;
-  background: #111116;
   border: 1px solid #292333;
   border-radius: 17px;
+  background: #111116;
 }
 
 .mos-admin-deposit-card-head {
@@ -142,13 +118,14 @@
 }
 
 .mos-admin-deposit-card-head h3 {
-  margin: 7px 0 0;
+  margin: 8px 0 0;
   color: #fff;
   font-size: 25px;
   font-weight: 850;
 }
 
 .mos-admin-deposit-status {
+  display: inline-flex;
   padding: 6px 10px;
   border-radius: 20px;
   background: #292333;
@@ -160,17 +137,17 @@
 
 .mos-admin-deposit-status.pending {
   background: #3a2b16;
-  color: #ffc66e;
+  color: #ffd27a;
 }
 
 .mos-admin-deposit-status.approved {
   background: #153528;
-  color: #70e6a4;
+  color: #70e2a1;
 }
 
 .mos-admin-deposit-status.rejected {
   background: #3c2028;
-  color: #ff8e9c;
+  color: #ff8585;
 }
 
 .mos-admin-deposit-details {
@@ -201,20 +178,10 @@
 .mos-admin-receipt-link {
   display: inline-block;
   margin: 0 0 15px;
-  color: #b99aff;
+  color: #c6aaff;
   font-size: 13px;
   font-weight: 750;
-  text-decoration: none;
-}
-
-.mos-admin-receipt-link:hover {
   text-decoration: underline;
-}
-
-.mos-admin-no-receipt {
-  margin: 0 0 15px;
-  color: #ffbd77;
-  font-size: 12px;
 }
 
 .mos-admin-review {
@@ -240,7 +207,7 @@
   border: 1px solid #393044;
   border-radius: 10px;
   outline: none;
-  background: #0b0a0f;
+  background: #08080b;
   color: #fff;
   font: inherit;
   font-size: 13px;
@@ -259,9 +226,10 @@
 .mos-admin-review-actions button {
   flex: 1;
   min-height: 43px;
-  padding: 10px;
+  padding: 10px 15px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 9px;
+  font: inherit;
   font-size: 12px;
   font-weight: 800;
   cursor: pointer;
@@ -278,16 +246,15 @@
 }
 
 .mos-admin-reject {
-  border: 1px solid #66313d !important;
-  background: #382029;
-  color: #ff9eaa;
+  background: #762e3b;
+  color: #fff;
 }
 
 .mos-admin-existing-note {
   margin: 14px 0 0;
-  padding: 11px;
-  background: #1b1722;
+  padding: 12px;
   border-radius: 9px;
+  background: #1b1722;
   color: #c8b7e9;
   font-size: 12px;
   line-height: 1.5;
@@ -314,18 +281,6 @@
 }
 
 @media (max-width: 420px) {
-  .mos-admin-deposit-summary {
-    gap: 7px;
-  }
-
-  .mos-admin-deposit-summary > div {
-    padding: 12px 9px;
-  }
-
-  .mos-admin-deposit-summary strong {
-    font-size: 18px;
-  }
-
   .mos-admin-review-actions {
     flex-direction: column;
   }
