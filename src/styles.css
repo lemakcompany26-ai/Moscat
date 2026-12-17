@@ -539,3 +539,48 @@ button{font:inherit}
 .mos-inner{min-height:100vh;background:#08080b;color:#f8f7fb;padding:25px 6% 70px}.mos-inner>header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #292630;padding:8px 0 22px}.mos-inner>header nav{display:flex;gap:22px}.mos-inner a{color:#c5aaff;text-decoration:none}.mos-brand{font-size:25px;font-weight:900;color:#fff!important}.mos-brand span{color:#a783ff}.mos-inner-content{max-width:1000px;margin:65px auto}.mos-inner-content>small,.mos-auth-card>small{color:#a783ff;letter-spacing:2px;font-weight:800}.mos-inner-content>h1{font-size:38px;margin:12px 0}.mos-inner-content>p{color:#aaa6b6;line-height:1.7}.mos-content-card,.mos-balance-card{background:#111116;border:1px solid #292630;border-radius:15px;padding:25px;margin:20px 0}.mos-content-card h2{margin-top:0}.mos-content-card p,.mos-content-card li{color:#aaa6b6;line-height:1.8}.mos-content-card label,.mos-auth-card label{display:block;margin:17px 0;color:#c9c4d1;font-size:13px}.mos-content-card input,.mos-content-card select,.mos-content-card textarea,.mos-auth-card input{display:block;box-sizing:border-box;width:100%;margin-top:8px;padding:13px;background:#08080b;border:1px solid #34303d;border-radius:9px;color:white;font:inherit}.mos-primary-btn{background:#9368ed;color:white;border:0;border-radius:9px;padding:13px 20px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;justify-content:center}.mos-balance-card{background:linear-gradient(120deg,#261747,#111116)}.mos-balance-card h2{font-size:38px;margin:15px 0}.mos-balance-card small,.mos-balance-card span{color:#c6b4e9}.mos-empty{text-align:center;padding:45px 15px}.mos-empty>span{font-size:35px;color:#a783ff}.mos-empty p,.mos-content-card>p{color:#aaa6b6;line-height:1.7}.mos-auth{min-height:100vh;background:#08080b;color:white;padding:30px 6%;box-sizing:border-box}.mos-auth-card{max-width:430px;margin:45px auto;background:#111116;border:1px solid #292630;border-radius:18px;padding:30px}.mos-auth-card h1{font-size:30px;margin:12px 0}.mos-auth-card>p{color:#aaa6b6;line-height:1.6}.mos-auth-card>.mos-primary-btn{width:100%;margin-top:15px}.mos-password{display:flex;gap:8px}.mos-password input{flex:1;min-width:0}.mos-password button{background:#292630;border:0;border-radius:8px;color:white;margin-top:8px;padding:0 12px}.mos-auth-links{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:20px;font-size:12px;color:#aaa6b6}.mos-auth a,.mos-auth-links a{color:#b99aff;text-decoration:none}.mos-back{display:block;text-align:center;margin-top:25px;font-size:13px}.mos-message{background:#211936;color:#d6c3ff;padding:12px;border-radius:8px;font-size:12px}.mos-panel{display:flex;min-height:100vh;background:#08080b;color:white}.mos-panel>aside{width:230px;flex-shrink:0;background:#111116;border-right:1px solid #292630;padding:22px;display:flex;flex-direction:column;gap:12px}.mos-panel>aside>small{color:#888;margin:20px 0 5px}.mos-panel>aside>a:not(.mos-brand){padding:10px;color:#aaa6b6;text-decoration:none;border-radius:8px;font-size:13px}.mos-panel>aside>a.active,.mos-panel>aside>a:hover{background:#261b3b;color:#d5c2ff}.mos-panel>main{flex:1;min-width:0}.mos-panel>main>header{height:65px;padding:0 25px;border-bottom:1px solid #292630;display:flex;justify-content:space-between;align-items:center}.mos-panel>main>header a{color:#c5aaff;text-decoration:none}.mos-panel>main>section{padding:25px;max-width:1100px;margin:auto}.mos-admin-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:15px}.mos-admin-grid .mos-content-card h2{font-size:25px}.mos-admin-grid small,.mos-admin-grid span{color:#aaa6b6}.mos-admin-links{display:flex;flex-wrap:wrap;gap:12px}.mos-admin-links a{background:#211936;padding:11px;border-radius:8px;color:#c5aaff;text-decoration:none}.mos-admin-service{display:flex;justify-content:space-between;gap:10px;padding:14px 0;border-bottom:1px solid #292630}.mos-admin-service small{color:#aaa6b6}.mos-not-found{min-height:100vh;background:#08080b;color:white;display:grid;align-content:center;justify-items:center;text-align:center}.mos-not-found h1{font-size:85px;color:#a783ff;margin:0}.mos-not-found p{color:#aaa6b6}.mos-not-found a{background:#9368ed;color:white;padding:12px 18px;border-radius:8px;text-decoration:none}
 @media(max-width:700px){.mos-inner>header nav{gap:10px;font-size:12px}.mos-inner-content{margin:40px auto}.mos-inner-content>h1{font-size:30px}.mos-panel>aside{width:165px;padding:12px}.mos-panel>main>section{padding:15px}.mos-admin-grid{grid-template-columns:repeat(2,1fr)}.mos-content-card,.mos-balance-card{padding:17px}}
 @media(max-width:480px){.mos-panel{display:block}.mos-panel>aside{width:auto;position:static;display:grid;grid-template-columns:repeat(2,1fr)}.mos-panel>aside .mos-brand,.mos-panel>aside>small{grid-column:1/-1}.mos-panel>main>header{padding:0 15px}.mos-inner{padding:20px 5%}.mos-inner>header nav{gap:8px}.mos-auth-card{padding:20px}}
+
+.mos-profile-heading{display:flex;align-items:center;gap:15px;background:#111116;border:1px solid #292630;border-radius:15px;padding:20px;margin:20px 0}
+.mos-profile-avatar{width:58px;height:58px;border-radius:18px;background:#a783ff;color:#10091e;display:grid;place-items:center;font-size:25px;font-weight:900}
+.mos-profile-heading>div:last-child{display:grid;gap:6px}
+.mos-profile-heading small{color:#9693a2}
+.mos-profile-form{max-width:720px}
+.mos-profile-form label{display:block;margin:18px 0;color:#c9c4d1;font-size:13px}
+.mos-profile-form input,.mos-content-card input{display:block;width:100%;margin-top:8px;padding:14px;background:#08080b;border:1px solid #34303d;border-radius:9px;color:white;font:inherit}
+.mos-profile-form input:focus,.mos-content-card input:focus{outline:1px solid #a783ff;border-color:#a783ff}
+.mos-profile-form input[readonly]{color:#8f899c;opacity:.8}
+.mos-secondary-btn,.mos-danger-btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 16px;border:1px solid #403153;border-radius:9px;background:#211936;color:#c5aaff;text-decoration:none;font:inherit;cursor:pointer;margin:8px 8px 0 0}
+.mos-danger-btn{background:#28171c;border-color:#56313b;color:#ff9daa}
+.mos-wallet-balance{display:flex;justify-content:space-between;align-items:center;gap:15px;background:linear-gradient(120deg,#35215d,#15121d);border:1px solid #59427c;border-radius:16px;padding:25px;margin:20px 0}
+.mos-wallet-balance small,.mos-bank-card>small{font-size:10px;letter-spacing:1.3px;color:#c6b4e9;font-weight:800}
+.mos-wallet-balance h2{font-size:clamp(25px,5vw,36px);margin:12px 0}
+.mos-wallet-balance p{font-size:12px;color:#c6b4e9;line-height:1.6}
+.mos-wallet-balance>span{font-size:35px;color:#d1baff}
+.mos-payment-section{margin:35px 0}
+.mos-payment-section>h2{font-size:25px;margin:8px 0 20px}
+.mos-payment-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.mos-payment-card,.mos-bank-card{background:#111116;border:1px solid #292630;border-radius:15px;padding:22px;margin:12px 0}
+.mos-payment-logo{width:43px;height:43px;display:grid;place-items:center;border-radius:12px;font-size:20px;font-weight:900;margin-bottom:15px}
+.mos-payment-logo.korapay{background:#dff7ee;color:#087b53}
+.mos-payment-logo.paystack{background:#e5e4ff;color:#5545c7}
+.mos-payment-card h3{margin:5px 0}
+.mos-payment-card p{font-size:12px;color:#aaa6b6;line-height:1.7;min-height:40px}
+.mos-payment-card button,.mos-account-number button{background:#9368ed;color:white;border:0;border-radius:9px;padding:12px 15px;font-weight:800;cursor:pointer}
+.mos-payment-card button:disabled{opacity:.45;cursor:not-allowed}
+.mos-payment-card>small{display:block;color:#9693a2;font-size:10px;margin-top:12px}
+.mos-bank-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.mos-bank-heading strong{font-size:19px}
+.mos-bank-heading span{font-size:11px;color:#aaa6b6}
+.mos-account-number{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:24px;font-weight:900;letter-spacing:1px;margin:10px 0 20px;flex-wrap:wrap}
+.mos-account-name{display:block;font-size:16px;margin-top:10px}
+.mos-service-group{max-width:1200px;margin:0 auto 55px}
+.mos-service-group-title{margin-bottom:20px}
+.mos-service-group-title h2{font-size:25px;margin:7px 0}
+.mos-service-card{min-height:220px}
+.mos-message{overflow-wrap:anywhere}
+@media(max-width:600px){
+ .mos-payment-grid{grid-template-columns:1fr}
+ .mos-wallet-balance{padding:18px}
+ .mos-account-number{font-size:20px}
+ .mos-profile-heading{padding:15px}
+}
