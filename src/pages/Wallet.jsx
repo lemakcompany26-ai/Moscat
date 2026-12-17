@@ -12,10 +12,10 @@ const money=n=>new Intl.NumberFormat("en-NG",{
 }).format(Number(n||0));
 
 const videos={
- korapay:"/videos/wallet-korapay.mp4",
- paystack:"/videos/wallet-paystack.mp4",
- palmpay:"/videos/wallet-palmpay.mp4",
- opay:"/videos/wallet-opay.mp4"
+ korapay:"/wallet-korapay.mp4",
+ paystack:"/wallet-paystack.mp4",
+ palmpay:"/wallet-palmpay.mp4",
+ opay:"/wallet-opay.mp4"
 };
 
 function Guide({title,src}){
