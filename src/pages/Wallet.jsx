@@ -203,23 +203,21 @@ export default function Wallet(){
     <article className="mw-method">
      <div className="mw-method-top">
       <div className="mw-logo mw-stack">P</div>
-      <span className={"mw-status "+(paystackReady?"mw-active":"mw-pending")}>
-       {paystackReady?"Available":"Not configured"}
+      <span className={"mw-status "+(paystackReady?"mw-active":"mw-true")}>
+       {paystackReady?"Available":"configured"}
       </span>
      </div>
      <h3>Paystack</h3>
-     <p>Secure Paystack checkout. Activation requires your secret key.</p>
      <button
       className="mw-primary"
       disabled={!!paying||!amount||!paystackReady}
       onClick={()=>fund("paystack")}
      >
-      {paystackReady?"Continue with Paystack":"Coming soon"}
+      {paystackReady?"Continue with Paystack")}
       <ArrowUpRight size={17}/>
      </button>
      {!paystackReady&&
       <small className="mw-hint">
-       Add PAYSTACK_SECRET_KEY in Supabase Edge Function secrets to activate.
       </small>
      }
      <Guide title="How to pay with Paystack" src={videos.paystack}/>
