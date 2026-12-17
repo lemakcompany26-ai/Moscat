@@ -3,111 +3,214 @@ import React,{useEffect,useMemo,useState} from "react";
 import InnerPage from "../components/InnerPage";
 import {supabase} from "../lib/supabase";
 
+const money=n=>"₦"+Number(n||0).toLocaleString("en-NG",{maximumFractionDigits:2});
+const flag=code=>String(code||"").length===2
+ ?String.fromCodePoint(...[...code.toUpperCase()].map(c=>127397+c.charCodeAt(0)))
+ :"🌍";
+const requestKey=()=>globalThis.crypto?.randomUUID?.()||`proxy-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+async function proxyAction(action,payload={}){
+ const {data,error}=await supabase.functions.invoke("moscat-proxy",{body:{action,...payload}});
+ if(error&&!data)throw new Error(error.message||"Proxy request failed.");
+ if(!data?.success)throw new Error(data?.message||"Proxy request failed.");
+ return data;
+}
+
 export default function Proxies(){
- const [items,setItems]=useState([]);
- const [loading,setLoading]=useState(true);
- const [notice,setNotice]=useState("");
+ const [plans,setPlans]=useState([]);
+ const [countries,setCountries]=useState([]);
+ const [categories,setCategories]=useState([]);
+ const [orders,setOrders]=useState([]);
+ const [country,setCountry]=useState("");
+ const [region,setRegion]=useState("Random");
+ const [proxyType,setProxyType]=useState("2");
  const [search,setSearch]=useState("");
- const [country,setCountry]=useState("All");
- const [selected,setSelected]=useState(null);
+ const [loading,setLoading]=useState(true);
+ const [busy,setBusy]=useState("");
+ const [notice,setNotice]=useState("");
+ const [expiry,setExpiry]=useState(6);
+
+ async function loadCatalog(code=""){
+  setLoading(true);setNotice("");
+  try{
+   const data=await proxyAction("catalog",code?{country_code:code}:{});
+   setPlans(data.plans||[]);
+   setCountries(data.countries||[]);
+   setCategories(data.categories||[]);
+   setExpiry(data.expiry_hours||6);
+   if(!code&&data.countries?.length){
+    const first=data.countries[0];
+    setCountry(first.code);
+    setRegion("Random");
+   }
+  }catch(e){setNotice(e.message);}
+  finally{setLoading(false);}
+ }
+
+ async function loadOrders(){
+  try{
+   const data=await proxyAction("history");
+   setOrders(data.orders||[]);
+  }catch(e){setNotice(e.message);}
+ }
 
  useEffect(()=>{
-  let active=true;
-  async function load(){
-   try{
-    const {data,error}=await supabase.from("proxy_inventory")
-     .select("*").eq("is_active",true)
-     .order("created_at",{ascending:false});
-    if(error)throw error;
-    if(active)setItems(data||[]);
-   }catch(e){if(active)setNotice(e.message);}
-   finally{if(active)setLoading(false);}
-  }
-  load();
-  return()=>{active=false;};
+  loadCatalog();
+  loadOrders();
  },[]);
 
- const countries=useMemo(()=>[
-  "All",...new Set(items.map(x=>x.country).filter(Boolean))
- ],[items]);
+ const selectedCountry=countries.find(c=>c.code===country);
+ const states=selectedCountry?.states||[];
+ const filtered=useMemo(()=>plans.filter(p=>
+  !search||`${p.label} ${p.id}`.toLowerCase().includes(search.toLowerCase())
+ ),[plans,search]);
 
- const filtered=items.filter(x=>{
-  const term=search.toLowerCase();
-  const text=[x.name,x.country,x.protocol,x.duration,x.type,x.location]
-   .filter(Boolean).join(" ").toLowerCase();
-  return (!term||text.includes(term))&&
-   (country==="All"||x.country===country);
- });
+ async function changeCountry(code){
+  setCountry(code);
+  setRegion("Random");
+  await loadCatalog(code);
+ }
 
- const price=x=>Number(x.price)>0?
-  `₦${Number(x.price).toLocaleString()}`:"Price unavailable";
+ async function buy(plan){
+  if(!country){setNotice("Select a country first.");return;}
+  const label=plan.label||"Residential proxy";
+  if(!window.confirm(`Purchase ${label} for ${money(plan.price_ngn)}? This will debit your MOSCAT wallet.`))return;
+  setBusy("buy-"+plan.id);setNotice("");
+  try{
+   const result=await proxyAction("purchase",{
+    request_key:requestKey(),
+    plan_id:String(plan.id),
+    country_code:country,
+    country_name:selectedCountry?.name||country,
+    region:region==="Random"?"":region,
+    proxy_type:Number(proxyType)
+   });
+   setNotice(result.message||"Proxy order submitted.");
+   await loadOrders();
+  }catch(e){setNotice(e.message);}
+  finally{setBusy("");}
+ }
 
- return <InnerPage title="Residential Proxies" desc="Browse available residential proxy plans.">
+ async function extract(order,slot){
+  setBusy("extract-"+slot.id);setNotice("");
+  try{
+   const result=await proxyAction("extract",{order_id:order.id,slot_id:slot.id});
+   setNotice(result.message||"Proxy credentials retrieved.");
+   await loadOrders();
+  }catch(e){setNotice(e.message);}
+  finally{setBusy("");}
+ }
+
+ const categoryNames=categories.map(c=>c.name).filter(Boolean);
+
+ return <InnerPage title="Residential Proxies" desc="Live residential proxy plans from Fleexa.">
   <div className="mc-proxy-page">
    <section className="mc-proxy-hero">
-    <small>MOSCAT PROXY MARKETPLACE</small>
+    <small>MOSCAT LIVE PROXY MARKETPLACE</small>
     <h2>Residential proxies</h2>
-    <p>Explore available locations, connection types and durations.</p>
+    <p>Choose a live plan, select your location and receive your proxy credentials after extraction.</p>
     <div className="mc-proxy-stats">
-     <div><b>{items.length}</b><small>Active listings</small></div>
-     <div><b>{countries.length-1}</b><small>Locations</small></div>
+     <div><b>{plans.length}</b><small>Live plans</small></div>
+     <div><b>{countries.length}</b><small>Countries</small></div>
+     <div><b>{expiry}h</b><small>Maximum slot duration</small></div>
     </div>
    </section>
 
    {notice&&<p className="mos-message">{notice}</p>}
 
+   <section className="mc-proxy-config">
+    <label>Choose country
+     <select value={country} onChange={e=>changeCountry(e.target.value)}>
+      <option value="">Select country</option>
+      {countries.map(c=><option key={c.code} value={c.code}>{flag(c.code)} {c.name}</option>)}
+     </select>
+    </label>
+
+    {states.length>0&&<label>State / location
+     <select value={region} onChange={e=>setRegion(e.target.value)}>
+      <option value="Random">Random location</option>
+      {states.filter(s=>s!=="Random").map(s=><option key={s} value={s}>{s}</option>)}
+     </select>
+    </label>}
+
+    <label>Proxy protocol
+     <select value={proxyType} onChange={e=>setProxyType(e.target.value)}>
+      <option value="2">HTTP / HTTPS</option>
+      <option value="3">SOCKS5</option>
+     </select>
+    </label>
+   </section>
+
    <section className="mc-proxy-filter">
-    <input value={search} onChange={e=>setSearch(e.target.value)}
-     placeholder="Search country, protocol or plan..."/>
-    <select value={country} onChange={e=>setCountry(e.target.value)}>
-     {countries.map(c=><option key={c}>{c}</option>)}
-    </select>
+    <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search live plans..."/>
    </section>
 
    <div className="mc-proxy-heading">
-    <h3>AVAILABLE PLANS</h3>
-    <small>{filtered.length} results</small>
+    <h3>LIVE AVAILABLE PLANS</h3>
+    <small>{filtered.length} plans</small>
    </div>
 
-   {loading?<div className="mc-proxy-empty">Loading live proxy listings…</div>:
-    filtered.length?(
+   {categoryNames.length>0&&<div className="mc-proxy-categories">
+    {categoryNames.map(name=><span key={name}>{name}</span>)}
+   </div>}
+
+   {loading?<div className="mc-proxy-empty">Loading Fleexa live plans…</div>:
+    filtered.length>0?
      <div className="mc-proxy-grid">
-      {filtered.map(x=><article className="mc-proxy-card" key={x.id}>
+      {filtered.map(plan=><article className="mc-proxy-card" key={plan.id}>
        <div className="mc-proxy-card-top">
         <span className="mc-proxy-icon">🌐</span>
-        <span className="mc-proxy-live">AVAILABLE</span>
+        <span className="mc-proxy-live">LIVE</span>
        </div>
-       <h3>{x.name||x.type||"Residential proxy"}</h3>
-       <p className="mc-proxy-country">📍 {x.country||x.location||"Location not specified"}</p>
+       <h3>{plan.label}</h3>
+       <p className="mc-proxy-country">{flag(country)} {selectedCountry?.name||"Select a country"}</p>
        <div className="mc-proxy-details">
-        <div><small>PROTOCOL</small><b>{x.protocol||"Contact support"}</b></div>
-        <div><small>DURATION</small><b>{x.duration||"As listed"}</b></div>
-        <div><small>TYPE</small><b>{x.type||"Residential"}</b></div>
+        <div><small>IP SLOTS</small><b>{plan.quantity}</b></div>
+        <div><small>PROTOCOL</small><b>{proxyType==="3"?"SOCKS5":"HTTP / HTTPS"}</b></div>
+        <div><small>VALIDITY</small><b>Up to {expiry} hours</b></div>
+        <div><small>LOCATION</small><b>{region}</b></div>
        </div>
        <div className="mc-proxy-price">
-        <span>Customer price</span><b>{price(x)}</b>
+        <span>Price</span><b>{money(plan.selling_price_ngn??plan.price_ngn)}</b>
        </div>
-       <button onClick={()=>setSelected(x)}>View plan</button>
+       <button disabled={!country||!!busy} onClick={()=>buy(plan)}>
+        {busy==="buy-"+plan.id?"Processing…":"Buy now"}
+       </button>
       </article>)}
-     </div>
-    ):<div className="mc-proxy-empty">
-      {items.length?"No plans match your search.":"No active proxy listings are available yet."}
-     </div>
+     </div>:
+     <div className="mc-proxy-empty">{plans.length?"No plans match your search.":"No live proxy plans returned by Fleexa."}</div>
    }
 
-   {selected&&<div className="mc-proxy-modal">
-    <div className="mc-proxy-modal-card">
-     <button className="mc-proxy-close" onClick={()=>setSelected(null)}>✕</button>
-     <small>MOSCAT PROXY PLAN</small>
-     <h2>{selected.name||selected.type||"Residential proxy"}</h2>
-     <p>{selected.country||selected.location||"Location not specified"}</p>
-     <div className="mc-proxy-price">
-      <span>Customer price</span><b>{price(selected)}</b>
-     </div>
-     <p className="mc-muted">Order checkout will become available when secure proxy provisioning and wallet payment are connected.</p>
-     <button disabled className="mc-proxy-disabled">Purchase coming soon</button>
-    </div>
-   </div>}
+   <section className="mc-proxy-history">
+    <div className="mc-proxy-heading"><h3>MY PROXY ORDERS</h3><button onClick={loadOrders}>Refresh</button></div>
+    {!orders.length?<div className="mc-proxy-empty">Your proxy purchases will appear here.</div>:
+     orders.map(order=><article className="mc-proxy-order" key={order.id}>
+      <div className="mc-proxy-order-head">
+       <div><b>{order.plan_label}</b><small>{flag(order.country_code)} {order.country_name} · {order.region||"Random"}</small></div>
+       <strong>{money(order.selling_price)}</strong>
+      </div>
+      <div className="mc-proxy-order-meta">
+       <span>{order.status}</span><span>{order.quantity} IP slot(s)</span>
+       <span>{new Date(order.created_at).toLocaleString()}</span>
+      </div>
+      {(order.slots||[]).map(slot=><div className="mc-proxy-slot" key={slot.id}>
+       <div><b>Proxy slot</b><small>{slot.status||"purchased"} · {slot.expires_at?new Date(slot.expires_at).toLocaleString():"Awaiting extraction"}</small></div>
+       {slot.credentials?
+        <div className="mc-proxy-credentials">
+         <p><span>Host</span><b>{slot.credentials.host}</b></p>
+         <p><span>Port</span><b>{slot.credentials.port}</b></p>
+         <p><span>Username</span><b>{slot.credentials.username}</b></p>
+         <p><span>Password</span><b>{slot.credentials.password}</b></p>
+         <button onClick={()=>navigator.clipboard?.writeText(slot.credentials.url||`${slot.credentials.host}:${slot.credentials.port}:${slot.credentials.username}:${slot.credentials.password}`)}>Copy proxy</button>
+        </div>:
+        <button disabled={!!busy} onClick={()=>extract(order,slot)}>
+         {busy==="extract-"+slot.id?"Extracting…":"Get proxy credentials"}
+        </button>}
+      </div>)}
+     </article>)
+    }
+   </section>
+   <p className="mc-muted">Fleexa proxy slots are short-term and expire after the validity period shown. Extract a purchased slot to receive its connection details.</p>
   </div>
  </InnerPage>;
 }
