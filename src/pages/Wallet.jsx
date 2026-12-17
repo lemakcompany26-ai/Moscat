@@ -198,28 +198,25 @@ export default function Wallet(){
       <ArrowUpRight size={17}/>
      </button>
      <Guide title="How to pay with Korapay" src={videos.korapay}/>
-    </article>
-
+  </article>
+    
+    <div className="mw-method-grid">
     <article className="mw-method">
      <div className="mw-method-top">
       <div className="mw-logo mw-stack">P</div>
-      <span className={"mw-status "+(paystackReady?"mw-active":"mw-true")}>
-       {paystackReady?"Available":"configured"}
-      </span>
+      <span className="mw-status mw-active">Online checkout</span>
      </div>
+       
      <h3>Paystack</h3>
+       <p>pay securely through the paystack checkout page.</p>
      <button
       className="mw-primary"
-      disabled={!!paying||!amount||!paystackReady}
+      disabled={!!paying||!amount}
       onClick={()=>fund("paystack")}
      >
-      {paystackReady?"Continue with Paystack")}
+      {paying==="Paystack"?"connecting...":"Continue with Paystack"}
       <ArrowUpRight size={17}/>
      </button>
-     {!paystackReady&&
-      <small className="mw-hint">
-      </small>
-     }
      <Guide title="How to pay with Paystack" src={videos.paystack}/>
     </article>
    </div>
