@@ -30,3 +30,11 @@
  .mos-auth-card{margin:25px auto;padding:23px 19px;border-radius:17px}
  .mos-auth-card h1{font-size:26px}
 }
+
+.promo-input-wrap{position:relative;display:flex;align-items:center}
+.promo-input-wrap input{padding-right:95px!important}
+.promo-valid,.promo-invalid,.promo-checking{position:absolute;right:12px;font-size:11px;font-weight:800}
+.promo-valid{color:#16a34a}
+.promo-invalid{color:#dc2626}
+.promo-checking{color:#64748b}
+.mos-primary-btn:disabled,.auth-google-btn:disabled{opacity:.6;cursor:wait}
