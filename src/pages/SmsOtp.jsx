@@ -1,143 +1,168 @@
 
-import React,{useEffect,useState} from "react";
-import {Link} from "react-router-dom";
-import InnerPage from "../components/InnerPage";
+import React,{useEffect,useMemo,useState} from "react";
 import {fleexa,getProviderRows} from "../lib/providerApi";
+import InnerPage from "../components/InnerPage";
 
 const platforms=[
- "WhatsApp","TikTok","Telegram","Facebook",
- "Instagram","Google","Twitter / X","Other"
+"WhatsApp","Facebook","TikTok","Telegram","Instagram","Google","YouTube",
+"X / Twitter","Discord","Snapchat","LinkedIn","Reddit","Pinterest","Twitch",
+"Microsoft","Apple","Amazon","PayPal","Binance","Coinbase","Steam","Roblox",
+"Netflix","Spotify","Uber","Bolt","Airbnb","Yahoo","Outlook","Gmail",
+"Fiverr","Upwork","Freelancer","GitHub","Vercel","GitLab","Notion","Canva",
+"OpenAI","ChatGPT","Claude","Dropbox","Tinder","Bumble","Zan","Temu",
+"Shein","eBay","TikTok Shop","Other"
 ];
+
+const label=x=>typeof x==="string"?x:
+ x?.name||x?.serviceName||x?.service_name||x?.title||x?.label||x?.app||"";
+
+const flag=x=>{
+ const code=String(x?.code||x?.country_code||x?.iso||"").toUpperCase();
+ if(code.length===2)return String.fromCodePoint(...[...code].map(c=>127397+c.charCodeAt(0)));
+ return x?.flag||"🌍";
+};
 
 export default function SmsOtp(){
  const [server,setServer]=useState("server_1");
- const [country,setCountry]=useState("US");
- const [platform,setPlatform]=useState("WhatsApp");
+ const [country,setCountry]=useState(null);
  const [countries,setCountries]=useState([]);
- const [apps,setApps]=useState([]);
+ const [providerApps,setProviderApps]=useState([]);
  const [prices,setPrices]=useState([]);
- const [loading,setLoading]=useState(false);
+ const [platform,setPlatform]=useState("WhatsApp");
+ const [search,setSearch]=useState("");
+ const [busy,setBusy]=useState(false);
  const [notice,setNotice]=useState("");
- const [selected,setSelected]=useState(null);
-
- async function loadUS(){
-  setLoading(true);setNotice("");
-  try{
-   const [a,p]=await Promise.all([
-    fleexa.usApps(),
-    fleexa.usPrices(platform)
-   ]);
-   setApps(getProviderRows(a));
-   setPrices(getProviderRows(p));
-  }catch(e){setNotice(e.message||"Could not load Fleexa catalogue.");}
-  finally{setLoading(false);}
- }
-
- async function loadInternational(){
-  setLoading(true);setNotice("");
-  try{
-   const c=await fleexa.internationalCountries();
-   setCountries(getProviderRows(c));
-   const a=await fleexa.internationalApps(country);
-   setApps(getProviderRows(a));
-   setPrices([]);
-  }catch(e){setNotice(e.message||"Could not load international catalogue.");}
-  finally{setLoading(false);}
- }
 
  useEffect(()=>{
-  if(server==="server_1")loadUS();
-  else loadInternational();
- },[server]);
+  let active=true;
+  async function loadCountries(){
+   try{
+    const result=await fleexa.internationalCountries();
+    const list=getProviderRows(result);
+    if(active){
+     setCountries(list);
+     if(!country&&list.length)setCountry(list[0]);
+    }
+   }catch(e){if(active)setNotice(e.message);}
+  }
+  loadCountries();
+  return()=>{active=false;};
+ },[]);
 
  useEffect(()=>{
-  if(server==="server_1")loadUS();
-  else loadInternational();
- },[platform,country]);
+  let active=true;
+  async function load(){
+   setBusy(true);setNotice("");setProviderApps([]);setPrices([]);
+   try{
+    if(server==="server_1"){
+     const [apps,priceRows]=await Promise.all([
+      fleexa.usApps(),fleexa.usPrices(platform)
+     ]);
+     if(active){
+      setProviderApps(getProviderRows(apps));
+      setPrices(getProviderRows(priceRows));
+     }
+    }else if(country){
+     const result=await fleexa.internationalApps(
+      country.id||country.country_id||country.code||country.country_code
+     );
+     if(active)setProviderApps(getProviderRows(result));
+    }
+   }catch(e){if(active)setNotice(e.message||"Could not load catalogue.");}
+   finally{if(active)setBusy(false);}
+  }
+  load();
+  return()=>{active=false;};
+ },[server,country,platform]);
 
- return <InnerPage title="SMS OTP" desc="Get a virtual number and receive verification codes.">
-  {notice&&<div className="mos-message">{notice}</div>}
+ const filtered=useMemo(()=>platforms.filter(p=>
+  p.toLowerCase().includes(search.toLowerCase())
+ ),[search]);
 
-  <div className="mos-content-card">
-   <h2>Select SMS server</h2>
-   <div className="mos-server-grid">
-    <button className={server==="server_1"?"mos-server-active":"mos-secondary-btn"}
-     onClick={()=>{setServer("server_1");setCountry("US");}}>
-     <strong>Server 1 · Fleexa</strong>
-     <small>United States · 3-minute reservation</small>
-    </button>
-    <button className={server==="server_2"?"mos-server-active":"mos-secondary-btn"}
-     onClick={()=>setServer("server_2")}>
-     <strong>Server 2 · SMSPool</strong>
-     <small>International · 10-minute reservation</small>
-    </button>
-   </div>
+ const availableNames=providerApps.map(label).filter(Boolean);
+ const priceFor=prices.find(x=>
+  String(label(x)).toLowerCase()===platform.toLowerCase()
+ );
+
+ return <InnerPage title="SMS OTP" desc="Choose a country and platform to view SMS availability.">
+  <div className="mc-otp-page">
+   {notice&&<p className="mos-message">{notice}</p>}
+
+   <section className="mc-otp-panel">
+    <h3>SELECT SERVER</h3>
+    <div className="mc-server-grid">
+     <button className={server==="server_1"?"active":""}
+      onClick={()=>{setServer("server_1");setCountry(null);}}>
+      <b>SERVER 1</b><span>🇺🇸 United States only</span>
+     </button>
+     <button className={server==="server_2"?"active":""}
+      onClick={()=>setServer("server_2")}>
+      <b>SERVER 2</b><span>🌍 Worldwide countries</span>
+     </button>
+    </div>
+   </section>
+
+   {server==="server_1"?(
+    <section className="mc-otp-panel">
+     <h3>COUNTRY</h3>
+     <div className="mc-us-country">🇺🇸 <b>United States</b><small>US only</small></div>
+    </section>
+   ):(
+    <section className="mc-otp-panel">
+     <h3>SELECT COUNTRY</h3>
+     <div className="mc-country-grid">
+      {countries.map((c,i)=>{
+       const id=c.id||c.country_id||c.code||c.country_code||String(i);
+       const name=c.name||c.country||c.country_name||c.title||"Country";
+       const chosen=(country?.id||country?.country_id||country?.code||country?.country_code)===id;
+       return <button key={id} className={chosen?"chosen":""}
+        onClick={()=>setCountry(c)}>
+        <span>{flag(c)}</span><b>{name}</b>
+       </button>;
+      })}
+     </div>
+    </section>
+   )}
+
+   <section className="mc-otp-panel">
+    <h3>CHOOSE PLATFORM</h3>
+    <input className="mc-platform-search" placeholder="Search 50 platforms..."
+     value={search} onChange={e=>setSearch(e.target.value)}/>
+    <div className="mc-platform-grid">
+     {filtered.map((p,i)=><button key={p}
+      className={platform===p?"chosen":""}
+      onClick={()=>setPlatform(p)}>
+      {i===0&&p==="WhatsApp"?"🟢":""} {p}
+     </button>)}
+    </div>
+   </section>
+
+   <section className="mc-otp-panel">
+    <div className="mc-otp-heading">
+     <h3>LIVE SERVICE LISTINGS</h3>
+     <span>{busy?"Updating…":`${availableNames.length} provider results`}</span>
+    </div>
+    {busy?<p className="mc-muted">Loading live catalogue…</p>:
+     <div className="mc-live-list">
+      {(server==="server_1"?[platform]:availableNames).map((name,i)=>{
+       const match=prices.find(x=>
+        String(x.serviceName||x.name||x.service||x.id).toLowerCase()===String(name).toLowerCase()
+       );
+       return <div className="mc-live-row" key={`${name}-${i}`}>
+        <div><b>{name}</b><small>{server==="server_1"?"United States":"Selected country"}</small></div>
+        <div className="mc-live-price">
+         <b>{match?.price!=null?`₦${Number(match.price).toLocaleString()}`:
+          priceFor?.price!=null?`₦${Number(priceFor.price).toLocaleString()}`:"Price unavailable"}</b>
+         <button disabled>Buy</button>
+        </div>
+       </div>;
+      })}
+      {!availableNames.length&&server==="server_2"&&
+       <p className="mc-muted">No live platform results returned for this country yet.</p>}
+     </div>
+    }
+    <p className="mc-muted">Prices and availability are shown only when returned by the live catalogue. Checkout will be enabled after secure wallet and order processing is deployed.</p>
+   </section>
   </div>
-
-  <div className="mos-content-card">
-   <h2>Choose country</h2>
-   {server==="server_1"?
-    <div className="mos-country-selected">🇺🇸 United States (US)</div>:
-    <select value={country} onChange={e=>setCountry(e.target.value)}>
-     {countries.map((c,i)=><option key={i} value={c.id||c.country_id||c.code}>
-      {c.name||c.country||c.title}
-     </option>)}
-    </select>
-   }
-  </div>
-
-  <div className="mos-content-card">
-   <h2>Select social media platform</h2>
-   <div className="mos-platform-grid">
-    {platforms.map(p=><button key={p}
-     className={platform===p?"mos-platform-active":"mos-platform"}
-     onClick={()=>setPlatform(p)}>{p}</button>)}
-   </div>
-  </div>
-
-  <div className="mos-content-card">
-   <div className="mos-section-heading">
-    <h2>Available numbers and prices</h2>
-    <span>{loading?"Loading…":`${apps.length} options`}</span>
-   </div>
-
-   {loading?<p>Loading provider catalogue…</p>:
-    apps.length===0?<p>No options returned. Try another platform or server.</p>:
-    apps.map((app,i)=>{
-     const name=app.name||app.service||app.title||app.serviceName||"SMS service";
-     const price=prices.find(p=>
-      String(p.serviceName||p.name||p.service||p.id)===String(name)
-     )?.price;
-     return <div className="mos-otp-option" key={app.id||i}>
-      <div>
-       <strong>{name}</strong>
-       <small>{app.stock||app.available||"Availability subject to provider"}</small>
-      </div>
-      <div>
-       <strong>{price?`₦${price}`:"Price pending"}</strong>
-       <button className="mos-primary-btn" onClick={()=>setSelected(app)}>
-        Select
-       </button>
-      </div>
-     </div>;
-    })}
-  </div>
-
-  {selected&&<div className="mos-content-card">
-   <h2>Confirm selection</h2>
-   <p>Platform: {platform}</p>
-   <p>Server: {server==="server_1"?"Fleexa":"SMSPool"}</p>
-   <p>Country: {country}</p>
-   <p>Service: {selected.name||selected.service||selected.title}</p>
-   <p className="mos-form-note">
-    Order checkout is not enabled until the secure provider purchase,
-    wallet deduction and refund backend has been implemented.
-   </p>
-   <button className="mos-secondary-btn" onClick={()=>setSelected(null)}>Close</button>
-  </div>}
-
-  <Link className="mos-primary-btn" to="/dashboard/otp-orders">
-   Open OTP inbox and order history
-  </Link>
  </InnerPage>;
 }
