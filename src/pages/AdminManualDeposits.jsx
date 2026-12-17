@@ -4,91 +4,95 @@ import { supabase } from "../lib/supabase";
 import InnerPage from "../components/InnerPage";
 import "./AdminManualDeposits.css";
 
+const BUCKET = "manual-payment-receipts";
+
 export default function AdminManualDeposits() {
   const [deposits, setDeposits] = useState([]);
   const [profiles, setProfiles] = useState({});
+  const [receiptUrls, setReceiptUrls] = useState({});
   const [filter, setFilter] = useState("pending");
   const [notes, setNotes] = useState({});
-  const [receiptUrls, setReceiptUrls] = useState({});
   const [loading, setLoading] = useState(true);
-  const [busyId, setBusyId] = useState(null);
+  const [busyId, setBusyId] = useState("");
   const [message, setMessage] = useState("");
-
-  const money = (value) =>
-    `₦${Number(value || 0).toLocaleString("en-NG", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })}`;
 
   const loadDeposits = useCallback(async () => {
     setLoading(true);
     setMessage("");
 
-    let query = supabase
-      .from("manual_wallet_deposits")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(200);
+    try {
+      const { data, error } = await supabase
+        .from("manual_wallet_deposits")
+        .select("*")
+        .order("created_at", { ascending: false });
 
-    if (filter !== "all") query = query.eq("status", filter);
+      if (error) throw error;
 
-    const { data, error } = await query;
+      const rows = data || [];
+      setDeposits(rows);
 
-    if (error) {
-      setMessage(error.message);
-      setDeposits([]);
+      const userIds = [...new Set(rows.map((item) => item.user_id).filter(Boolean))];
+
+      if (userIds.length) {
+        const { data: profileRows, error: profileError } = await supabase
+          .from("profiles")
+          .select("id, full_name, email")
+          .in("id", userIds);
+
+        if (!profileError) {
+          const map = {};
+          (profileRows || []).forEach((profile) => {
+            map[profile.id] = profile;
+          });
+          setProfiles(map);
+        }
+      }
+
+      const urls = {};
+      await Promise.all(
+        rows.map(async (item) => {
+          const path = item.receipt_path || item.receipt_file_path;
+          if (!path) return;
+
+          const { data: signed, error: signError } = await supabase.storage
+            .from(BUCKET)
+            .createSignedUrl(path, 3600);
+
+          if (!signError && signed?.signedUrl) {
+            urls[item.id] = signed.signedUrl;
+          }
+        })
+      );
+
+      setReceiptUrls(urls);
+    } catch (error) {
+      setMessage(error.message || "Unable to load deposit requests.");
+    } finally {
       setLoading(false);
-      return;
     }
-
-    const rows = data || [];
-    setDeposits(rows);
-
-    const userIds = [...new Set(rows.map((item) => item.user_id))];
-
-    if (userIds.length) {
-      const { data: users } = await supabase
-        .from("profiles")
-        .select("id,full_name,username,email")
-        .in("id", userIds);
-
-      const map = {};
-      (users || []).forEach((profile) => {
-        map[profile.id] = profile;
-      });
-      setProfiles(map);
-    }
-
-    const paths = rows.filter((item) => item.receipt_path);
-
-    const signedEntries = await Promise.all(
-      paths.map(async (item) => {
-        const { data: signed, error: signError } = await supabase.storage
-          .from("manual-payment-receipts")
-          .createSignedUrl(item.receipt_path, 3600);
-
-        return [
-          item.id,
-          signError ? null : signed?.signedUrl || null,
-        ];
-      })
-    );
-
-    setReceiptUrls(Object.fromEntries(signedEntries));
-    setLoading(false);
-  }, [filter]);
+  }, []);
 
   useEffect(() => {
     loadDeposits();
   }, [loadDeposits]);
 
-  async function reviewDeposit(deposit, decision) {
-    const action = decision === "approve" ? "approve" : "reject";
+  const visibleDeposits =
+    filter === "all"
+      ? deposits
+      : deposits.filter((item) => item.status === filter);
+
+  const reviewDeposit = async (deposit, decision) => {
+    const note = (notes[deposit.id] || "").trim();
+
+    if (decision === "reject" && !note) {
+      setMessage("Please enter a reason before rejecting this deposit.");
+      return;
+    }
 
     const confirmed = window.confirm(
-      decision === "approve"
-        ? `Approve ${money(deposit.amount)} and credit this customer's wallet?`
-        : `Reject this ${money(deposit.amount)} deposit submission?`
+      `${decision === "approve" ? "Approve" : "Reject"} this ₦${Number(
+        deposit.amount
+      ).toLocaleString("en-NG")} deposit?`
     );
 
     if (!confirmed) return;
@@ -96,60 +100,86 @@ export default function AdminManualDeposits() {
     setBusyId(deposit.id);
     setMessage("");
 
-    const { data, error } = await supabase.rpc(
-      "moscat_review_manual_deposit",
-      {
+    try {
+      const { error } = await supabase.rpc("moscat_review_manual_deposit", {
         p_deposit_id: deposit.id,
-        p_decision: action,
-        p_admin_note: notes[deposit.id]?.trim() || null,
-      }
-    );
+        p_decision: decision,
+        p_admin_note: note || null,
+      });
 
-    if (error) {
-      setMessage(error.message);
-    } else {
+      if (error) throw error;
+
       setMessage(
-        data?.status === "approved"
-          ? "Deposit approved and wallet credited successfully."
+        decision === "approve"
+          ? "Deposit approved and wallet credited."
           : "Deposit rejected."
       );
-      await loadDeposits();
-    }
 
-    setBusyId(null);
-  }
+      await loadDeposits();
+    } catch (error) {
+      setMessage(error.message || "The deposit review failed.");
+    } finally {
+      setBusyId("");
+    }
+  };
+
+  const money = (amount) =>
+    `₦${Number(amount || 0).toLocaleString("en-NG", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+
+  const dateTime = (value) =>
+    value
+      ? new Date(value).toLocaleString("en-NG", {
+          dateStyle: "medium",
+          timeStyle: "short",
+        })
+      : "—";
 
   return (
-    <InnerPage title="Manual Deposits" subtitle="Review OPay and PalmPay transfers">
-      <div className="mos-admin-deposits">
+    <InnerPage title="Manual Deposits" subtitle="Review OPay and PalmPay wallet deposits.">
+      <section className="mos-admin-deposits">
         <div className="mos-admin-deposit-top">
           <div>
-            <span className="mos-admin-deposit-label">PAYMENT CONTROL</span>
-            <h2>Transfer submissions</h2>
-            <p>Verify each transfer against your actual account statement before approval.</p>
+            <span className="mos-admin-deposit-label">MOSCAT ADMIN</span>
+            <h2>Deposit requests</h2>
+            <p>Verify receipts and approve or reject pending wallet deposits.</p>
           </div>
-
           <button
             type="button"
             className="mos-admin-refresh"
             onClick={loadDeposits}
             disabled={loading}
           >
-            {loading ? "Loading..." : "Refresh"}
+            {loading ? "Refreshing..." : "↻ Refresh"}
           </button>
         </div>
 
+        <div className="mos-admin-deposit-summary">
+          <div>
+            <span>Total requests</span>
+            <strong>{deposits.length}</strong>
+          </div>
+          <div>
+            <span>Pending</span>
+            <strong>{deposits.filter((d) => d.status === "pending").length}</strong>
+          </div>
+          <div>
+            <span>Approved</span>
+            <strong>{deposits.filter((d) => d.status === "approved").length}</strong>
+          </div>
+        </div>
+
         <div className="mos-admin-filter">
-          {["pending", "approved", "rejected", "all"].map((status) => (
+          {["pending", "approved", "rejected", "all"].map((item) => (
             <button
               type="button"
-              key={status}
-              className={filter === status ? "active" : ""}
-              onClick={() => setFilter(status)}
+              key={item}
+              className={filter === item ? "active" : ""}
+              onClick={() => setFilter(item)}
             >
-              {status === "all"
-                ? "All submissions"
-                : status.charAt(0).toUpperCase() + status.slice(1)}
+              {item}
             </button>
           ))}
         </div>
@@ -161,89 +191,80 @@ export default function AdminManualDeposits() {
         )}
 
         {loading ? (
-          <p className="mos-admin-empty">Loading submissions...</p>
-        ) : deposits.length === 0 ? (
-          <p className="mos-admin-empty">No submissions found.</p>
+          <div className="mos-admin-empty">Loading deposit requests...</div>
+        ) : visibleDeposits.length === 0 ? (
+          <div className="mos-admin-empty">
+            No {filter === "all" ? "" : filter} deposit requests found.
+          </div>
         ) : (
           <div className="mos-admin-deposit-list">
-            {deposits.map((deposit) => {
-              const profile = profiles[deposit.user_id];
+            {visibleDeposits.map((deposit) => {
+              const profile = profiles[deposit.user_id] || {};
+              const provider = String(deposit.provider || "manual").toUpperCase();
 
               return (
                 <article className="mos-admin-deposit-card" key={deposit.id}>
                   <div className="mos-admin-deposit-card-head">
                     <div>
-                      <span className="mos-admin-deposit-label">
-                        {deposit.provider?.toUpperCase()} TRANSFER
-                      </span>
+                      <span className="mos-admin-deposit-label">{provider}</span>
                       <h3>{money(deposit.amount)}</h3>
                     </div>
-
                     <span
-                      className={`mos-admin-deposit-status ${deposit.status}`}
+                      className={`mos-admin-deposit-status ${deposit.status || "pending"}`}
                     >
-                      {deposit.status}
+                      {deposit.status || "pending"}
                     </span>
                   </div>
 
                   <div className="mos-admin-deposit-details">
                     <p>
                       <span>Customer</span>
-                      <strong>
-                        {profile?.full_name ||
-                          profile?.username ||
-                          "Customer"}
-                      </strong>
+                      <strong>{profile.full_name || "MOSCAT user"}</strong>
                     </p>
-
                     <p>
                       <span>Email</span>
-                      <strong>{profile?.email || "Not available"}</strong>
+                      <strong>{profile.email || deposit.email || "—"}</strong>
                     </p>
-
                     <p>
-                      <span>Transfer reference</span>
-                      <strong>{deposit.transfer_reference}</strong>
+                      <span>Reference</span>
+                      <strong>{deposit.reference || deposit.id}</strong>
                     </p>
-
-                    <p>
-                      <span>Sender name</span>
-                      <strong>{deposit.sender_name || "Not supplied"}</strong>
-                    </p>
-
                     <p>
                       <span>Submitted</span>
-                      <strong>
-                        {new Date(deposit.created_at).toLocaleString()}
-                      </strong>
+                      <strong>{dateTime(deposit.created_at)}</strong>
+                    </p>
+                    <p>
+                      <span>Deposit ID</span>
+                      <strong>{deposit.id}</strong>
                     </p>
                   </div>
 
-                  {receiptUrls[deposit.id] && (
+                  {receiptUrls[deposit.id] ? (
                     <a
                       className="mos-admin-receipt-link"
                       href={receiptUrls[deposit.id]}
                       target="_blank"
                       rel="noreferrer"
                     >
-                      View uploaded receipt
+                      ↗ View payment receipt
                     </a>
+                  ) : (
+                    <p className="mos-admin-no-receipt">Receipt unavailable</p>
                   )}
 
                   {deposit.status === "pending" && (
                     <div className="mos-admin-review">
                       <label>
-                        Admin note
+                        Admin note / rejection reason
                         <textarea
                           value={notes[deposit.id] || ""}
-                          onChange={(e) =>
+                          onChange={(event) =>
                             setNotes((current) => ({
                               ...current,
-                              [deposit.id]: e.target.value,
+                              [deposit.id]: event.target.value,
                             }))
                           }
-                          placeholder="Optional review note..."
-                          rows={2}
+                          placeholder="Add a note (required when rejecting)..."
                         />
                       </label>
 
@@ -254,11 +275,8 @@ export default function AdminManualDeposits() {
                           disabled={busyId === deposit.id}
                           onClick={() => reviewDeposit(deposit, "approve")}
                         >
-                          {busyId === deposit.id
-                            ? "Processing..."
-                            : "Approve & credit"}
+                          {busyId === deposit.id ? "Processing..." : "Approve & credit"}
                         </button>
-
                         <button
                           type="button"
                           className="mos-admin-reject"
@@ -273,7 +291,7 @@ export default function AdminManualDeposits() {
 
                   {deposit.admin_note && (
                     <p className="mos-admin-existing-note">
-                      Admin note: {deposit.admin_note}
+                      **Admin note:** {deposit.admin_note}
                     </p>
                   )}
                 </article>
@@ -281,7 +299,7 @@ export default function AdminManualDeposits() {
             })}
           </div>
         )}
-      </div>
+      </section>
     </InnerPage>
   );
 }
