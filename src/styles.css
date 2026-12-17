@@ -1596,3 +1596,67 @@ button{font:inherit}
 .mos-bill-result{margin-top:18px;padding:16px;border:1px solid #44365f;border-radius:14px;background:#171322;overflow-wrap:anywhere}
 .mos-bill-result p{margin:8px 0;color:#ddd}
 .mos-bill-panel .mos-primary-btn,.mos-bill-panel .mos-secondary-btn{margin-top:12px}
+
+/* MOSCAT — rounded country flag cards */
+.mc-country-grid{
+ display:grid;
+ grid-template-columns:repeat(4,minmax(0,1fr));
+ gap:10px;
+}
+.mc-country-grid button{
+ min-width:0;
+ min-height:104px;
+ padding:10px 5px;
+ display:flex;
+ flex-direction:column;
+ align-items:center;
+ justify-content:center;
+ gap:7px;
+ border:1px solid #373044;
+ border-radius:19px;
+ background:linear-gradient(145deg,#171323,#0d0c12);
+ color:#fff;
+ transition:border-color .2s,transform .2s,background .2s;
+}
+.mc-country-grid button:nth-child(4n+1){background:linear-gradient(145deg,#1c1830,#100f18)}
+.mc-country-grid button:nth-child(4n+2){background:linear-gradient(145deg,#10251f,#0c1212)}
+.mc-country-grid button:nth-child(4n+3){background:linear-gradient(145deg,#21172a,#100e16)}
+.mc-country-grid button:nth-child(4n){background:linear-gradient(145deg,#172333,#0d1119)}
+.mc-country-grid button.chosen{
+ border:1.5px solid #b99aff;
+ background:linear-gradient(145deg,#39245b,#1b1428);
+ box-shadow:0 0 0 2px #a783ff20,0 8px 20px #0005;
+}
+.mc-country-flag{
+ width:43px;
+ height:43px;
+ display:grid;
+ place-items:center;
+ border:1px solid #ffffff22;
+ border-radius:50%;
+ background:#ffffff0d;
+ font-size:25px;
+ box-shadow:0 4px 12px #0005;
+}
+.mc-country-grid button b{
+ max-width:100%;
+ font-size:10px;
+ line-height:1.3;
+ text-align:center;
+ overflow-wrap:anywhere;
+}
+.mc-country-grid button small{
+ font-size:9px;
+ color:#b9a9d5;
+ letter-spacing:1px;
+}
+.mc-country-grid button:active{transform:scale(.96)}
+.mc-otp-panel .mc-platform-search{
+ border-radius:14px;
+}
+@media(max-width:380px){
+ .mc-country-grid{gap:7px}
+ .mc-country-grid button{min-height:92px;border-radius:16px}
+ .mc-country-flag{width:38px;height:38px;font-size:22px}
+ .mc-country-grid button b{font-size:9px}
+}
