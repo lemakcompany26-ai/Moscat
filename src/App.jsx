@@ -42,6 +42,7 @@ import AdminUsers from "./pages/AdminUsers";
 import AdminTransactions from "./pages/AdminTransactions";
 import AdminServices from "./pages/AdminServices";
 import AdminSettings from "./pages/AdminSettings";
+import AdminManualDeposits from "./pages/AdminManualDeposits";
 
 // Route protection
 import AdminRoute from "./components/AdminRoute";
@@ -102,6 +103,7 @@ export default function App(){
    <Route path="/admin/transactions" element={<Admin><AdminTransactions/></Admin>}/>
    <Route path="/admin/services" element={<Admin><AdminServices/></Admin>}/>
    <Route path="/admin/settings" element={<Admin><AdminSettings/></Admin>}/>
+   <Route path="/admin/manual-deposits" element={<Admin><AdminManualDeposits/></Admin>}/>
 
    {/* Unknown routes */}
    <Route path="*" element={<NotFound/>}/>
