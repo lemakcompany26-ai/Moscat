@@ -1,29 +1,51 @@
-import { supabase } from "./supabase";
 
-const FUNCTION = "moscat-otp-orders";
+import {supabase} from "./supabase";
 
-export async function otpAction(action, payload = {}) {
-  const { data: session } = await supabase.auth.getSession();
-
-  if (!session?.session) {
-    throw new Error("Please sign in to MOSCAT.");
-  }
-
-  const { data, error } = await supabase.functions.invoke(FUNCTION, {
-    body: { action, ...payload }
-  });
-
-  if (error) throw new Error(error.message || "OTP request failed.");
-  if (data?.error) throw new Error(data.error.message || data.error);
-
-  return data;
+export async function otpCatalog(server_key,service_slug,params={}){
+ const {data,error}=await supabase.functions.invoke("moscat-otp-catalog",{
+  body:{action:"catalog",server_key,service_slug,...params}
+ });
+ if(error)throw new Error(error.message);
+ if(!data?.success)throw new Error(data?.message||"Catalogue unavailable.");
+ return data;
 }
 
-export const cancelOtpOrder = orderId =>
-  otpAction("cancel", { orderId });
+export async function otpHealth(server_key,service_slug="sms-otp"){
+ const {data,error}=await supabase.functions.invoke("moscat-otp-catalog",{
+  body:{action:"health",server_key,service_slug}
+ });
+ if(error)throw new Error(error.message);
+ if(!data?.success)throw new Error(data?.message||"Connection check failed.");
+ return data;
+}
 
-export const refreshOtpOrder = orderId =>
-  otpAction("refresh", { orderId });
+export const otpRows=v=>{
+ if(Array.isArray(v))return v;
+ for(const k of ["data","results","items","countries","services","prices"])
+  if(Array.isArray(v?.[k]))return v[k];
+ return [];
+};
 
-export const createOtpOrder = payload =>
-  otpAction("create", payload);
+export const otpName=x=>typeof x==="string"?x:
+ x?.serviceName||x?.service_name||x?.name||x?.title||x?.label||x?.service||"Service";
+
+export const otpId=x=>typeof x==="string"?x:
+ x?.id??x?.service_id??x?.service??x?.name??otpName(x);
+
+export const otpCountryName=x=>x?.name||x?.country_name||x?.country||x?.title||"Country";
+
+export const otpCountryCode=x=>String(
+ x?.iso||x?.iso2||x?.country_code||x?.short_name||x?.code||""
+).toUpperCase();
+
+export const otpCountryId=x=>x?.id??x?.country_id??x?.country??x?.code;
+
+export const otpFlag=x=>{
+ const code=otpCountryCode(x);
+ return code.length===2
+  ?String.fromCodePoint(...[...code].map(c=>127397+c.charCodeAt(0)))
+  :x?.flag||"🌍";
+};
+
+export const otpPrice=x=>
+ x?.selling_price_ngn??x?.selling_price??x?.price_ngn??x?.price??x?.cost??x?.amount??null;
