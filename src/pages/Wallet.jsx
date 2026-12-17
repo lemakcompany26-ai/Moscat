@@ -2,6 +2,7 @@
 import React, {useEffect,useState} from "react";
 import {supabase} from "../lib/supabase";
 import InnerPage from "../components/InnerPage";
+import ManualDepositPanel from "../components/ManualDepositPanel";
 import {
  Wallet as WalletIcon,ArrowDownLeft,RefreshCw,Copy,
  ShieldCheck,Clock,CheckCircle2,ArrowUpRight
@@ -277,6 +278,7 @@ export default function Wallet(){
     </p>
    </div>
   </section>
+  <ManualDepositPanel />
 
   <section className="mw-history">
    <div className="mw-history-head">
