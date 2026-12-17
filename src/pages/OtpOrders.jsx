@@ -1,112 +1,174 @@
 
-import React,{useEffect,useState} from "react";
+import React,{useEffect,useMemo,useState} from "react";
 import {Link} from "react-router-dom";
 import {supabase} from "../lib/supabase";
 import InnerPage from "../components/InnerPage";
 
-const money=n=>"₦"+Number(n||0).toLocaleString("en-NG",{minimumFractionDigits:2});
+const money=n=>"₦"+Number(n||0).toLocaleString("en-NG");
 const date=d=>d?new Date(d).toLocaleString("en-NG"):"—";
-const getCode=body=>{
- const match=String(body||"").match(/(?:^|\D)(\d{4,8})(?:\D|$)/);
- return match?match[1]:"";
+const codeFrom=s=>{
+ const m=String(s||"").match(/(?:^|\D)(\d{4,8})(?:\D|$)/);
+ return m?m[1]:"";
 };
+
+function Countdown({expiry}){
+ const [now,setNow]=useState(Date.now());
+ useEffect(()=>{
+  const t=setInterval(()=>setNow(Date.now()),1000);
+  return()=>clearInterval(t);
+ },[]);
+ if(!expiry)return <span>Waiting for request timer</span>;
+ const left=Math.max(0,Math.floor((new Date(expiry).getTime()-now)/1000));
+ return <strong className={left===0?"mc-time-expired":""}>
+  {String(Math.floor(left/60)).padStart(2,"0")}:{String(left%60).padStart(2,"0")}
+ </strong>;
+}
 
 export default function OtpOrders(){
  const [orders,setOrders]=useState([]);
- const [messages,setMessages]=useState({});
+ const [messages,setMessages]=useState([]);
+ const [selected,setSelected]=useState("");
  const [loading,setLoading]=useState(true);
+ const [checking,setChecking]=useState(false);
  const [error,setError]=useState("");
+ const [cancelBusy,setCancelBusy]=useState(false);
 
- async function load(){
-  setLoading(true);setError("");
-  const {data:{user},error:authError}=await supabase.auth.getUser();
-  if(authError||!user){setError("Please sign in to view your OTP orders.");setLoading(false);return;}
+ const active=useMemo(()=>orders.find(x=>x.id===selected)||orders[0]||null,[orders,selected]);
+ const incoming=messages.filter(m=>m.sender!=="user");
+ const latestCode=[...incoming].reverse().map(m=>codeFrom(m.body)).find(Boolean)||"";
 
-  const {data:rows,error:orderError}=await supabase
-   .from("otp_orders")
-   .select("id,provider,phone_number,service_name,status,amount,can_cancel,refund_amount,created_at,expires_at")
-   .eq("user_id",user.id)
+ async function loadOrders(){
+  const {data:{user}}=await supabase.auth.getUser();
+  if(!user){setError("Please sign in to view your OTP orders.");setLoading(false);return;}
+  const {data,error:e}=await supabase.from("otp_orders")
+   .select("*").eq("user_id",user.id)
    .order("created_at",{ascending:false});
-
-  if(orderError){setError(orderError.message);setLoading(false);return;}
-
-  setOrders(rows||[]);
-  if(rows?.length){
-   const ids=rows.map(o=>o.id);
-   const {data:msgs,error:msgError}=await supabase
-    .from("otp_order_messages")
-    .select("id,order_id,sender,body,kind,created_at")
-    .in("order_id",ids)
-    .order("created_at",{ascending:true});
-
-   if(msgError)setError("Orders loaded, but OTP messages could not be loaded.");
-   const grouped={};
-   (msgs||[]).forEach(m=>{
-    if(!grouped[m.order_id])grouped[m.order_id]=[];
-    grouped[m.order_id].push(m);
-   });
-   setMessages(grouped);
-  }else setMessages({});
+  if(e){setError("OTP order storage is not ready yet. The secure order backend must be deployed.");setOrders([]);setLoading(false);return;}
+  setOrders(data||[]);
+  if(data?.length&&!selected)setSelected(data[0].id);
   setLoading(false);
  }
 
- useEffect(()=>{load();},[]);
+ async function loadMessages(orderId,quiet=false){
+  if(!orderId)return;
+  if(!quiet)setChecking(true);
+  const {data,error:e}=await supabase.from("otp_order_messages")
+   .select("*").eq("order_id",orderId)
+   .order("created_at",{ascending:true});
+  if(!e)setMessages(data||[]);
+  else if(!quiet)setError("Messages are not available yet. Please try again.");
+  setChecking(false);
+ }
 
- return <InnerPage title="OTP Orders" desc="Your purchased numbers, verification codes and order history.">
-  <div className="mos-order-toolbar">
-   <span>{orders.length} total orders</span>
-   <button className="mos-secondary-btn" onClick={load}>↻ Refresh</button>
+ useEffect(()=>{loadOrders();},[]);
+ useEffect(()=>{
+  if(!active)return;
+  loadMessages(active.id);
+  const channel=supabase.channel("moscat-otp-"+active.id)
+   .on("postgres_changes",{event:"*",schema:"public",table:"otp_order_messages",filter:"order_id=eq."+active.id},()=>loadMessages(active.id,true))
+   .subscribe();
+  const poll=setInterval(()=>loadMessages(active.id,true),20000);
+  return()=>{
+   clearInterval(poll);
+   supabase.removeChannel(channel);
+  };
+ },[active?.id]);
+
+ const isServer1=active?.server_key==="server_1"||active?.server==="server_1";
+ const timerExpiry=active?.otp_expires_at||
+  (isServer1&&active?.created_at
+   ?new Date(new Date(active.created_at).getTime()+180000).toISOString()
+   :null);
+
+ async function cancelOrder(){
+  if(!active?.can_cancel||cancelBusy)return;
+  setError("Cancellation is not connected yet. The secure provider cancellation endpoint must be deployed before this action can be enabled.");
+ }
+
+ return <InnerPage title="OTP Chat" desc="Your verification orders and incoming messages.">
+  <div className="mc-chat-toolbar">
+   <span>{orders.length} orders</span>
+   <button className="mos-secondary-btn" onClick={()=>{setLoading(true);loadOrders();}}>↻ Refresh</button>
   </div>
 
-  {loading&&<div className="mos-content-card">Loading your orders...</div>}
   {error&&<div className="mos-message">{error}</div>}
-  {!loading&&!orders.length&&!error&&
-   <div className="mos-content-card">
-    <h3>No OTP orders yet</h3>
-    <p>Your purchased numbers and verification messages will appear here.</p>
-    <Link to="/services/sms-otp" className="mos-primary-btn">Buy an SMS number</Link>
-   </div>
-  }
+  {loading&&<div className="mos-content-card">Loading your OTP chats…</div>}
 
-  {orders.map(order=>{
-   const msgs=messages[order.id]||[];
-   const incoming=msgs.filter(m=>m.sender!=="user");
-   const codes=incoming.map(m=>getCode(m.body)).filter(Boolean);
-   const latestCode=codes[codes.length-1];
+  {!loading&&!orders.length&&<div className="mos-content-card mc-chat-empty">
+   <div className="mc-chat-empty-icon">✉</div>
+   <h2>No OTP chats yet</h2>
+   <p>When you reserve a number, its private verification chat will appear here automatically.</p>
+   <Link className="mos-primary-btn" to="/services/sms-otp">Get an SMS number</Link>
+  </div>}
 
-   return <article className="mos-order-card" key={order.id}>
-    <div className="mos-order-heading">
-     <div>
-      <strong>{order.service_name||"SMS Verification"}</strong>
-      <small>{order.provider||"Provider"} · {date(order.created_at)}</small>
-     </div>
-     <span className={`mos-order-status ${String(order.status).toLowerCase()}`}>
-      {order.status||"Pending"}
+  {!!orders.length&&<div className="mc-chat-layout">
+   <aside className="mc-chat-list">
+    <h3>Your orders</h3>
+    {orders.map(o=><button key={o.id}
+     className={"mc-chat-order "+(active?.id===o.id?"selected":"")}
+     onClick={()=>setSelected(o.id)}>
+     <span className="mc-chat-avatar">✉</span>
+     <span className="mc-chat-order-info">
+      <b>{o.service_name||"Verification"}</b>
+      <small>{o.phone_number||"Number pending"}</small>
+      <small>{date(o.created_at)}</small>
      </span>
+     <span className="mc-chat-order-status">{o.status||"Pending"}</span>
+    </button>)}
+   </aside>
+
+   {active&&<section className="mc-chat-window">
+    <header className="mc-chat-header">
+     <div>
+      <small>PRIVATE OTP CONVERSATION</small>
+      <h2>{active.service_name||"SMS Verification"}</h2>
+      <p>{active.phone_number||"Waiting for number"}</p>
+     </div>
+     <span className="mc-chat-live"><i/> {active.status||"Pending"}</span>
+    </header>
+
+    <div className="mc-chat-details">
+     <div><small>Order amount</small><b>{money(active.amount)}</b></div>
+     <div><small>OTP countdown</small><Countdown expiry={timerExpiry}/></div>
+     <div><small>Rental expiry</small><b>{date(active.expires_at)}</b></div>
     </div>
 
-    <div className="mos-order-details">
-     <div><small>Phone number</small><strong>{order.phone_number||"Awaiting number"}</strong></div>
-     <div><small>Purchase price</small><strong>{money(order.amount)}</strong></div>
-     <div><small>Purchase date</small><strong>{date(order.created_at)}</strong></div>
-     <div><small>Expiry</small><strong>{date(order.expires_at)}</strong></div>
-    </div>
-
-    <div className="mos-otp-code">
-     <small>Received OTP code</small>
-     <strong>{latestCode||"Waiting for OTP..."}</strong>
+    <div className="mc-chat-code">
+     <small>YOUR VERIFICATION CODE</small>
+     <strong>{latestCode||"------"}</strong>
      {latestCode&&<button onClick={()=>navigator.clipboard?.writeText(latestCode)}>Copy code</button>}
     </div>
 
-    {incoming.length>0&&<div className="mos-order-messages">
-     <strong>Received SMS messages</strong>
-     {incoming.map(m=><div key={m.id}>
-      <p>{m.body}</p><small>{date(m.created_at)}</small>
-     </div>)}
-    </div>}
+    <div className="mc-chat-messages">
+     {!messages.length&&<div className="mc-chat-welcome">
+      <span>✉</span>
+      <b>Waiting for your verification SMS</b>
+      <p>Incoming messages for this number will appear here.</p>
+     </div>}
+     {messages.map(m=><article key={m.id}
+      className={"mc-chat-bubble "+(m.sender==="user"?"mine":"")}>
+      <small>{m.sender==="user"?"You":"Incoming SMS"}</small>
+      <p>{m.body}</p>
+      <time>{date(m.created_at)}</time>
+     </article>)}
+     {checking&&<div className="mc-chat-typing">
+      <span>Checking for incoming SMS</span>
+      <i/><i/><i/>
+     </div>}
+    </div>
 
-    <small className="mos-form-note">Order ID: {order.id}</small>
-   </article>;
-  })}
+    <footer className="mc-chat-footer">
+     <button className="mos-secondary-btn" onClick={()=>loadMessages(active.id)}>
+      ↻ Check messages
+     </button>
+     <button className="mos-danger-btn"
+      disabled={!active.can_cancel||cancelBusy}
+      onClick={cancelOrder}>
+      {cancelBusy?"Cancelling…":"Cancel order"}
+     </button>
+     <small>Refunds are processed only after provider confirmation.</small>
+    </footer>
+   </section>}
+  </div>}
  </InnerPage>;
 }
