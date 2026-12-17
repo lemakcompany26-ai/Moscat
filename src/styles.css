@@ -751,3 +751,156 @@ button{font:inherit}
  .mos-order-details{gap:12px}
  .mos-transaction-card{align-items:flex-start}
 }
+
+/* MOSCAT dashboard promotions slider */
+.mos-ad-slider{
+ display:grid;
+ grid-template-columns:1.15fr .85fr;
+ min-height:245px;
+ margin:26px 0 30px;
+ overflow:hidden;
+ border:1px solid #403153;
+ border-radius:20px;
+ background:radial-gradient(ellipse at 82% 20%,#a783ff30,transparent 48%),linear-gradient(115deg,#191324,#101016);
+}
+.mos-ad-copy{
+ padding:28px 30px;
+ display:flex;
+ flex-direction:column;
+ align-items:flex-start;
+}
+.mos-ad-tag{
+ font-size:10px;
+ font-weight:900;
+ letter-spacing:1.8px;
+ color:#c5aaff;
+}
+.mos-ad-copy h2{
+ font-size:clamp(22px,3vw,34px);
+ line-height:1.15;
+ margin:13px 0 9px;
+}
+.mos-ad-copy p{
+ font-size:12px;
+ line-height:1.7;
+ color:#aaa4b4;
+ max-width:440px;
+}
+.mos-ad-cta{
+ display:inline-flex;
+ gap:12px;
+ padding:11px 15px;
+ border-radius:10px;
+ background:#a783ff;
+ color:#10091d;
+ font-size:11px;
+ font-weight:900;
+}
+.mos-ad-controls{
+ display:flex;
+ align-items:center;
+ gap:12px;
+ margin-top:auto;
+ padding-top:18px;
+}
+.mos-ad-controls>button{
+ width:29px;
+ height:29px;
+ border:1px solid #ffffff2a;
+ border-radius:50%;
+ background:#ffffff0b;
+ color:white;
+ cursor:pointer;
+}
+.mos-ad-dots{
+ display:flex;
+ gap:6px;
+}
+.mos-ad-dots button{
+ width:6px;
+ height:6px;
+ padding:0;
+ border:0;
+ border-radius:9px;
+ background:#62576f;
+ cursor:pointer;
+}
+.mos-ad-dots button[aria-current="true"]{
+ width:19px;
+ background:#b99aff;
+}
+.mos-ad-controls small{
+ font-size:9px;
+ color:#8e879a;
+}
+.mos-ad-art{
+ position:relative;
+ min-height:220px;
+ display:grid;
+ place-items:center;
+ overflow:hidden;
+}
+.mos-ad-orbit{
+ position:absolute;
+ width:190px;
+ height:190px;
+ border:1px solid #c3a6ff45;
+ border-radius:50%;
+ transform:rotate(-25deg) scaleX(1.5);
+}
+.orbit-two{
+ width:135px;
+ height:135px;
+ transform:rotate(35deg) scaleX(1.6);
+ border-color:#ffffff25;
+}
+.mos-ad-icon{
+ width:105px;
+ height:105px;
+ display:grid;
+ place-items:center;
+ border:1px solid #ffffff45;
+ border-radius:30px;
+ background:#ffffff18;
+ box-shadow:0 20px 70px #0007;
+ font-size:55px;
+ color:white;
+ transform:rotate(-9deg);
+}
+.mos-ad-float{
+ position:absolute;
+ padding:9px 12px;
+ border:1px solid #ffffff30;
+ border-radius:9px;
+ background:#111018c9;
+ color:#e9e1ff;
+ font-size:9px;
+ font-weight:900;
+}
+.float-top{top:24%;right:10%}
+.float-bottom{bottom:20%;left:9%}
+.tone-blue{background:radial-gradient(circle at 55% 50%,#2874c966,transparent 65%)}
+.tone-pink{background:radial-gradient(circle at 55% 50%,#c45b9d66,transparent 65%)}
+.tone-gold{background:radial-gradient(circle at 55% 50%,#c58c3e66,transparent 65%)}
+.tone-green{background:radial-gradient(circle at 55% 50%,#3a9e7966,transparent 65%)}
+
+@media(max-width:650px){
+ .mos-ad-slider{
+  grid-template-columns:1fr;
+  min-height:0;
+  margin:20px 0 25px;
+ }
+ .mos-ad-copy{padding:22px 20px 16px}
+ .mos-ad-copy h2{font-size:25px}
+ .mos-ad-art{min-height:155px}
+ .mos-ad-orbit{width:130px;height:130px}
+ .orbit-two{width:95px;height:95px}
+ .mos-ad-icon{
+  width:75px;
+  height:75px;
+  border-radius:22px;
+  font-size:40px;
+ }
+ .float-top{top:14%;right:13%}
+ .float-bottom{bottom:14%;left:12%}
+}
