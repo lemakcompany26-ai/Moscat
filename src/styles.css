@@ -1591,3 +1591,8 @@ button{font:inherit}
  .mc-support-contact strong{font-size:14px}
  .mc-support-faq-item button{font-size:14px}
 }
+.mos-bill-field{display:grid;gap:8px;margin:14px 0;color:#ddd}
+.mos-bill-field input,.mos-bill-field select{width:100%;padding:13px;border:1px solid #292333;border-radius:12px;background:#111116;color:#fff}
+.mos-bill-result{margin-top:18px;padding:16px;border:1px solid #44365f;border-radius:14px;background:#171322;overflow-wrap:anywhere}
+.mos-bill-result p{margin:8px 0;color:#ddd}
+.mos-bill-panel .mos-primary-btn,.mos-bill-panel .mos-secondary-btn{margin-top:12px}
