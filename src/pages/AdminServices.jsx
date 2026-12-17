@@ -3,7 +3,7 @@ import React,{useEffect,useState} from "react";
 import InnerPage from "../components/InnerPage";
 import {supabase} from "../lib/supabase";
 import {services as localServices} from "../data/services";
-
+import AdminProviderMarkup from "../components/AdminProviderMarkup";
 const blankPrice={service_slug:"sms-otp",item_key:"default",title:"",country_code:"",currency:"NGN",selling_price:"",is_active:true};
 const blankRule={server_id:"",service_slug:"sms-otp",country_code:"US",platform_key:"WhatsApp",reservation_minutes:3,default_selling_price:"",currency:"NGN",is_active:true};
 
@@ -187,5 +187,6 @@ export default function AdminServices(){
     <p className="mc-muted">Visibility controls require the service to exist in the Supabase service_catalog table.</p>
    </section>}
   </div>
+  <AdminProviderMarkup/>
  </InnerPage>;
 }
