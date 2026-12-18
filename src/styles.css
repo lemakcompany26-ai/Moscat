@@ -3300,3 +3300,78 @@ button{font:inherit}
     font-size: 13px !important;
   }
 }
+
+.mc-theme-toggle{
+ width:46px;height:46px;
+ display:grid;place-items:center;
+ border:1px solid #ffffff55;
+ border-radius:50%;
+ background:#ffffff20;
+ color:inherit;cursor:pointer;
+}
+
+.mc-dashboard.is-light{
+ background:#f4f5fa;
+ color:#171522;
+}
+
+.mc-dashboard.is-light .mc-dash-hero{
+ background:linear-gradient(145deg,#eee8ff,#d9ccff 55%,#c7b4ff);
+ color:#211936;
+}
+
+.mc-dashboard.is-light .mc-head-actions a,
+.mc-dashboard.is-light .mc-theme-toggle{
+ background:#fff;
+ color:#38245f;
+ border-color:#ded8e9;
+}
+
+.mc-dashboard.is-light .mc-avatar{
+ background:#fff;
+ color:#6842a4;
+}
+
+.mc-dashboard.is-light .mc-account-pill{
+ background:#fff;
+ color:#252033;
+ border-color:#ded8e9;
+}
+
+.mc-dashboard.is-light .mc-service-panel,
+.mc-dashboard.is-light .mc-activity{
+ background:#fff;
+ border-color:#e5e1ed;
+}
+
+.mc-dashboard.is-light .mc-service-tile{
+ color:#262033;
+}
+
+.mc-dashboard.is-light .mc-service-icon{
+ background:#f0eaff;
+ color:#7851b7;
+}
+
+.mc-dashboard.is-light .mc-activity-heading h2,
+.mc-dashboard.is-light .mc-wallet-activity b{
+ color:#262033;
+}
+
+.mc-dashboard.is-light .mc-wallet-activity{
+ border-color:#ece8f1;
+}
+
+.mc-dashboard.is-light .mc-bottom-nav{
+ background:#fff;
+ border-color:#e1dce9;
+ box-shadow:0 8px 30px #34234b18;
+}
+
+.mc-dashboard.is-light .mc-bottom-nav>a{
+ color:#777181;
+}
+
+.mc-dashboard.is-light .mc-bottom-nav>a.selected{
+ color:#7851b7;
+}
