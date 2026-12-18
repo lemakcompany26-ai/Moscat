@@ -1,0 +1,133 @@
+
+/* MOSCAT dark-blue theme refresh */
+:root {
+  --mos-bg: #07152e;
+  --mos-card: #0d2040;
+  --mos-card-soft: #10284d;
+  --mos-border: rgba(148, 181, 224, .16);
+  --mos-text: #f4f7ff;
+  --mos-muted: #a9bad5;
+  --mos-blue: #397cf6;
+  --mos-radius: 16px;
+}
+
+body {
+  background: var(--mos-bg);
+  color: var(--mos-text);
+}
+
+.mos-service-page,
+.mos-otp-page {
+  width: 100%;
+  min-width: 0;
+  color: var(--mos-text);
+}
+
+.mos-detail-hero,
+.mos-content-card,
+.mc-otp-panel {
+  background: var(--mos-card);
+  border: 1px solid var(--mos-border);
+  border-radius: var(--mos-radius);
+}
+
+.mos-detail-hero {
+  padding: 20px;
+  margin-bottom: 16px;
+}
+
+.mos-content-card {
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+.mos-service-page input,
+.mos-service-page select,
+.mos-service-page textarea,
+.mos-otp-page input,
+.mos-otp-page select,
+.mos-otp-page textarea {
+  width: 100%;
+  min-height: 44px;
+  color: var(--mos-text);
+  background: #081a36;
+  border: 1px solid var(--mos-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.mos-service-page button,
+.mos-otp-page button {
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.mos-service-page button:disabled,
+.mos-otp-page button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.mos-service-page a,
+.mos-otp-page a {
+  color: #79aaff;
+}
+
+.mc-live-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px;
+  margin: 8px 0;
+  background: var(--mos-card-soft);
+  border: 1px solid var(--mos-border);
+  border-radius: 12px;
+}
+
+.mc-country-grid,
+.mc-platform-grid,
+.mc-server-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 10px;
+}
+
+.mc-duration-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mc-country-grid button,
+.mc-platform-grid button,
+.mc-server-grid button,
+.mc-duration-grid button {
+  min-width: 0;
+  padding: 12px;
+  color: var(--mos-text);
+  background: var(--mos-card-soft);
+  border: 1px solid var(--mos-border);
+  border-radius: 12px;
+}
+
+.mc-country-grid button:hover,
+.mc-platform-grid button:hover,
+.mc-server-grid button:hover,
+.mc-duration-grid button:hover {
+  border-color: var(--mos-blue);
+}
+
+@media (max-width: 600px) {
+  .mos-detail-hero {
+    padding: 15px;
+  }
+
+  .mos-content-card {
+    padding: 12px;
+  }
+
+  .mc-duration-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
