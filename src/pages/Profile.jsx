@@ -153,7 +153,7 @@ export default function Profile(){
   <img src={avatar} alt={name+" avatar"}/>
   <span className="mos-pro-badge">PRO</span>
 </div>
-
+  
  const item=(Icon,title,desc,to)=>(
   <Link to={to} className="mos-settings-row">
    <span className="mos-settings-icon">
