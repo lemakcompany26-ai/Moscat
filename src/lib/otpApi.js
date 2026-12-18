@@ -5,7 +5,16 @@ export async function otpCatalog(server_key,service_slug,params={}){
  const {data,error}=await supabase.functions.invoke("moscat-otp-catalog",{
   body:{action:"catalog",server_key,service_slug,...params}
  });
- if(error)throw new Error(error.message);
+
+ if(error){
+  let detail=null;
+  try{
+   const response=error.context;
+   if(response?.clone)detail=await response.clone().json();
+  }catch{}
+  throw new Error(detail?.message||error.message||"Catalogue request failed.");
+ }
+
  if(!data?.success)throw new Error(data?.message||"Catalogue unavailable.");
  return data;
 }
@@ -21,13 +30,14 @@ export async function otpHealth(server_key,service_slug="sms-otp"){
 
 export const otpRows=v=>{
  if(Array.isArray(v))return v;
- for(const k of ["data","results","items","countries","services","prices"])
+ for(const k of ["data","results","items","countries","services","prices","areas","durations"])
   if(Array.isArray(v?.[k]))return v[k];
+ if(v?.data&&typeof v.data==="object")return otpRows(v.data);
  return [];
 };
 
 export const otpName=x=>typeof x==="string"?x:
- x?.serviceName||x?.service_name||x?.name||x?.title||x?.label||x?.service||"Service";
+ x?.serviceName||x?.service_name||x?.name||x?.title||x?.label||x?.service||x?.app||"Service";
 
 export const otpId=x=>typeof x==="string"?x:
  x?.id??x?.service_id??x?.service??x?.name??otpName(x);
