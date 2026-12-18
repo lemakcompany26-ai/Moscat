@@ -1,4 +1,3 @@
-
 import React, { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
 
@@ -232,8 +231,7 @@ export default function BillServicePanel({ service }) {
         </>}
 
         {service === "data-bundles" && <>
-          {select("Data plan", "plan", plans, "id",
-            "size")}
+          {select("Data plan", "plan", plans, "id", "size")}
           {field("Phone number", "phone_number", "tel",
             { placeholder: "08012345678", maxLength: 11 })}
           {form.plan && <p className="mos-form-note">
@@ -303,4 +301,4 @@ export default function BillServicePanel({ service }) {
       </p>
     </section>
   );
-}
+        }
