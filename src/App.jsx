@@ -24,6 +24,7 @@ import EmailOtp from "./pages/EmailOtp";
 import Proxies from "./pages/Proxies";
 import VirtualCards from "./pages/VirtualCards";
 import Bills from "./pages/Bills";
+import BillServicePage from "./pages/BillServicePage";
 
 import ApiDocs from "./pages/ApiDocs";
 import Reseller from "./pages/Reseller";
@@ -70,8 +71,15 @@ export default function App(){
   <Route path="/services/residential-proxies" element={<Private><Proxies/></Private>}/>
   <Route path="/services/virtual-usd-cards" element={<Private><VirtualCards/></Private>}/>
   <Route path="/services/bills" element={<Private><Bills/></Private>}/>
-  <Route path="/services/:slug" element={<Private><ServicePage/></Private>}/>
 
+  <Route path="/services/airtime" element={<Private><BillServicePage/></Private>}/>
+  <Route path="/services/data-bundles" element={<Private><BillServicePage/></Private>}/>
+  <Route path="/services/electricity" element={<Private><BillServicePage/></Private>}/>
+  <Route path="/services/cable-tv" element={<Private><BillServicePage/></Private>}/>
+  <Route path="/services/betting-funding" element={<Private><BillServicePage/></Private>}/>
+  <Route path="/services/education-pins" element={<Private><BillServicePage/></Private>}/>
+
+  <Route path="/services/:slug" element={<Private><ServicePage/></Private>}/>
   <Route path="/developer" element={<ApiDocs/>}/>
   <Route path="/reseller" element={<Private><Reseller/></Private>}/>
 
@@ -84,4 +92,4 @@ export default function App(){
 
   <Route path="*" element={<NotFound/>}/>
  </Routes>;
-   }
+                                              }
