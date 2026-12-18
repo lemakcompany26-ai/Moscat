@@ -159,13 +159,21 @@ export default function AuthPage({type="login"}){
 
  async function google(){
   setBusy(true);
-  const {error}=await supabase.auth.signInWithOAuth({
-   provider:"google",
-   options:{redirectTo:location.origin+"/dashboard"}
-  });
-  if(error){
-   setMessage(error.message);
-   setBusy(false);
+  setMessage("");
+
+  try {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: `${window.location.origin}/dashboard`,
+        queryParams: { prompt: "select_account" }
+      }
+    });
+
+    if (error) throw error;
+  } catch (err) {
+    setMessage(err.message || "Google sign-in failed. Please try again.");
+    setBusy(false);
   }
  }
 
