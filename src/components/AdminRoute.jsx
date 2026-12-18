@@ -5,17 +5,17 @@ import {supabase} from "../lib/supabase";
 
 export default function AdminRoute({children}){
  const [status,setStatus]=useState("loading");
+ const [message,setMessage]=useState("");
 
  useEffect(()=>{
   let active=true;
-  let checking=false;
 
   async function check(){
-   if(checking)return;
-   checking=true;
-
    try{
-    const {data:{session}}=await supabase.auth.getSession();
+    const {data:{session},error:sessionError}=
+     await supabase.auth.getSession();
+
+    if(sessionError)throw sessionError;
 
     if(!session){
      if(active)setStatus("login");
@@ -26,58 +26,88 @@ export default function AdminRoute({children}){
      session.access_token
     );
 
-    if(!active)return;
+    if(error)throw error;
 
-    if(error||!data.user){
-     setStatus("login");
+    if(!data.user){
+     if(active)setStatus("login");
      return;
     }
 
-    setStatus(
-     data.user.app_metadata?.role==="admin"
-      ?"admin":"denied"
-    );
-   }catch{
-    if(active)setStatus("login");
-   }finally{
-    checking=false;
+    const role=data.user.app_metadata?.role;
+
+    if(role!=="admin"){
+     if(active){
+      setMessage(
+       "Your account does not have the administrator role. Please configure app_metadata.role = admin in Supabase."
+      );
+      setStatus("denied");
+     }
+     return;
+    }
+
+    if(active)setStatus("admin");
+
+   }catch(error){
+    if(active){
+     setMessage(error.message||"Could not verify administrator session.");
+     setStatus("error");
+    }
    }
   }
 
   check();
 
   const {data:{subscription}}=
-   supabase.auth.onAuthStateChange((_event,session)=>{
-    if(!session){
+   supabase.auth.onAuthStateChange((event)=>{
+    if(event==="SIGNED_OUT"){
      if(active)setStatus("login");
-    }else{
-     check();
     }
    });
 
-  return ()=>{
+  return()=>{
    active=false;
    subscription.unsubscribe();
   };
  },[]);
 
- if(status==="loading")
-  return <main className="mos-loading">
-   Restoring secure admin session…
+ if(status==="loading"){
+  return <main style={{
+   minHeight:"100vh",background:"#08080b",color:"#fff",
+   display:"grid",placeItems:"center",fontFamily:"sans-serif"
+  }}>
+   Restoring secure administrator session…
   </main>;
+ }
 
- if(status==="login")
-  return <Navigate
-   to="/login"
-   replace
-   state={{from:"/admin"}}
-  />;
+ if(status==="login"){
+  return <Navigate to="/login" replace state={{from:"/admin"}}/>;
+ }
 
- if(status==="denied")
-  return <main className="mos-service-page">
-   <h1>Admin access required</h1>
-   <p>This account does not have administrator permissions.</p>
+ if(status==="denied"||status==="error"){
+  return <main style={{
+   minHeight:"100vh",background:"#08080b",color:"#fff",
+   display:"grid",placeItems:"center",padding:24,
+   fontFamily:"sans-serif"
+  }}>
+   <section style={{
+    maxWidth:440,padding:28,background:"#15111e",
+    border:"1px solid #493665",borderRadius:18
+   }}>
+    <h2>Administrator access unavailable</h2>
+    <p style={{color:"#c4b8d4",lineHeight:1.7}}>{message}</p>
+    <button
+     onClick={()=>window.location.reload()}
+     style={{
+      background:"#a783ff",color:"#10091e",
+      border:0,borderRadius:10,padding:"12px 20px",
+      fontWeight:800
+     }}
+    >
+     Retry
+    </button>
+   </section>
   </main>;
+ }
 
  return children;
 }
