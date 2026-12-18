@@ -1,83 +1,113 @@
-
 import React,{useState} from "react";
 import {Link,useNavigate} from "react-router-dom";
 import {supabase} from "../lib/supabase";
+import {Eye,EyeOff,Lock,Fingerprint,CheckCircle2,ArrowRight} from "lucide-react";
 import "./AuthPage.css";
 
+const rules=[
+ ["length",p=>p.length>=8,"At least 8 characters"],
+ ["number",p=>/[0-9]/.test(p),"At least one number"],
+ ["lower",p=>/[a-z]/.test(p),"One lowercase letter"],
+ ["upper",p=>/[A-Z]/.test(p),"One uppercase letter"]
+];
+
 export default function AuthPage({type="login"}){
- const nav=useNavigate(),register=type==="register",forgot=type==="forgot";
- const [step,setStep]=useState("form"),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
- const [show,setShow]=useState(false),[promo,setPromo]=useState(""),[promoState,setPromoState]=useState("");
- const [form,setForm]=useState({fullName:"",username:"",email:"",password:"",token:""});
+ const nav=useNavigate();
+ const register=type==="register",forgot=type==="forgot";
+ const [step,setStep]=useState("form");
+ const [busy,setBusy]=useState(false);
+ const [message,setMessage]=useState("");
+ const [show,setShow]=useState(false);
+ const [promo,setPromo]=useState("");
+ const [promoState,setPromoState]=useState("");
+ const [form,setForm]=useState({
+  fullName:"",username:"",email:"",password:"",confirm:"",token:""
+ });
+
  const email=form.email.trim().toLowerCase();
+ const password=form.password;
+ const validPassword=rules.every(([,fn])=>fn(password))&&
+  password===form.confirm;
+
  const change=e=>setForm(p=>({...p,[e.target.name]:e.target.value}));
 
  async function validatePromo(){
-  if(!promo.trim())return true;
+  if(!promo.trim()){setPromoState("");return true;}
   setPromoState("checking");
-  const {data,error}=await supabase.functions.invoke(
-   "validate-promo-code",
-   {body:{code:promo.trim().toUpperCase()}}
-  );
-  const valid=!error&&(
-   data?.valid===true||
-   data?.is_valid===true||
-   data?.result?.is_valid===true
-  );
-  setPromoState(valid?"valid":"invalid");
-  return valid;
+  try{
+   const {data,error}=await supabase.functions.invoke(
+    "validate-promo-code",
+    {body:{code:promo.trim().toUpperCase()}}
+   );
+   const valid=!error&&(
+    data?.valid===true||
+    data?.is_valid===true||
+    data?.result?.is_valid===true
+   );
+   setPromoState(valid?"valid":"invalid");
+   return valid;
+  }catch{
+   setPromoState("invalid");
+   return false;
+  }
  }
 
- async function sendCode(e){
+ async function submit(e){
   e.preventDefault();
   setBusy(true);
   setMessage("");
+
   try{
    if(!email)throw Error("Enter your email address.");
 
    if(register){
-    if(!form.fullName.trim()||!form.username.trim())
-     throw Error("Enter your full name and username.");
-    if(form.password.length<8)
-     throw Error("Password must contain at least 8 characters.");
+    if(!form.fullName.trim())throw Error("Enter your full name.");
+    if(form.username.trim().length<3)
+     throw Error("Username must contain at least 3 characters.");
+    if(!validPassword)
+     throw Error("Complete all password checks and confirm your password.");
     if(promo.trim()&&!await validatePromo())
-     throw Error("This promo code is invalid, expired or inactive.");
+     throw Error("The promo code is invalid or inactive.");
+
+    const referralCode=new URLSearchParams(location.search)
+     .get("ref")?.trim().toUpperCase()||"";
 
     const {error}=await supabase.auth.signUp({
      email,
-     password:form.password,
+     password,
      options:{
       data:{
        full_name:form.fullName.trim(),
-       username:form.username.trim(),
-       promo_code:promo.trim().toUpperCase()
+       username:form.username.trim().toLowerCase(),
+       promo_code:promo.trim().toUpperCase(),
+       referral_code:referralCode
       },
-      emailRedirectTo:location.origin+"/login"
+      emailRedirectTo:window.location.origin+"/login"
      }
     });
     if(error)throw error;
+
     setStep("verify-register");
-    setMessage("A 6-digit verification code has been sent to your email.");
+    setMessage("Enter the verification code sent to your email.");
 
    }else if(forgot){
     const {error}=await supabase.auth.resetPasswordForEmail(email,{
-     redirectTo:location.origin+"/login?mode=recovery"
+     redirectTo:window.location.origin+"/login?mode=recovery"
     });
     if(error)throw error;
+
     setStep("verify-recovery");
-    setMessage("A 6-digit recovery code has been sent to your email.");
+    setMessage("Enter the password recovery code sent to your email.");
 
    }else{
-    const {error}=await supabase.auth.signInWithOtp({
-     email,
-     options:{shouldCreateUser:false}
+    const {error}=await supabase.auth.signInWithPassword({
+     email,password
     });
     if(error)throw error;
-    setStep("verify-login");
-    setMessage("A 6-digit sign-in code has been sent to your email.");
+    nav("/dashboard",{replace:true});
    }
   }catch(err){
-   setMessage(err.message||"Unable to send the code.");
+   setMessage(err.message||"Unable to continue.");
   }finally{
    setBusy(false);
   }
@@ -87,48 +117,27 @@ export default function AuthPage({type="login"}){
   e.preventDefault();
   setBusy(true);
   setMessage("");
+
   try{
    const token=form.token.replace(/\D/g,"").slice(0,6);
    if(token.length!==6)throw Error("Enter the complete 6-digit code.");
 
-   const otpType=
-    step==="verify-recovery"?"recovery":
-    step==="verify-register"?"signup":"email";
-
    const {error}=await supabase.auth.verifyOtp({
-    email,token,type:otpType
+    email,
+    token,
+    type:step==="verify-recovery"?"recovery":"signup"
    });
    if(error)throw error;
 
    if(step==="verify-recovery"){
     setStep("new-password");
-    setForm(p=>({...p,token:"",password:""}));
-    setMessage("Email verified. Set your new password.");
+    setForm(p=>({...p,token:"",password:"",confirm:""}));
+    setMessage("Email verified. Create your new password.");
    }else{
     nav("/dashboard",{replace:true});
    }
   }catch(err){
    setMessage(err.message||"Invalid or expired code.");
-  }finally{
-   setBusy(false);
-  }
- }
-
- async function updatePassword(e){
-  e.preventDefault();
-  setBusy(true);
-  setMessage("");
-  try{
-   if(form.password.length<8)
-    throw Error("Password must contain at least 8 characters.");
-   const {error}=await supabase.auth.updateUser({
-    password:form.password
-   });
-   if(error)throw error;
-   await supabase.auth.signOut();
-   nav("/login",{replace:true});
-  }catch(err){
-   setMessage(err.message||"Password update failed.");
   }finally{
    setBusy(false);
   }
@@ -140,18 +149,34 @@ export default function AuthPage({type="login"}){
   try{
    const result=step==="verify-recovery"
     ?await supabase.auth.resetPasswordForEmail(email,{
-      redirectTo:location.origin+"/login?mode=recovery"
+      redirectTo:window.location.origin+"/login?mode=recovery"
      })
-    :step==="verify-register"
-     ?await supabase.auth.resend({type:"signup",email})
-     :await supabase.auth.signInWithOtp({
-       email,options:{shouldCreateUser:false}
-      });
+    :await supabase.auth.resend({type:"signup",email});
 
    if(result.error)throw result.error;
-   setMessage("A new code has been sent.");
+   setMessage("A new verification code has been requested.");
   }catch(err){
    setMessage(err.message||"Unable to resend code.");
+  }finally{
+   setBusy(false);
+  }
+ }
+
+ async function savePassword(e){
+  e.preventDefault();
+  setBusy(true);
+  setMessage("");
+  try{
+   if(!validPassword)
+    throw Error("Complete all password checks and confirm your password.");
+
+   const {error}=await supabase.auth.updateUser({password});
+   if(error)throw error;
+
+   await supabase.auth.signOut();
+   nav("/login",{replace:true});
+  }catch(err){
+   setMessage(err.message||"Password update failed.");
   }finally{
    setBusy(false);
   }
@@ -160,39 +185,58 @@ export default function AuthPage({type="login"}){
  async function google(){
   setBusy(true);
   setMessage("");
+  const {error}=await supabase.auth.signInWithOAuth({
+   provider:"google",
+   options:{
+    redirectTo:window.location.origin+"/dashboard",
+    queryParams:{prompt:"select_account"}
+   }
+  });
+  if(error){
+   setMessage(error.message);
+   setBusy(false);
+  }
+ }
 
-  try {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/dashboard`,
-        queryParams: { prompt: "select_account" }
-      }
-    });
+ async function biometric(){
+  setBusy(true);
+  setMessage("");
+  try{
+   if(!supabase.auth.signInWithPasskey)
+    throw Error("Update Supabase JS to version 2.105.0 or later first.");
 
-    if (error) throw error;
-  } catch (err) {
-    setMessage(err.message || "Google sign-in failed. Please try again.");
-    setBusy(false);
+   const {error}=await supabase.auth.signInWithPasskey();
+   if(error)throw error;
+   nav("/dashboard",{replace:true});
+  }catch(err){
+   setMessage(err.message||"Passkey sign-in failed. Register a passkey first.");
+  }finally{
+   setBusy(false);
   }
  }
 
  const verifying=step.startsWith("verify");
+ const heading=verifying?"Verify your email":
+  step==="new-password"?"Create a new password":
+  register?"Create your account":
+  forgot?"Reset password":"Welcome Back";
 
  return <main className="mos-auth">
   <Link to="/" className="mos-brand">
-   MOSCAT<span>.</span>
+   <span className="mos-brand-mark">M</span>
+   <b>MOSCAT</b>
   </Link>
 
   <section className="mos-auth-card">
-   <small className="auth-eyebrow">MOSCAT SECURE ACCOUNT</small>
-
-   <h1>
-    {verifying?"Verify your email":
-     step==="new-password"?"Create a new password":
-     register?"Create your account":
-     forgot?"Reset password":"Welcome back"}
-   </h1>
+   <div className="mos-auth-welcome">
+    <div className="mos-auth-avatar">
+     {register?(form.fullName||"M").charAt(0).toUpperCase():"M"}
+    </div>
+    <div>
+     <small>{register?"JOIN MOSCAT":forgot?"ACCOUNT RECOVERY":verifying?"EMAIL VERIFICATION":"WELCOME BACK"}</small>
+     <h1>{heading}</h1>
+    </div>
+   </div>
 
    <p className="auth-intro">
     {verifying
@@ -200,47 +244,75 @@ export default function AuthPage({type="login"}){
      :step==="new-password"
       ?"Your email is verified. Choose a new password."
       :register
-       ?"Create an account to access MOSCAT digital services."
+       ?"Create your MOSCAT account and access all services."
        :forgot
         ?"We will send a one-time recovery code to your email."
-        :"Sign in securely with a one-time email code."}
+        :"Sign in securely using your email and password."}
    </p>
 
-   {step==="form"&&<form onSubmit={sendCode}>
+   {step==="form"&&<form onSubmit={submit}>
     {register&&<>
-     <label>Full name
+     <label>FULL NAME
       <input name="fullName" value={form.fullName}
        onChange={change} autoComplete="name"
-       required placeholder="Your full name"/>
+       placeholder="Your full name" required/>
      </label>
 
-     <label>Username
+     <label>USERNAME
       <input name="username" value={form.username}
        onChange={change} minLength={3}
-       required placeholder="Choose a username"/>
+       placeholder="Choose a username" required/>
      </label>
     </>}
 
-    <label>Email address
+    <label>EMAIL ADDRESS
      <input name="email" type="email" value={form.email}
       onChange={change} autoComplete="email"
-      required placeholder="you@example.com"/>
+      placeholder="you@example.com" required/>
     </label>
 
-    {register&&<>
-     <label>Password
+    {!forgot&&<>
+     <label>
+      <span className="auth-label-row">
+       PASSWORD
+       {!register&&<Link to="/forgot-password">FORGOT?</Link>}
+      </span>
       <div className="mos-password">
-       <input name="password" value={form.password}
-        onChange={change} minLength={8} required
-        type={show?"text":"password"}
-        placeholder="At least 8 characters"/>
+       <Lock size={18}/>
+       <input name="password" value={password}
+        onChange={change} type={show?"text":"password"}
+        autoComplete={register?"new-password":"current-password"}
+        placeholder="Enter password" required/>
        <button type="button" onClick={()=>setShow(!show)}>
-        {show?"Hide":"Show"}
+        {show?<EyeOff/>:<Eye/>}
        </button>
       </div>
      </label>
+    </>}
 
-     <label>Promo code <span className="auth-optional">(optional)</span>
+    {register&&<>
+     <label>CONFIRM PASSWORD
+      <div className="mos-password">
+       <Lock size={18}/>
+       <input name="confirm" value={form.confirm}
+        onChange={change} type={show?"text":"password"}
+        autoComplete="new-password"
+        placeholder="Confirm password" required/>
+      </div>
+     </label>
+
+     <div className="mos-password-checks">
+      {rules.map(([id,fn,label])=>
+       <span key={id} className={fn(password)?"passed":""}>
+        <CheckCircle2 size={14}/>{label}
+       </span>
+      )}
+      <span className={form.confirm&&form.confirm===password?"passed":""}>
+       <CheckCircle2 size={14}/>Passwords match
+      </span>
+     </div>
+
+     <label>PROMO CODE <small>(OPTIONAL)</small>
       <div className="promo-input-wrap">
        <input value={promo}
         onChange={e=>{
@@ -249,87 +321,91 @@ export default function AuthPage({type="login"}){
         }}
         onBlur={()=>promo.trim()&&validatePromo()}
         placeholder="Enter promo code"/>
-       {promoState==="valid"&&
-        <span className="promo-valid">✓ Active</span>}
-       {promoState==="invalid"&&
-        <span className="promo-invalid">Invalid</span>}
-       {promoState==="checking"&&
-        <span className="promo-checking">Checking…</span>}
+       {promoState==="valid"&&<b className="promo-valid">✓ Active</b>}
+       {promoState==="invalid"&&<b className="promo-invalid">Invalid</b>}
+       {promoState==="checking"&&<b className="promo-checking">Checking…</b>}
       </div>
      </label>
     </>}
 
     <button className="mos-primary-btn" disabled={busy}>
-     {busy?"Please wait…":
-      register?"Create account & send code":
-      forgot?"Send recovery code":"Send sign-in code"}
+     {busy?"Please wait…":register?"Create Account":forgot?"Send Recovery Code":"Sign In"}
+     <ArrowRight size={18}/>
     </button>
 
     {!forgot&&<>
-     <div className="auth-divider"><span>OR</span></div>
+     <div className="auth-divider"><span>OR CONTINUE WITH</span></div>
      <button type="button" className="auth-google-btn"
       onClick={google} disabled={busy}>
-      <span className="google-g">G</span>
-      Continue with Google
+      <b className="google-g">G</b>Continue with Google
      </button>
     </>}
+
+    {!register&&!forgot&&
+     <button type="button" className="auth-biometric-btn"
+      onClick={biometric} disabled={busy}>
+      <Fingerprint size={22}/> Sign in with biometrics
+     </button>}
    </form>}
 
    {verifying&&<form onSubmit={verify}>
-    <label>6-digit email code
+    <label>6-DIGIT EMAIL CODE
      <input className="otp-code-input" name="token"
       value={form.token}
       onChange={e=>setForm(p=>({
-       ...p,
-       token:e.target.value.replace(/\D/g,"").slice(0,6)
+       ...p,token:e.target.value.replace(/\D/g,"").slice(0,6)
       }))}
       inputMode="numeric" autoComplete="one-time-code"
-      maxLength={6} required placeholder="000000"/>
+      maxLength={6} placeholder="000000" required/>
     </label>
-
     <button className="mos-primary-btn" disabled={busy}>
-     {busy?"Verifying…":"Verify code"}
+     {busy?"Verifying…":"Verify Code"}
     </button>
-
     <button type="button" className="auth-text-btn"
-     onClick={resend} disabled={busy}>
-     Resend code
-    </button>
+     onClick={resend} disabled={busy}>Resend code</button>
    </form>}
 
-   {step==="new-password"&&<form onSubmit={updatePassword}>
-    <label>New password
+   {step==="new-password"&&<form onSubmit={savePassword}>
+    <label>NEW PASSWORD
      <div className="mos-password">
-      <input name="password" value={form.password}
-       onChange={change} minLength={8} required
-       type={show?"text":"password"}
-       placeholder="At least 8 characters"/>
+      <Lock size={18}/>
+      <input name="password" value={password}
+       onChange={change} type={show?"text":"password"}
+       placeholder="Create new password" required/>
       <button type="button" onClick={()=>setShow(!show)}>
-       {show?"Hide":"Show"}
+       {show?<EyeOff/>:<Eye/>}
       </button>
      </div>
     </label>
-
+    <label>CONFIRM NEW PASSWORD
+     <input name="confirm" value={form.confirm}
+      onChange={change} type="password"
+      placeholder="Confirm new password" required/>
+    </label>
+    <div className="mos-password-checks">
+     {rules.map(([id,fn,label])=>
+      <span key={id} className={fn(password)?"passed":""}>
+       <CheckCircle2 size={14}/>{label}
+      </span>
+     )}
+     <span className={form.confirm&&form.confirm===password?"passed":""}>
+      <CheckCircle2 size={14}/>Passwords match
+     </span>
+    </div>
     <button className="mos-primary-btn" disabled={busy}>
-     {busy?"Updating…":"Update password"}
+     {busy?"Updating…":"Update Password"}
     </button>
    </form>}
 
    {message&&<p className="mos-message" role="status">{message}</p>}
 
    {step==="form"&&<div className="mos-auth-links">
-    {!register&&!forgot&&<Link to="/forgot-password">Forgot password?</Link>}
     {register
-     ?<span>Already registered? <Link to="/login">Sign in</Link></span>
-     :<span>New to MOSCAT? <Link to="/register">Create account</Link></span>}
+     ?<span>Already have an account? <Link to="/login">Sign in</Link></span>
+     :<span>Don't have an account? <Link to="/register">Sign up</Link></span>}
    </div>}
 
-   <Link to="/" className="mos-back">← Back to home</Link>
-
-   <div className="mos-passkey-note">
-    <b>Biometric sign-in</b>
-    <span>Passkey enrollment is not enabled yet. No biometric data is collected by this page.</span>
-   </div>
+   <Link to="/" className="mos-back">← Back to MOSCAT</Link>
   </section>
  </main>;
-}
+     }
