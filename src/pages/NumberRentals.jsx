@@ -1,14 +1,15 @@
 
 import React,{useEffect,useMemo,useState} from "react";
 import {useNavigate} from "react-router-dom";
-import {ArrowLeft,RefreshCw} from "lucide-react";
+import {ArrowLeft,RefreshCw,CheckCircle2,Clock,Smartphone} from "lucide-react";
 import InnerPage from "../components/InnerPage";
 import {otpCatalog,otpRows,otpName} from "../lib/otpApi";
 import {fleexa,getProviderRows} from "../lib/providerApi";
 import {otpOrderAction,newOtpRequestKey} from "../lib/otpOrders";
+import "./NumberRentals.css";
 
 const money=n=>"₦"+Number(n||0).toLocaleString("en-NG");
-const months=[1,2,3,4,5,6];
+const durations=[1,2,3,4,5,6];
 
 export default function NumberRentals(){
  const navigate=useNavigate();
@@ -22,15 +23,18 @@ export default function NumberRentals(){
  const [loading,setLoading]=useState(true);
  const [buying,setBuying]=useState(false);
  const [notice,setNotice]=useState("");
+ const [wallet,setWallet]=useState(null);
 
  useEffect(()=>{
-  let active=true;
+  let alive=true;
   fleexa.usApps().then(data=>{
-   if(active)setPlatforms(getProviderRows(data));
+   if(alive)setPlatforms(getProviderRows(data));
   }).catch(e=>{
-   if(active)setNotice(e.message||"Fleexa platforms could not be loaded.");
-  }).finally(()=>{if(active)setLoading(false);});
-  return ()=>{active=false;};
+   if(alive)setNotice(e.message||"Platforms could not be loaded.");
+  }).finally(()=>{
+   if(alive)setLoading(false);
+  });
+  return ()=>{alive=false;};
  },[]);
 
  const visiblePlatforms=useMemo(()=>platforms.filter(p=>
@@ -48,38 +52,41 @@ export default function NumberRentals(){
   setAreas([]);
   setNotice("");
   setLoading(true);
-
+  setStep("listings");
   try{
-   const catalog=await otpCatalog("server_1","number-rentals",{
-    platform_key:name
-   });
-   const rows=otpRows(catalog.areas);
+   const result=await otpCatalog("server_1","number-rentals");
+   const rows=otpRows(result.areas);
    setAreas(rows);
-   setStep("listings");
-
    if(!rows.length){
-    setNotice("Fleexa did not return available rental areas. Refresh or try another platform.");
+    setNotice(result.catalog_warnings?.join(" ")||
+      "No rental areas are currently available.");
    }
   }catch(e){
-   setNotice(e.message||"Fleexa rental prices could not be loaded.");
-   setStep("listings");
+   setNotice(e.message||"Live rental prices could not be loaded.");
   }finally{
    setLoading(false);
   }
  }
 
  async function refresh(){
-  if(platform){
-   const current=platforms.find(p=>otpName(p)===platform);
-   if(current)await choosePlatform(current);
+  if(!platform)return;
+  setLoading(true);
+  setNotice("");
+  try{
+   const result=await otpCatalog("server_1","number-rentals");
+   setAreas(otpRows(result.areas));
+  }catch(e){
+   setNotice(e.message||"Could not refresh rental prices.");
+  }finally{
+   setLoading(false);
   }
  }
 
  async function purchase(){
   if(!platform||!area||!selectedDuration||buying)return;
-  const total=Number(selectedDuration.selling_price_ngn);
-  if(!Number.isFinite(total)||total<=0){
-   setNotice("The provider has not returned a valid price for this duration.");
+  const price=Number(selectedDuration.selling_price_ngn);
+  if(!Number.isFinite(price)||price<=0){
+   setNotice("A valid price is not available for this duration.");
    return;
   }
 
@@ -93,7 +100,7 @@ export default function NumberRentals(){
     app_name:platform,
     service_name:platform,
     duration_months:Number(duration),
-    area_code:String(area.area_code??area.code??area.id??"US")
+    area_code:String(area.area_code??area.code??area.id??"")
    });
 
    if(result.order_id){
@@ -111,118 +118,142 @@ export default function NumberRentals(){
  }
 
  return (
-  <InnerPage
-   title="Number Rentals"
-   desc="Choose a country, platform and rental duration."
-  >
-   <div className="mc-otp-page">
+  <InnerPage title="Number Rentals"
+   desc="Rent a number for your selected platform.">
 
-    {notice&&<p className="mos-message" role="status">{notice}</p>}
+   <div className="nr-page">
+    {notice&&<div className="nr-notice" role="status">{notice}</div>}
 
-    {step==="country"&&
-     <section className="mc-otp-panel">
-      <h3>1. SELECT COUNTRY</h3>
-      <button type="button" className="mc-live-row chosen"
-       onClick={()=>setStep("platform")}>
-       <span><b>🇺🇸 United States</b><small>Fleexa Server 1</small></span>
+    <div className="nr-progress">
+     <div className={step==="country"?"active":""}>01 <span>Country</span></div>
+     <div className={step==="platform"?"active":""}>02 <span>Platform</span></div>
+     <div className={step==="listings"?"active":""}>03 <span>Rental</span></div>
+    </div>
+
+    {step==="country"&&(
+     <section className="nr-panel">
+      <div className="nr-panel-title">
+       <span className="nr-icon"><Smartphone size={19}/></span>
+       <div><h3>Select country</h3><p>Choose the available rental region.</p></div>
+      </div>
+      <button className="nr-country" onClick={()=>setStep("platform")}>
+       <span className="nr-flag">🇺🇸</span>
+       <span><b>United States</b><small>Available rental region</small></span>
        <strong>Continue →</strong>
       </button>
-      <small className="mc-muted">
-       United States is the country currently returned by the connected Fleexa SMS 4 rental catalogue.
-      </small>
      </section>
-    }
+    )}
 
-    {step==="platform"&&
-     <section className="mc-otp-panel">
-      <button className="mc-step-back" type="button"
-       onClick={()=>setStep("country")}><ArrowLeft size={17}/> Country</button>
-      <h3>2. SELECT PLATFORM</h3>
-      <input className="mc-platform-search" value={search}
+    {step==="platform"&&(
+     <section className="nr-panel">
+      <button className="nr-back" onClick={()=>setStep("country")}>
+       <ArrowLeft size={16}/> Country
+      </button>
+      <div className="nr-panel-title">
+       <span className="nr-icon"><Smartphone size={19}/></span>
+       <div><h3>Select platform</h3><p>Choose the service you want to use.</p></div>
+      </div>
+      <input className="nr-search" value={search}
        onChange={e=>setSearch(e.target.value)}
-       placeholder="Search WhatsApp, Telegram, TikTok…"/>
-      {loading?<p className="mc-muted">Loading live Fleexa platforms…</p>:
-       visiblePlatforms.map((p,i)=>
-        <button type="button" key={p.id||otpName(p)||i}
-         className="mc-live-row"
-         onClick={()=>choosePlatform(p)}>
-         <b>{otpName(p)}</b><strong>Select →</strong>
-        </button>
-       )}
+       placeholder="Search WhatsApp, Telegram, TikTok..."/>
+      {loading?<p className="nr-muted">Loading platforms...</p>:
+       <div className="nr-platform-list">
+        {visiblePlatforms.map((p,i)=>(
+         <button key={p.id||otpName(p)||i}
+          className="nr-list-row"
+          onClick={()=>choosePlatform(p)}>
+          <span>{otpName(p)}</span><strong>Select →</strong>
+         </button>
+        ))}
+       </div>
+      }
       {!loading&&!visiblePlatforms.length&&
-       <p className="mc-muted">No platforms were returned by Fleexa.</p>}
+       <p className="nr-muted">No platforms found.</p>}
      </section>
-    }
+    )}
 
-    {step==="listings"&&
+    {step==="listings"&&(
      <>
-      <section className="mc-otp-panel">
-       <button className="mc-step-back" type="button"
-        onClick={()=>setStep("platform")}><ArrowLeft size={17}/> Platforms</button>
-       <div className="mc-otp-heading">
-        <div><h3>3. LIVE RENTAL LISTINGS</h3>
-         <small>🇺🇸 United States · {platform}</small>
-        </div>
-        <button type="button" onClick={refresh} disabled={loading}>
-         <RefreshCw size={16}/> Refresh
+      <section className="nr-panel">
+       <button className="nr-back" onClick={()=>setStep("platform")}>
+        <ArrowLeft size={16}/> Platforms
+       </button>
+       <div className="nr-heading">
+        <div><h3>Available rental areas</h3>
+         <p>United States · {platform}</p></div>
+        <button className="nr-refresh" onClick={refresh} disabled={loading}>
+         <RefreshCw size={15}/> Refresh
         </button>
        </div>
 
-       {loading?<p className="mc-muted">Loading live areas and prices…</p>:
-        areas.map((a,i)=>
-         <button type="button" key={a.id||a.area_code||i}
-          className={`mc-live-row ${area===a?"chosen":""}`}
+       {loading?<p className="nr-muted">Loading live areas and prices...</p>:
+        areas.map((a,i)=>(
+         <button key={a.id||a.area_code||i}
+          className={"nr-list-row nr-area "+(area===a?"selected":"")}
           onClick={()=>{setArea(a);setDuration(1);}}>
           <span><b>{otpName(a)}</b>
-           <small>🇺🇸 United States · Fleexa</small>
-          </span>
-          <strong>{a.selling_price_ngn!=null?money(a.selling_price_ngn):"Price unavailable"}</strong>
+           <small>United States · Rental area</small></span>
+          <strong>{a.selling_price_ngn!=null?
+           money(a.selling_price_ngn)+" / month":"Price unavailable"}</strong>
          </button>
-        )
+        ))
        }
        {!loading&&!areas.length&&
-        <p className="mc-muted">No rental areas or live prices were returned. Check the provider error above.</p>}
+        <p className="nr-muted">No rental areas or live prices are available right now.</p>}
       </section>
 
-      {area&&
-       <section className="mc-otp-panel">
-        <h3>4. SELECT DURATION</h3>
-        <div className="mc-duration-grid">
-         {months.map(n=>{
-          const row=area.duration_prices?.find(d=>Number(d.months)===n);
+      {area&&(
+       <section className="nr-panel">
+        <div className="nr-panel-title">
+         <span className="nr-icon"><Clock size={19}/></span>
+         <div><h3>Choose duration</h3><p>Select an available rental period.</p></div>
+        </div>
+        <div className="nr-duration-grid">
+         {durations.map(n=>{
+          const row=area.duration_prices?.find(d=>
+           Number(d.months??d.time??d.duration)===n
+          );
           const price=Number(row?.selling_price_ngn);
           const valid=Boolean(row&&Number.isFinite(price)&&price>0);
-          return <button type="button" key={n} disabled={!valid}
-           className={`mc-duration-choice ${duration===n?"chosen":""}`}
-           onClick={()=>setDuration(n)}>
-           <b>{n} {n===1?"Month":"Months"}</b>
-           <strong>{valid?money(price):"Unavailable"}</strong>
-          </button>;
+          return (
+           <button key={n} disabled={!valid}
+            className={"nr-duration "+(duration===n?"selected":"")}
+            onClick={()=>setDuration(n)}>
+            <span>{n} {n===1?"Month":"Months"}</span>
+            <b>{valid?money(price):"Unavailable"}</b>
+            {duration===n&&valid&&<CheckCircle2 size={15}/>}
+           </button>
+          );
          })}
         </div>
-        <small className="mc-muted">
-         Prices are returned by Fleexa and include the active MOSCAT Admin Pricing markup.
-        </small>
+        <p className="nr-muted nr-small">
+         Only durations with a live price are available for purchase.
+        </p>
        </section>
-      }
+      )}
 
-      {area&&
-       <section className="mc-otp-panel mc-rental-summary">
-        <h3>RENTAL SUMMARY</h3>
-        <p><span>Country</span><b>🇺🇸 United States</b></p>
-        <p><span>Platform</span><b>{platform}</b></p>
-        <p><span>Area</span><b>{otpName(area)}</b></p>
-        <p><span>Duration</span><b>{duration} month{duration>1?"s":""}</b></p>
-        <p><span>Total</span><b>{selectedDuration?money(selectedDuration.selling_price_ngn):"Price unavailable"}</b></p>
-        <button className="mos-primary-btn"
-         disabled={!selectedDuration||buying}
-         onClick={purchase}>
-         {buying?"Processing rental…":"Rent number"}
+      {area&&(
+       <section className="nr-panel nr-summary">
+        <h3>Rental summary</h3>
+        <div><span>Country</span><b>🇺🇸 United States</b></div>
+        <div><span>Platform</span><b>{platform}</b></div>
+        <div><span>Area</span><b>{otpName(area)}</b></div>
+        <div><span>Duration</span><b>{duration} month{duration===1?"":"s"}</b></div>
+        <div className="nr-total"><span>Total</span>
+         <strong>{selectedDuration?
+          money(selectedDuration.selling_price_ngn):"Unavailable"}</strong>
+        </div>
+        <button className="nr-buy" onClick={purchase}
+         disabled={!selectedDuration||buying}>
+         {buying?"Processing...":"Rent number"}
         </button>
+        <p className="nr-muted nr-small">
+         Your wallet is charged only after the server validates the live price.
+        </p>
        </section>
-      }
+      )}
      </>
-    }
+    )}
    </div>
   </InnerPage>
  );
