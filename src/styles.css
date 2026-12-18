@@ -2193,3 +2193,240 @@ button{font:inherit}
  .mos-invite-button{padding:11px;font-size:10px}
  .mos-ref-hero h2{font-size:22px}
  }
+/* MOSCAT BILL PAYMENT CENTRE */
+
+.mos-bills-home{width:100%;max-width:1100px;margin:auto}
+.mos-bills-hero{
+ display:flex;align-items:center;justify-content:space-between;gap:20px;
+ padding:27px;border:1px solid #493765;border-radius:19px;
+ background:linear-gradient(120deg,#211832,#382454 65%,#171222);
+}
+.mos-bills-eyebrow,.mos-bills-section-head>div>span{
+ color:#c4a8ff;font-size:9px;font-weight:900;letter-spacing:1.7px
+}
+.mos-bills-hero h2{font-size:clamp(23px,4vw,32px);margin:12px 0 9px}
+.mos-bills-hero p{max-width:570px;color:#c4bdce;font-size:12px;line-height:1.8;margin:0}
+.mos-bills-hero-icon{
+ width:65px;height:65px;flex-shrink:0;border-radius:19px;
+ display:grid;place-items:center;background:#ffffff18;color:#d7c2ff
+}
+.mos-bills-section-head{
+ display:flex;align-items:end;justify-content:space-between;
+ gap:15px;margin:32px 0 17px
+}
+.mos-bills-section-head h3{font-size:20px;margin:7px 0 0}
+.mos-bills-section-head>small{color:#aaa;font-size:11px}
+.mos-bills-grid{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px
+}
+.mos-bill-tile{
+ min-width:0;min-height:205px;padding:20px;
+ display:flex;flex-direction:column;
+ text-decoration:none;color:#fff;
+ background:#111116;border:1px solid #302b38;border-radius:17px;
+ transition:transform .2s,border-color .2s
+}
+.mos-bill-tile:hover{transform:translateY(-3px);border-color:#a783ff}
+.mos-bill-tile-top{
+ display:flex;align-items:center;justify-content:space-between;
+ margin-bottom:17px
+}
+.mos-bill-tile-icon{
+ width:47px;height:47px;border-radius:14px;
+ display:grid;place-items:center
+}
+.mos-bill-tile.data .mos-bill-tile-icon{background:#143c2a;color:#4ce49b}
+.mos-bill-tile.airtime .mos-bill-tile-icon{background:#3c3211;color:#ffcf48}
+.mos-bill-tile.electricity .mos-bill-tile-icon{background:#3b2810;color:#ffb45b}
+.mos-bill-tile.betting .mos-bill-tile-icon{background:#292044;color:#b99aff}
+.mos-bill-arrow{color:#999}
+.mos-bill-tile>small{
+ color:#a783ff;font-size:9px;font-weight:900;letter-spacing:1.2px
+}
+.mos-bill-tile h3{font-size:18px;margin:9px 0 7px}
+.mos-bill-tile p{
+ color:#aaa6b6;font-size:11px;line-height:1.7;margin:0 0 17px
+}
+.mos-bill-tile-action{
+ display:flex;align-items:center;gap:7px;margin-top:auto;
+ color:#c4a8ff;font-size:11px;font-weight:900
+}
+.mos-bills-security{
+ display:flex;align-items:flex-start;gap:12px;
+ margin-top:22px;padding:17px;
+ border:1px solid #302b38;border-radius:14px;background:#101015;
+ color:#b99aff
+}
+.mos-bills-security>div{min-width:0}
+.mos-bills-security b{color:#fff;font-size:12px}
+.mos-bills-security p{color:#999;font-size:10px;line-height:1.7;margin:6px 0 0}
+
+.mos-bill-workspace{width:100%;max-width:900px;margin:0 auto}
+.mos-bill-back{
+ display:inline-flex;align-items:center;gap:7px;
+ color:#b99aff;font-size:11px;font-weight:800;margin:0 0 22px;
+ text-decoration:none
+}
+.mos-bill-page-heading{
+ display:flex;align-items:center;gap:15px;margin-bottom:25px
+}
+.mos-bill-page-icon{
+ width:55px;height:55px;flex-shrink:0;
+ display:grid;place-items:center;border-radius:16px;
+ background:#241b34;color:#c4a8ff
+}
+.mos-bill-page-heading small{
+ color:#a783ff;font-size:9px;font-weight:900;letter-spacing:1.5px
+}
+.mos-bill-page-heading h2{font-size:27px;margin:5px 0}
+.mos-bill-page-heading p{font-size:11px;color:#aaa6b6;line-height:1.7;margin:0}
+.mos-bill-alert{
+ margin:15px 0;padding:13px 15px;
+ border:1px solid #594579;border-radius:11px;
+ background:#211832;color:#e1d2ff;
+ font-size:12px;line-height:1.7;overflow-wrap:anywhere
+}
+.mos-bill-section{
+ margin:16px 0;padding:20px;
+ border:1px solid #302b38;border-radius:17px;background:#111116
+}
+.mos-bill-section-title{
+ display:flex;align-items:center;gap:12px;margin-bottom:17px
+}
+.mos-bill-section-title>span{
+ width:31px;height:31px;flex-shrink:0;
+ display:grid;place-items:center;border-radius:10px;
+ background:#29203a;color:#c4a8ff;font-size:11px;font-weight:900
+}
+.mos-bill-section-title>div{display:flex;flex-direction:column;gap:4px;flex:1}
+.mos-bill-section-title b{font-size:13px}
+.mos-bill-section-title small{font-size:10px;color:#999}
+.mos-bill-refresh{
+ display:flex;align-items:center;gap:6px;padding:9px 10px;
+ border:1px solid #44345d;border-radius:9px;
+ background:#211832;color:#d6c4ff;font-size:10px
+}
+.mos-network-grid{
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px
+}
+.mos-network-card{
+ position:relative;min-width:0;min-height:105px;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;
+ gap:9px;padding:12px 5px;
+ border:1px solid #35313b;border-radius:14px;
+ background:#09090d;color:#fff;cursor:pointer
+}
+.mos-network-card.selected{
+ border:2px solid var(--network-color);
+ background:color-mix(in srgb,var(--network-color) 13%,#09090d)
+}
+.mos-network-logo{
+ width:35px;height:35px;border-radius:50%;
+ display:grid;place-items:center;
+ background:var(--network-color);color:var(--network-text);
+ font-size:17px;font-weight:1000
+}
+.mos-network-card>b{font-size:11px}
+.mos-network-card>svg{position:absolute;right:7px;top:7px;color:#c5aaff}
+.mos-plan-table{
+ overflow:hidden;border:1px solid #302b38;border-radius:12px
+}
+.mos-plan-table-head,.mos-plan-row{
+ display:grid;grid-template-columns:minmax(0,1.4fr) minmax(65px,.8fr) minmax(75px,.8fr);
+ align-items:center;gap:8px
+}
+.mos-plan-table-head{
+ padding:12px 13px;background:#1a1720;
+ color:#9f98aa;font-size:9px;font-weight:900;letter-spacing:.7px
+}
+.mos-plan-row{
+ width:100%;padding:14px 13px;text-align:left;
+ border:0;border-top:1px solid #302b38;
+ background:#111116;color:#ddd9e5;font-size:10px;cursor:pointer
+}
+.mos-plan-row.selected{background:#261d37;box-shadow:inset 3px 0 #a783ff}
+.mos-plan-name{display:flex;flex-direction:column;gap:5px;min-width:0}
+.mos-plan-name b{color:#fff;font-size:11px}
+.mos-plan-name small{color:#888;font-size:9px}
+.mos-plan-row>strong{color:#c5aaff;font-size:12px;text-align:right}
+.mos-plan-row>span:nth-child(2){color:#aaa}
+.mos-bill-empty{
+ padding:18px 8px;color:#999;text-align:center;
+ font-size:11px;line-height:1.7
+}
+.mos-bill-form{margin:0}
+.mos-bill-field{
+ display:flex;flex-direction:column;gap:8px;
+ margin:15px 0;color:#d8d4e1;font-size:11px
+}
+.mos-bill-field input,.mos-bill-field select{
+ width:100%;min-height:49px;box-sizing:border-box;
+ padding:13px 14px;border:1px solid #37323f;border-radius:11px;
+ background:#09090d;color:#fff;font:inherit;font-size:13px;outline:none
+}
+.mos-bill-field input:focus,.mos-bill-field select:focus{
+ border-color:#a783ff;box-shadow:0 0 0 2px #a783ff20
+}
+.mos-bill-field input::placeholder{color:#777}
+.mos-bill-selected-plan{
+ display:flex;align-items:center;justify-content:space-between;
+ gap:12px;padding:14px;border:1px solid #4a3a64;
+ border-radius:12px;background:#211832
+}
+.mos-bill-selected-plan>div{display:flex;flex-direction:column;gap:5px}
+.mos-bill-selected-plan small{color:#b99aff;font-size:8px;letter-spacing:1px}
+.mos-bill-selected-plan b{font-size:12px}
+.mos-bill-selected-plan span{color:#aaa;font-size:10px}
+.mos-bill-selected-plan strong{color:#d4c0ff;font-size:15px}
+.mos-bill-secondary{
+ padding:12px 16px;border:1px solid #6e51a0;border-radius:10px;
+ background:#251b36;color:#d6c4ff;font-weight:800;font-size:11px
+}
+.mos-bill-verified{
+ display:flex;align-items:center;gap:8px;color:#52d99a;font-size:11px
+}
+.mos-bill-checkout{
+ margin:17px 0;padding:20px;border:1px solid #493765;
+ border-radius:16px;background:linear-gradient(135deg,#1b1527,#111116)
+}
+.mos-bill-checkout-head{display:flex;align-items:center;gap:11px;color:#b99aff}
+.mos-bill-checkout-head>div{display:flex;flex-direction:column;gap:4px}
+.mos-bill-checkout-head b{color:#fff;font-size:13px}
+.mos-bill-checkout-head small{color:#999;font-size:10px}
+.mos-bill-checkout>p{color:#aaa6b6;font-size:11px;line-height:1.7}
+.mos-bill-pay-button{
+ width:100%;min-height:50px;margin:8px 0;padding:13px;
+ border:0;border-radius:11px;background:linear-gradient(100deg,#8253d8,#a783ff);
+ color:#fff;font-size:13px;font-weight:900;cursor:pointer
+}
+.mos-bill-pay-button:disabled{opacity:.5;cursor:not-allowed}
+.mos-bill-checkout>small{display:block;color:#8e8999;font-size:9px;line-height:1.7}
+.mos-bill-result{
+ margin:17px 0;padding:18px;border:1px solid #386b53;
+ border-radius:13px;background:#102219;color:#c9f5dc;
+ overflow-wrap:anywhere
+}
+.mos-bill-result>b{font-size:14px}
+.mos-bill-result p{font-size:11px;line-height:1.7}
+
+@media(max-width:520px){
+ .mos-bills-hero{padding:20px}
+ .mos-bills-hero-icon{width:48px;height:48px}
+ .mos-bills-grid{gap:10px}
+ .mos-bill-tile{min-height:195px;padding:14px}
+ .mos-bill-tile h3{font-size:15px}
+ .mos-bill-tile p{font-size:10px}
+ .mos-network-grid{gap:7px}
+ .mos-network-card{min-height:91px}
+ .mos-network-card>b{font-size:10px}
+ .mos-bill-section{padding:14px}
+ .mos-plan-table-head,.mos-plan-row{
+  grid-template-columns:minmax(0,1.2fr) minmax(55px,.7fr) minmax(67px,.7fr);
+  gap:5px
+ }
+ .mos-plan-table-head{padding:10px 8px;font-size:8px}
+ .mos-plan-row{padding:13px 8px;font-size:9px}
+ .mos-plan-name b{font-size:10px}
+ .mos-plan-row>strong{font-size:10px}
+ .mos-bill-page-heading h2{font-size:23px}
+}
