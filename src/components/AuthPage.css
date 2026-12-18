@@ -1,40 +1,235 @@
 
-.mos-auth{min-height:100vh;background:#f5f8ff!important;color:#14213d!important;padding:28px 6%;box-sizing:border-box;font-family:inherit}
-.mos-auth .mos-brand{display:inline-flex;align-items:center;font-size:24px;font-weight:900;letter-spacing:.5px;color:#14213d!important}
-.mos-auth .mos-brand span{color:#2457d6}
-.mos-auth-card{max-width:440px;margin:34px auto;background:#fff;border:1px solid #e2e9f5;border-radius:22px;padding:34px;box-shadow:0 18px 55px #183b7412}
-.mos-auth-card .auth-eyebrow{color:#2457d6;font-size:10px;letter-spacing:2px;font-weight:900}
-.mos-auth-card h1{font-size:30px;letter-spacing:-1px;margin:12px 0 8px;color:#14213d}
-.mos-auth-card>p{color:#64748b;line-height:1.65;font-size:13px}
-.mos-auth-card label{display:block;margin:17px 0;color:#253653;font-size:12px;font-weight:700}
-.mos-auth-card label>input,.mos-auth-card .mos-password input{display:block;box-sizing:border-box;width:100%;margin-top:8px;padding:14px 13px;background:#f9fbff;border:1px solid #dbe4f0;border-radius:10px;color:#14213d;font:inherit;font-weight:500;outline:none}
-.mos-auth-card input:focus{border-color:#2457d6;box-shadow:0 0 0 3px #2457d61a}
-.auth-optional{color:#94a3b8;font-weight:500}
-.mos-auth-card .mos-password{display:flex;gap:8px}
-.mos-auth-card .mos-password input{flex:1;min-width:0}
-.mos-auth-card .mos-password button{background:#edf3ff;border:1px solid #dbe7ff;border-radius:9px;color:#2457d6;margin-top:8px;padding:0 13px;font-weight:700}
-.mos-auth-card>.mos-primary-btn{width:100%;margin-top:14px;min-height:48px;background:#2457d6;color:#fff;border:0;border-radius:10px;padding:13px 20px;font-weight:800;cursor:pointer;transition:.2s}
-.mos-auth-card>.mos-primary-btn:hover{background:#1745b8;transform:translateY(-1px)}
-.auth-divider{display:flex;align-items:center;gap:13px;margin:21px 0;color:#94a3b8;font-size:10px;font-weight:800}
-.auth-divider:before,.auth-divider:after{content:"";height:1px;background:#e5eaf2;flex:1}
-.auth-google-btn{width:100%;min-height:47px;border:1px solid #dbe4f0;background:#fff;color:#253653;border-radius:10px;font-weight:750;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:11px}
-.auth-google-btn:hover{background:#f8faff;border-color:#9db8f5}
-.auth-google-btn b{font-size:19px;color:#4285f4;font-weight:900}
-.mos-auth-card .mos-auth-links{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:21px;font-size:12px;color:#64748b}
-.mos-auth .mos-auth-links a,.mos-auth-card .mos-auth-links a{color:#2457d6;font-weight:800;text-decoration:none}
-.mos-auth .mos-back{display:block;text-align:center;margin-top:24px;font-size:12px;color:#64748b}
-.mos-auth-card .mos-message{background:#eff6ff;color:#1e40af;border:1px solid #dbeafe;padding:12px;border-radius:9px;font-size:12px}
-.mos-auth a{text-decoration:none}
+.mos-auth{
+ min-height:100vh;
+ box-sizing:border-box;
+ padding:28px 6%;
+ background:#050b18!important;
+ color:#f3f6ff!important;
+ font-family:inherit
+}
+.mos-auth .mos-brand{
+ display:inline-flex;
+ color:#f3f6ff!important;
+ font-size:24px;
+ font-weight:900;
+ letter-spacing:.6px;
+ text-decoration:none
+}
+.mos-auth .mos-brand span{color:#42a5ff}
+.mos-auth-card{
+ box-sizing:border-box;
+ width:min(100%,470px);
+ margin:34px auto;
+ padding:34px;
+ background:linear-gradient(155deg,#0d1c38,#09152c);
+ border:1px solid #1d355c;
+ border-radius:22px;
+ box-shadow:0 24px 70px #0008
+}
+.auth-eyebrow{
+ color:#62b4ff;
+ font-size:10px;
+ font-weight:900;
+ letter-spacing:2px
+}
+.mos-auth-card h1{
+ margin:12px 0 8px;
+ color:#fff;
+ font-size:30px;
+ letter-spacing:-.8px
+}
+.auth-intro{
+ color:#a9b8d1;
+ font-size:13px;
+ line-height:1.7;
+ margin:0 0 20px
+}
+.auth-intro b{color:#fff}
+.mos-auth-card label{
+ display:block;
+ margin:16px 0;
+ color:#dce7fa;
+ font-size:12px;
+ font-weight:750
+}
+.mos-auth-card label>input,
+.mos-auth-card .mos-password input,
+.promo-input-wrap input{
+ display:block;
+ box-sizing:border-box;
+ width:100%;
+ min-width:0;
+ margin-top:8px;
+ padding:14px;
+ background:#071226;
+ border:1px solid #263e65;
+ border-radius:10px;
+ color:#fff;
+ font:inherit;
+ font-weight:500;
+ outline:none
+}
+.mos-auth-card input:focus{
+ border-color:#3999f5;
+ box-shadow:0 0 0 3px #3999f522
+}
+.mos-auth-card input::placeholder{color:#7184a4}
+.mos-password{display:flex;gap:8px}
+.mos-password input{flex:1}
+.mos-password button{
+ margin-top:8px;
+ padding:0 13px;
+ background:#12294b;
+ border:1px solid #29476f;
+ border-radius:9px;
+ color:#a9d5ff;
+ font-weight:800
+}
+.auth-optional{color:#7f91ad;font-weight:500}
+.mos-primary-btn{
+ width:100%;
+ min-height:48px;
+ margin-top:12px;
+ padding:13px 18px;
+ background:linear-gradient(90deg,#1478dc,#249ff4);
+ border:0;
+ border-radius:10px;
+ color:#fff;
+ font-weight:850;
+ cursor:pointer
+}
+.mos-primary-btn:disabled,
+.auth-google-btn:disabled{
+ opacity:.6;
+ cursor:wait
+}
+.auth-divider{
+ display:flex;
+ align-items:center;
+ gap:12px;
+ margin:20px 0;
+ color:#7487a5;
+ font-size:10px;
+ font-weight:900
+}
+.auth-divider:before,
+.auth-divider:after{
+ content:"";
+ height:1px;
+ background:#233958;
+ flex:1
+}
+.auth-google-btn{
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ gap:11px;
+ width:100%;
+ min-height:47px;
+ background:#fff;
+ border:1px solid #d8e0eb;
+ border-radius:10px;
+ color:#202a3a;
+ font-weight:800;
+ cursor:pointer
+}
+.google-g{
+ font-size:20px;
+ font-weight:950;
+ background:conic-gradient(
+  from -45deg,
+  #4285f4 0 25%,
+  #34a853 25% 50%,
+  #fbbc05 50% 75%,
+  #ea4335 75%
+ );
+ color:transparent;
+ background-clip:text;
+ -webkit-background-clip:text
+}
+.otp-code-input{
+ text-align:center!important;
+ letter-spacing:12px;
+ font-size:24px!important;
+ font-weight:900!important
+}
+.auth-text-btn{
+ display:block;
+ margin:13px auto 0;
+ padding:8px;
+ background:none;
+ border:0;
+ color:#79bdff;
+ font-weight:800;
+ cursor:pointer
+}
+.mos-auth-card .mos-auth-links{
+ display:flex;
+ justify-content:space-between;
+ flex-wrap:wrap;
+ gap:10px;
+ margin-top:20px;
+ color:#9eafc9;
+ font-size:12px
+}
+.mos-auth-card a{
+ color:#70baff;
+ font-weight:800;
+ text-decoration:none
+}
+.mos-auth .mos-back{
+ display:block;
+ text-align:center;
+ margin-top:22px;
+ color:#8ea2c0;
+ font-size:12px
+}
+.mos-message{
+ padding:12px;
+ border:1px solid #244e7c;
+ border-radius:9px;
+ background:#0a2443;
+ color:#b8dcff;
+ font-size:12px;
+ line-height:1.6
+}
+.promo-input-wrap{
+ position:relative;
+ display:flex;
+ align-items:center
+}
+.promo-input-wrap input{padding-right:95px!important}
+.promo-valid,.promo-invalid,.promo-checking{
+ position:absolute;
+ right:12px;
+ font-size:11px;
+ font-weight:850
+}
+.promo-valid{color:#4ade80}
+.promo-invalid{color:#fb7185}
+.promo-checking{color:#aab9d0}
+.mos-passkey-note{
+ display:flex;
+ flex-direction:column;
+ gap:4px;
+ margin-top:22px;
+ padding:12px;
+ border:1px solid #263b5b;
+ border-radius:10px;
+ background:#08142a
+}
+.mos-passkey-note b{font-size:11px;color:#dceaff}
+.mos-passkey-note span{
+ font-size:10px;
+ line-height:1.5;
+ color:#879ab8
+}
 @media(max-width:480px){
- .mos-auth{padding:20px 16px}
- .mos-auth-card{margin:25px auto;padding:23px 19px;border-radius:17px}
+ .mos-auth{padding:20px 15px}
+ .mos-auth-card{
+  margin:24px auto;
+  padding:24px 19px;
+  border-radius:17px
+ }
  .mos-auth-card h1{font-size:26px}
 }
-
-.promo-input-wrap{position:relative;display:flex;align-items:center}
-.promo-input-wrap input{padding-right:95px!important}
-.promo-valid,.promo-invalid,.promo-checking{position:absolute;right:12px;font-size:11px;font-weight:800}
-.promo-valid{color:#16a34a}
-.promo-invalid{color:#dc2626}
-.promo-checking{color:#64748b}
-.mos-primary-btn:disabled,.auth-google-btn:disabled{opacity:.6;cursor:wait}
