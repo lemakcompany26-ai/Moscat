@@ -3375,3 +3375,121 @@ button{font:inherit}
 .mc-dashboard.is-light .mc-bottom-nav>a.selected{
  color:#7851b7;
 }
+
+.mc-email-search{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin:12px 0;
+  padding:12px 14px;
+  border:1px solid rgba(160,130,220,.25);
+  border-radius:13px;
+  background:#11101a;
+  color:#bda5f5;
+}
+.mc-email-search input{
+  width:100%;
+  border:0;
+  outline:0;
+  color:#fff;
+  background:transparent;
+}
+.mc-email-listing{
+  width:100%;
+  text-align:left;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:14px;
+  margin:10px 0;
+  padding:16px;
+  border:1px solid rgba(160,130,220,.2);
+  border-radius:15px;
+  background:#12101b;
+  color:#fff;
+}
+.mc-email-listing.chosen{
+  border-color:#a783ff;
+  background:#211733;
+}
+.mc-email-listing-main,
+.mc-email-listing-price{
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+}
+.mc-email-listing-main b{
+  overflow-wrap:anywhere;
+}
+.mc-email-listing small,
+.mc-email-listing-price small{
+  color:#a9a1b8;
+  font-size:12px;
+}
+.mc-email-listing-price{
+  align-items:flex-end;
+  text-align:right;
+}
+.mc-email-listing-price strong{
+  color:#8df0b1;
+  font-size:17px;
+}
+.mc-email-listing-price svg{
+  color:#8df0b1;
+}
+.mc-email-refresh{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  border:1px solid #493765;
+  border-radius:9px;
+  padding:8px 11px;
+  background:#171322;
+  color:#fff;
+}
+.mc-email-final-price b{
+  color:#8df0b1;
+  font-size:20px;
+}
+.mc-email-loading,
+.mc-email-empty{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-direction:column;
+  gap:10px;
+  padding:25px 12px;
+  color:#aaa1b8;
+  text-align:center;
+}
+.mc-email-security{
+  display:flex;
+  gap:12px;
+  align-items:flex-start;
+}
+.mc-email-security>svg{
+  flex-shrink:0;
+  color:#8df0b1;
+}
+.mc-email-security p{
+  margin:6px 0 0;
+}
+.mc-email-page .mos-primary-btn{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+}
+.mw-method .mw-primary:disabled{
+  opacity:.65;
+  cursor:not-allowed;
+}
+@media(max-width:520px){
+  .mc-email-listing{
+    padding:12px;
+    gap:8px;
+  }
+  .mc-email-listing-price strong{
+    font-size:15px;
+  }
+}
