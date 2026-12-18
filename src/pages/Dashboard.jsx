@@ -254,7 +254,7 @@ export default function Dashboard() {
       {/* MOBILE BOTTOM NAVIGATION */}
       <nav className="mc-bottom-nav">
 
-        <Link to="/dashboard" className="active">
+        <Link to="/dashboard" className="selected">
           <LayoutGrid />
           <small>HOME</small>
         </Link>
