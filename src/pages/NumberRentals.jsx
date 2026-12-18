@@ -1,4 +1,3 @@
-
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import InnerPage from "../components/InnerPage";
@@ -100,7 +99,7 @@ export default function NumberRentals() {
             <button type="button" className="chosen">
               <span className="mc-country-flag">🇺🇸</span>
               <b>United States</b>
-              <small>Fleexa · Server 1</small>
+              <small>Server 1</small>
             </button>
           </div>
         </section>
