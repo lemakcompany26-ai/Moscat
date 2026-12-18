@@ -246,8 +246,10 @@ export default function AuthPage({type="login"}){
   setMessage("");
 
   try{
-   const redirectPath=requested==="/admin"
-    ?"/admin":"/dashboard";
+   const redirectPath = (
+  requested === "/admin" ||
+  email === ADMIN_EMAIL
+) ? "/admin" : "/dashboard";
 
    const {error}=await supabase.auth.signInWithOAuth({
     provider:"google",
