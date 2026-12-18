@@ -7,6 +7,7 @@ import ServicePage from "./pages/ServicesPage";
 
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import ProfileCompletion from "./pages/ProfileCompletion";
 import ForgotPassword from "./pages/ForgotPassword";
 
 import Dashboard from "./pages/Dashboard";
@@ -52,6 +53,7 @@ export default function App(){
   <Route path="/services" element={<ServicesPage/>}/>
   <Route path="/login" element={<Login/>}/>
   <Route path="/register" element={<Register/>}/>
+  <Route path="/complete-profile" element={<ProfileCompletion/>}/>
   <Route path="/forgot-password" element={<ForgotPassword/>}/>
   <Route path="/privacy" element={<Privacy/>}/>
   <Route path="/terms" element={<Terms/>}/>
