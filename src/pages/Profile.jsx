@@ -148,6 +148,11 @@ export default function Profile(){
   user?.user_metadata?.avatar_url||
   user?.user_metadata?.picture||
   moscatAvatar(name);
+ 
+ <div className="mos-avatar-wrap">
+  <img src={avatar} alt={name+" avatar"}/>
+  <span className="mos-pro-badge">PRO</span>
+</div>
 
  const item=(Icon,title,desc,to)=>(
   <Link to={to} className="mos-settings-row">
