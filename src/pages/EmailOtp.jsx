@@ -1,338 +1,411 @@
 
-import React,{useEffect,useMemo,useState} from "react";
-import {useNavigate} from "react-router-dom";
+import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
-  Mail,Search,RefreshCw,CheckCircle2,ShieldCheck,
-  ArrowRight,Inbox,Loader2
+  Mail, Search, RefreshCw, CheckCircle2, ShieldCheck,
+  ArrowRight, Inbox, Loader2, ChevronLeft, ChevronRight
 } from "lucide-react";
 import InnerPage from "../components/InnerPage";
-import {otpCatalog,otpRows,otpName} from "../lib/otpApi";
-import {otpOrderAction,newOtpRequestKey} from "../lib/otpOrders";
+import { otpCatalog, otpRows, otpName } from "../lib/otpApi";
+import { otpOrderAction, newOtpRequestKey } from "../lib/otpOrders";
+import "./EmailOtp.css";
 
-const money=n=>"₦"+Number(n||0).toLocaleString("en-NG",{
-  minimumFractionDigits:0,maximumFractionDigits:2
-});
+const PAGE_SIZE = 15;
+const money = n => "₦" + Number(n || 0).toLocaleString("en-NG");
 
-const suggestions=[
- "WhatsApp","TikTok","Telegram","Facebook","Instagram","Google",
- "YouTube","X","Discord","Snapchat","LinkedIn","Reddit",
- "Pinterest","Microsoft","Apple","Amazon","Steam","Netflix",
- "Spotify","Uber","Yahoo","Outlook","Gmail","GitHub",
- "Vercel","Notion","Canva","OpenAI","ChatGPT","Other"
+const suggestions = [
+  "WhatsApp", "TikTok", "Telegram", "Facebook", "Instagram",
+  "Google", "YouTube", "X", "Discord", "Snapchat", "LinkedIn",
+  "Reddit", "Pinterest", "Microsoft", "Apple", "Amazon",
+  "Steam", "Netflix", "Spotify", "Uber", "Yahoo", "Outlook",
+  "Gmail", "GitHub", "Vercel", "Notion", "Canva", "OpenAI",
+  "ChatGPT", "Other"
 ];
 
-const platformName=x=>typeof x==="string"?x:
- x?.site||x?.name||x?.platform||x?.service||x?.title||otpName(x);
+const platformName = x => typeof x === "string"
+  ? x
+  : x?.site || x?.name || x?.platform || x?.service || x?.title || otpName(x);
 
-const listingName=x=>typeof x==="string"?x:
- x?.domain||x?.email||x?.email_address||x?.address||
- x?.name||x?.title||otpName(x);
+const listingName = x => typeof x === "string"
+  ? x
+  : x?.domain || x?.email || x?.email_address || x?.address ||
+    x?.name || x?.title || otpName(x);
 
-const finalPrice=x=>{
- const n=Number(x?.selling_price_ngn??x?.selling_price);
- return Number.isFinite(n)&&n>0?n:null;
+const finalPrice = x => {
+  const n = Number(
+    x?.selling_price_ngn ?? x?.selling_price ??
+    x?.price_ngn ?? x?.price ?? x?.amount
+  );
+  return Number.isFinite(n) && n > 0 ? n : null;
 };
 
-const providerPrice=x=>{
- const n=Number(x?.provider_price_ngn??x?.provider_cost??
-   x?.provider_cost_ngn??x?.cost_ngn);
- return Number.isFinite(n)&&n>0?n:null;
-};
+export default function EmailOtp() {
+  const navigate = useNavigate();
 
-const markupPrice=x=>{
- const n=Number(x?.markup_ngn??x?.markup_amount_ngn);
- if(Number.isFinite(n)&&n>=0)return n;
- const selling=finalPrice(x);
- const cost=providerPrice(x);
- return selling!==null&&cost!==null?Math.max(0,selling-cost):null;
-};
+  const [products, setProducts] = useState([]);
+  const [platform, setPlatform] = useState("");
+  const [custom, setCustom] = useState("");
+  const [platformSearch, setPlatformSearch] = useState("");
+  const [listingSearch, setListingSearch] = useState("");
+  const [domains, setDomains] = useState([]);
+  const [selected, setSelected] = useState(null);
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [loadingDomains, setLoadingDomains] = useState(false);
+  const [buying, setBuying] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [noticeError, setNoticeError] = useState(false);
 
-export default function EmailOtp(){
- const navigate=useNavigate();
+  const chosenPlatform = custom.trim() || platform;
 
- const [products,setProducts]=useState([]);
- const [platform,setPlatform]=useState("");
- const [custom,setCustom]=useState("");
- const [search,setSearch]=useState("");
- const [domains,setDomains]=useState([]);
- const [selected,setSelected]=useState(null);
- const [loading,setLoading]=useState(true);
- const [loadingDomains,setLoadingDomains]=useState(false);
- const [buying,setBuying]=useState(false);
- const [notice,setNotice]=useState("");
- const [noticeError,setNoticeError]=useState(false);
+  const showNotice = (message, error = false) => {
+    setNotice(message);
+    setNoticeError(error);
+  };
 
- const chosenPlatform=custom.trim()||platform;
+  async function loadProducts() {
+    setLoading(true);
+    showNotice("");
 
- const showNotice=(message,error=false)=>{
-  setNotice(message);
-  setNoticeError(error);
- };
-
- const loadProducts=async()=>{
-  setLoading(true);
-  showNotice("");
-  try{
-   const data=await otpCatalog("server_1","email-otp");
-   setProducts(otpRows(data.products||data.items||data.data||data));
-  }catch(e){
-   showNotice(e.message||"Could not load the Fleexa email catalogue.",true);
-  }finally{
-   setLoading(false);
+    try {
+      const data = await otpCatalog("server_1", "email-otp");
+      setProducts(otpRows(data.products || data.items || data.data || data));
+    } catch (e) {
+      showNotice(e.message || "Could not load email platforms.", true);
+    } finally {
+      setLoading(false);
+    }
   }
- };
 
- useEffect(()=>{
-  loadProducts();
- },[]);
+  useEffect(() => {
+    loadProducts();
+  }, []);
 
- const visiblePlatforms=useMemo(()=>{
-  const live=products.map(platformName).filter(Boolean);
-  return [...new Set([...live,...suggestions])]
-   .filter(x=>String(x).toLowerCase().includes(search.toLowerCase()));
- },[products,search]);
+  const visiblePlatforms = useMemo(() => {
+    const live = products.map(platformName).filter(Boolean);
+    return [...new Set([...live, ...suggestions])]
+      .filter(x => String(x).toLowerCase().includes(platformSearch.toLowerCase()));
+  }, [products, platformSearch]);
 
- async function loadListings(){
-  const site=chosenPlatform.trim();
-  if(!site)return showNotice("Enter or select a platform first.",true);
-
-  setLoadingDomains(true);
-  setDomains([]);
-  setSelected(null);
-  showNotice("");
-
-  try{
-   const data=await otpCatalog("server_1","email-otp",{site});
-   const rows=otpRows(data.domains||data.products||data.items||data.data||data);
-   setDomains(rows);
-   if(!rows.length){
-    showNotice("No live email listings are available for this platform right now.");
-   }
-  }catch(e){
-   showNotice(e.message||"Could not load live email listings.",true);
-  }finally{
-   setLoadingDomains(false);
-  }
- }
-
- async function buy(){
-  if(!selected||buying)return;
-
-  const domain=typeof selected==="string"?selected:
-   selected.domain||selected.email||selected.email_address||
-   selected.address||selected.name;
-
-  if(!domain)return showNotice("The selected listing has no valid email domain.",true);
-
-  setBuying(true);
-  showNotice("");
-
-  try{
-   const result=await otpOrderAction("purchase",{
-    server_key:"server_1",
-    service_type:"email-otp",
-    request_key:newOtpRequestKey(),
-    site:chosenPlatform.trim(),
-    platform_key:chosenPlatform.trim(),
-    service_name:chosenPlatform.trim(),
-    domain
-   });
-
-   if(result.order_id){
-    navigate("/dashboard/otp-orders",{
-     replace:false,
-     state:{
-      orderId:result.order_id,
-      openChat:true
-     }
+  const filteredDomains = useMemo(() => {
+    const q = listingSearch.trim().toLowerCase();
+    return domains.filter(item => {
+      const name = listingName(item);
+      return !q || String(name).toLowerCase().includes(q);
     });
-   }else{
-    showNotice(result.message||"The provider has not confirmed this order.",true);
-   }
-  }catch(e){
-   showNotice(e.message||"Email purchase failed. Your wallet has not been charged unless the backend confirms the reservation.",true);
-  }finally{
-   setBuying(false);
-  }
- }
+  }, [domains, listingSearch]);
 
- const selectedPrice=selected?finalPrice(selected):null;
- const selectedCost=selected?providerPrice(selected):null;
- const selectedMarkup=selected?markupPrice(selected):null;
+  const totalPages = Math.max(1, Math.ceil(filteredDomains.length / PAGE_SIZE));
+  const pageItems = filteredDomains.slice(
+    (page - 1) * PAGE_SIZE,
+    page * PAGE_SIZE
+  );
 
- return(
-  <InnerPage
-   title="Email OTP"
-   desc="Choose a platform, reserve a live email inbox and receive your verification code."
-  >
-   <div className="mc-otp-page mc-email-page">
+  async function loadListings() {
+    const site = chosenPlatform.trim();
 
-    {notice&&(
-     <div className="mos-message" role="status"
-      style={{borderColor:noticeError?"#a74747":"#287c55"}}>
-      {notice}
-     </div>
-    )}
+    if (!site) {
+      showNotice("Enter or select a platform first.", true);
+      return;
+    }
 
-    <section className="mc-otp-panel mc-email-platform">
-     <div className="mc-otp-heading">
-      <h3><Mail size={18}/> CHOOSE YOUR PLATFORM</h3>
-      <span>FLEEXA · SERVER 1</span>
-     </div>
+    setLoadingDomains(true);
+    setDomains([]);
+    setSelected(null);
+    setPage(1);
+    setListingSearch("");
+    showNotice("");
 
-     <label className="mc-email-search">
-      <Search size={18}/>
-      <input
-       value={custom}
-       onChange={e=>setCustom(e.target.value)}
-       placeholder="Enter platform name, e.g. WhatsApp..."
-      />
-     </label>
-
-     <label className="mc-email-search">
-      <Search size={18}/>
-      <input
-       value={search}
-       onChange={e=>setSearch(e.target.value)}
-       placeholder="Search available platforms..."
-      />
-     </label>
-
-     <div className="mc-platform-grid">
-      {visiblePlatforms.map(item=>(
-       <button type="button" key={item}
-        className={!custom&&platform===item?"chosen":""}
-        onClick={()=>{
-         setCustom("");
-         setPlatform(item);
-         setSelected(null);
-         setDomains([]);
-        }}>
-        {item}
-       </button>
-      ))}
-     </div>
-
-     <button
-      type="button"
-      className="mos-primary-btn"
-      disabled={!chosenPlatform.trim()||loadingDomains}
-      onClick={loadListings}
-     >
-      {loadingDomains?"Loading live listings…":"Show live email listings"}
-      <ArrowRight size={17}/>
-     </button>
-
-     {loading&&(
-      <p className="mc-muted">
-       <Loader2 size={15}/> Connecting to Fleexa…
-      </p>
-     )}
-    </section>
-
-    <section className="mc-otp-panel mc-email-listings">
-     <div className="mc-otp-heading">
-      <h3><Inbox size={18}/> LIVE EMAIL LISTINGS</h3>
-      <button type="button" className="mc-email-refresh"
-       onClick={loadListings}
-       disabled={!chosenPlatform.trim()||loadingDomains}>
-       <RefreshCw size={15}/>
-       Refresh
-      </button>
-     </div>
-
-     <p className="mc-muted">
-      Platform: <b>{chosenPlatform||"Not selected"}</b>
-      {" "}· Live Fleexa availability and prices.
-     </p>
-
-     {loadingDomains&&(
-      <div className="mc-email-loading">
-       <Loader2 size={22}/> Checking live provider listings and prices…
-      </div>
-     )}
-
-     {!loadingDomains&&domains.map((item,i)=>{
-      const name=listingName(item);
-      const price=finalPrice(item);
-      const cost=providerPrice(item);
-      const markup=markupPrice(item);
-      const chosen=selected===item;
-
-      return(
-       <button type="button"
-        key={item.id||item.domain||item.email||i}
-        className={`mc-live-row mc-email-listing ${chosen?"chosen":""}`}
-        onClick={()=>setSelected(item)}>
-        <span className="mc-email-listing-main">
-         <b>{name}</b>
-         <small>{item.status||item.availability||"Provider listing"}</small>
-         {cost!==null&&<small>Provider cost: {money(cost)}</small>}
-         {markup!==null&&<small>Admin markup: {money(markup)}</small>}
-        </span>
-
-        <span className="mc-email-listing-price">
-         <strong>{price!==null?money(price):"Price unavailable"}</strong>
-         <small>{price!==null?"Final customer price":"Cannot purchase yet"}</small>
-         {chosen&&<CheckCircle2 size={18}/>}
-        </span>
-       </button>
+    try {
+      const data = await otpCatalog("server_1", "email-otp", { site });
+      const rows = otpRows(
+        data.domains || data.products || data.items || data.data || data
       );
-     })}
 
-     {!loadingDomains&&!domains.length&&(
-      <div className="mc-email-empty">
-       <Inbox size={28}/>
-       <b>No listings loaded</b>
-       <p>Enter or select a platform, then load its live listings.</p>
+      setDomains(rows);
+
+      if (!rows.length) {
+        showNotice("No live email listings are available for this platform right now.");
+      }
+    } catch (e) {
+      showNotice(e.message || "Could not load live email listings.", true);
+    } finally {
+      setLoadingDomains(false);
+    }
+  }
+
+  function choosePlatform(item) {
+    setCustom("");
+    setPlatform(item);
+    setSelected(null);
+    setDomains([]);
+    setPage(1);
+    setListingSearch("");
+    showNotice("");
+  }
+
+  async function buy() {
+    if (!selected || buying) return;
+
+    const domain = typeof selected === "string"
+      ? selected
+      : selected.domain || selected.email ||
+        selected.email_address || selected.address || selected.name;
+
+    const price = finalPrice(selected);
+
+    if (!domain || price === null) {
+      showNotice("This listing has no valid purchase price.", true);
+      return;
+    }
+
+    setBuying(true);
+    showNotice("");
+
+    try {
+      const result = await otpOrderAction("purchase", {
+        server_key: "server_1",
+        service_type: "email-otp",
+        request_key: newOtpRequestKey(),
+        site: chosenPlatform.trim(),
+        platform_key: chosenPlatform.trim(),
+        service_name: chosenPlatform.trim(),
+        domain
+      });
+
+      if (result.order_id) {
+        navigate("/dashboard/otp-orders", {
+          state: { orderId: result.order_id, openChat: true }
+        });
+      } else {
+        showNotice(result.message || "The order was not confirmed.", true);
+      }
+    } catch (e) {
+      showNotice(
+        e.message || "Email purchase failed. Check your wallet and try again.",
+        true
+      );
+    } finally {
+      setBuying(false);
+    }
+  }
+
+  const selectedPrice = selected ? finalPrice(selected) : null;
+
+  return (
+    <InnerPage
+      title="Email OTP"
+      desc="Choose a platform, reserve an email inbox and receive your verification code."
+    >
+      <div className="mc-email-page">
+
+        {notice && (
+          <div className={`mc-email-notice ${noticeError ? "error" : ""}`} role="status">
+            {notice}
+          </div>
+        )}
+
+        <section className="mc-email-panel">
+          <div className="mc-email-heading">
+            <h3><Mail size={19} /> CHOOSE YOUR PLATFORM</h3>
+            <span>SERVER 1</span>
+          </div>
+
+          <label className="mc-email-search">
+            <Search size={17} />
+            <input
+              value={custom}
+              onChange={e => {
+                setCustom(e.target.value);
+                setSelected(null);
+                setDomains([]);
+              }}
+              placeholder="Enter platform name..."
+            />
+          </label>
+
+          <label className="mc-email-search">
+            <Search size={17} />
+            <input
+              value={platformSearch}
+              onChange={e => setPlatformSearch(e.target.value)}
+              placeholder="Search platforms..."
+            />
+          </label>
+
+          <div className="mc-email-platform-grid">
+            {visiblePlatforms.map(item => (
+              <button
+                type="button"
+                key={item}
+                className={!custom && platform === item ? "chosen" : ""}
+                onClick={() => choosePlatform(item)}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            className="mc-email-primary"
+            disabled={!chosenPlatform.trim() || loadingDomains}
+            onClick={loadListings}
+          >
+            {loadingDomains ? "Loading listings..." : "Show live email listings"}
+            <ArrowRight size={17} />
+          </button>
+
+          {loading && (
+            <p className="mc-email-muted">
+              <Loader2 size={15} /> Loading available platforms...
+            </p>
+          )}
+        </section>
+
+        <section className="mc-email-panel">
+          <div className="mc-email-heading">
+            <h3><Inbox size={19} /> LIVE EMAIL LISTINGS</h3>
+            <button
+              type="button"
+              className="mc-email-refresh"
+              onClick={loadListings}
+              disabled={!chosenPlatform.trim() || loadingDomains}
+            >
+              <RefreshCw size={15} /> Refresh
+            </button>
+          </div>
+
+          <p className="mc-email-muted">
+            Platform: <b>{chosenPlatform || "Not selected"}</b>
+          </p>
+
+          {domains.length > 0 && (
+            <label className="mc-email-search">
+              <Search size={17} />
+              <input
+                value={listingSearch}
+                onChange={e => {
+                  setListingSearch(e.target.value);
+                  setPage(1);
+                  setSelected(null);
+                }}
+                placeholder="Search email listings..."
+              />
+            </label>
+          )}
+
+          {loadingDomains && (
+            <div className="mc-email-loading">
+              <Loader2 size={23} />
+              Checking live listings and prices...
+            </div>
+          )}
+
+          {!loadingDomains && pageItems.map((item, i) => {
+            const price = finalPrice(item);
+            const chosen = selected === item;
+
+            return (
+              <button
+                type="button"
+                key={item.id || item.domain || item.email || i}
+                className={`mc-email-listing ${chosen ? "chosen" : ""}`}
+                onClick={() => setSelected(item)}
+              >
+                <span className="mc-email-listing-icon"><Mail size={19} /></span>
+                <span className="mc-email-listing-main">
+                  <b>{listingName(item)}</b>
+                  <small>{item.status || item.availability || "Available listing"}</small>
+                </span>
+                <span className="mc-email-listing-price">
+                  <strong>{price !== null ? money(price) : "Unavailable"}</strong>
+                  {chosen && <CheckCircle2 size={18} />}
+                </span>
+              </button>
+            );
+          })}
+
+          {!loadingDomains && domains.length > 0 && !filteredDomains.length && (
+            <div className="mc-email-empty">
+              No listings match your search.
+            </div>
+          )}
+
+          {!loadingDomains && !domains.length && (
+            <div className="mc-email-empty">
+              <Inbox size={27} />
+              <b>No listings loaded</b>
+              <p>Select a platform to load its live email listings.</p>
+            </div>
+          )}
+
+          {filteredDomains.length > PAGE_SIZE && (
+            <div className="mc-email-pagination">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => setPage(p => Math.max(1, p - 1))}
+              >
+                <ChevronLeft size={17} /> Previous
+              </button>
+              <span>Page {page} of {totalPages}</span>
+              <button
+                type="button"
+                disabled={page >= totalPages}
+                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+              >
+                Next <ChevronRight size={17} />
+              </button>
+            </div>
+          )}
+
+          {!!filteredDomains.length && (
+            <p className="mc-email-count">
+              Showing {Math.min(PAGE_SIZE, pageItems.length)} of {filteredDomains.length} listings
+            </p>
+          )}
+        </section>
+
+        {selected && (
+          <section className="mc-email-panel mc-email-confirm">
+            <h3>CONFIRM EMAIL PURCHASE</h3>
+            <p><span>Platform</span><b>{chosenPlatform}</b></p>
+            <p><span>Email listing</span><b>{listingName(selected)}</b></p>
+            <p className="mc-email-total">
+              <span>You pay</span>
+              <b>{selectedPrice !== null ? money(selectedPrice) : "Unavailable"}</b>
+            </p>
+
+            <button
+              type="button"
+              className="mc-email-primary"
+              disabled={buying || selectedPrice === null}
+              onClick={buy}
+            >
+              {buying ? "Reserving inbox..." : "Buy now"}
+              <ArrowRight size={18} />
+            </button>
+
+            <small>
+              Your wallet is checked and charged securely by the backend.
+              Successful purchases open your private OTP chat.
+            </small>
+          </section>
+        )}
+
+        <section className="mc-email-security">
+          <ShieldCheck size={21} />
+          <div>
+            <b>Secure email verification</b>
+            <p>
+              Your purchased inbox and incoming verification messages
+              appear in OTP Orders. If no mailbox is created, the backend
+              must process the eligible refund.
+            </p>
+          </div>
+        </section>
       </div>
-     )}
-    </section>
-
-    {selected&&(
-     <section className="mc-otp-panel mc-rental-summary mc-email-confirm">
-      <h3>CONFIRM EMAIL PURCHASE</h3>
-
-      <p><span>Platform</span><b>{chosenPlatform}</b></p>
-      <p><span>Email listing</span><b>{listingName(selected)}</b></p>
-      <p><span>Provider</span><b>Fleexa Server 1</b></p>
-      <p><span>Provider cost</span><b>{selectedCost!==null?money(selectedCost):"Price not supplied"}</b></p>
-      <p><span>Admin markup</span><b>{selectedMarkup!==null?money(selectedMarkup):"Not supplied"}</b></p>
-      <p className="mc-email-final-price">
-       <span>You pay</span>
-       <b>{selectedPrice!==null?money(selectedPrice):"Unavailable"}</b>
-      </p>
-
-      <button
-       type="button"
-       className="mos-primary-btn"
-       disabled={buying||selectedPrice===null}
-       onClick={buy}
-      >
-       {buying?"Reserving inbox and charging wallet…":"Buy now"}
-       <ArrowRight size={18}/>
-      </button>
-
-      <small className="mc-muted">
-       Your wallet is reserved securely by the backend. The provider price
-       is checked again before the order is confirmed. On success, your
-       private OTP chat opens with the purchased email address.
-      </small>
-     </section>
-    )}
-
-    <section className="mc-otp-panel mc-email-security">
-     <ShieldCheck size={20}/>
-     <div>
-      <b>Secure email verification</b>
-      <p className="mc-muted">
-       Your purchased inbox and incoming verification messages are
-       available in OTP Orders. Do not purchase again while an order
-       is awaiting provider confirmation.
-      </p>
-     </div>
-    </section>
-   </div>
-  </InnerPage>
- );
+    </InnerPage>
+  );
 }
