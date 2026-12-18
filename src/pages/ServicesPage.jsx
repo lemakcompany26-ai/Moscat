@@ -245,8 +245,8 @@ export default function ServicePage() {
       )}
 
       {["airtime","data-bundles","betting-funding","electricity"].includes(slug) && (
-  <BillServicePanel service={slug} />
-)}
+        <BillServicePanel service={slug} />
+      )}
 
       {!["sms-otp","number-rentals","email-otp","residential-proxies","virtual-usd-cards","airtime","data-bundles","betting-funding","electricity"].includes(slug) && (
         <section className="mos-content-card">
@@ -258,4 +258,4 @@ export default function ServicePage() {
       <p><Link to="/services">← Back to all services</Link></p>
     </main>
   );
-}
+        }
