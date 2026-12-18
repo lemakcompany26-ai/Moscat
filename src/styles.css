@@ -1831,3 +1831,365 @@ button{font:inherit}
  .mw-account{font-size:23px}
  .mw-section-heading h2,.mw-history-head h2{font-size:20px}
 }
+/* MOSCAT AUTH / PROFILE / REFERRAL REFRESH */
+
+.mc-profile-banner.mos-profile-banner{
+ background:linear-gradient(115deg,#8654ed,#a783ff);
+ border:0;
+ border-radius:24px 24px 45px 45px;
+ min-height:185px;
+ padding:30px 25px;
+ display:flex;
+ align-items:center;
+ gap:15px;
+ color:#fff;
+}
+.mos-profile-avatar{
+ width:76px;
+ height:76px;
+ flex:0 0 76px;
+ overflow:hidden;
+ border:4px solid #ffffff55;
+ border-radius:50%;
+ display:grid;
+ place-items:center;
+ background:#2b1748;
+ color:#fff;
+ font-size:27px;
+ font-weight:900;
+}
+.mos-profile-avatar img{
+ width:100%;
+ height:100%;
+ object-fit:cover;
+}
+.mc-profile-info{
+ min-width:0;
+ flex:1;
+ display:flex;
+ flex-direction:column;
+ gap:6px;
+}
+.mc-profile-info b{font-size:18px;color:#fff}
+.mc-profile-info small{
+ color:#f0e7ff;
+ font-size:12px;
+ overflow-wrap:anywhere;
+}
+.mc-profile-edit{
+ flex-shrink:0;
+ padding:12px 15px;
+ border:1px solid #ffffff55;
+ border-radius:30px;
+ color:#fff;
+ font-size:10px;
+ font-weight:900;
+ letter-spacing:1px;
+}
+.mc-referral-card.mos-referral-card{
+ position:relative;
+ z-index:2;
+ display:flex;
+ align-items:center;
+ gap:15px;
+ margin:-28px 15px 45px;
+ padding:22px;
+ border:1px solid #292630;
+ border-radius:28px;
+ background:#050505;
+ color:#fff;
+}
+.mos-referral-copy{
+ flex:1;
+ min-width:0;
+ display:flex;
+ flex-direction:column;
+ gap:7px;
+}
+.mos-referral-copy b{font-size:15px}
+.mos-referral-copy small{
+ color:#aaa6b6;
+ font-size:12px;
+ line-height:1.6;
+}
+.mos-invite-button{
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ padding:13px 17px;
+ border-radius:30px;
+ background:#08b887;
+ color:#fff;
+ font-size:12px;
+ font-weight:900;
+ white-space:nowrap;
+}
+.mos-security-card{scroll-margin-top:90px}
+.mos-security-row{
+ display:flex;
+ align-items:center;
+ gap:13px;
+ margin:12px 0;
+}
+.mos-security-row>div{
+ display:flex;
+ flex-direction:column;
+ gap:5px;
+}
+.mos-security-row b{font-size:13px;color:#fff}
+.mos-security-row small,.mos-security-note{
+ color:#999;
+ font-size:11px;
+ line-height:1.7;
+}
+.mos-enable-passkey{
+ width:100%;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ gap:10px;
+ padding:14px;
+ border:0;
+ border-radius:12px;
+ background:linear-gradient(100deg,#7d4bd1,#a16df5);
+ color:#fff;
+ font-weight:800;
+ cursor:pointer;
+}
+.mos-enable-passkey:disabled{opacity:.55}
+.mos-ref-back{
+ display:inline-flex;
+ align-items:center;
+ gap:8px;
+ margin:5px 0 20px;
+ color:#b99aff;
+ font-size:12px;
+ font-weight:800;
+}
+.mos-ref-hero{
+ position:relative;
+ overflow:hidden;
+ margin:10px 0 20px;
+ padding:28px 22px;
+ border:1px solid #574077;
+ border-radius:20px;
+ background:linear-gradient(135deg,#352052,#8d5ce5);
+ color:#fff;
+}
+.mos-ref-gift{
+ width:54px;
+ height:54px;
+ display:grid;
+ place-items:center;
+ margin-bottom:20px;
+ border-radius:17px;
+ background:#ffffff20;
+ color:#fff;
+}
+.mos-ref-hero>small{
+ color:#e3d3ff;
+ font-size:9px;
+ font-weight:900;
+ letter-spacing:1.5px;
+}
+.mos-ref-hero h2{
+ margin:10px 0;
+ font-size:25px;
+ letter-spacing:-.6px;
+}
+.mos-ref-hero p{
+ max-width:440px;
+ color:#eee4ff;
+ font-size:12px;
+ line-height:1.8;
+}
+.mos-ref-hero>strong{
+ display:block;
+ margin-top:18px;
+ font-size:32px;
+}
+.mos-ref-hero>strong small{
+ display:block;
+ margin-top:4px;
+ color:#e3d3ff;
+ font-size:9px;
+ letter-spacing:1.5px;
+}
+.mos-ref-code-card{
+ padding:20px;
+ border:1px solid #302b38;
+ border-radius:17px;
+ background:#111116;
+}
+.mos-ref-code-card>small{
+ color:#aaa;
+ font-size:9px;
+ font-weight:900;
+ letter-spacing:1.3px;
+}
+.mos-ref-code{
+ margin:13px 0;
+ color:#c5aaff;
+ font-size:25px;
+ font-weight:900;
+ letter-spacing:2px;
+ overflow-wrap:anywhere;
+}
+.mos-ref-code-card>button{
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ gap:8px;
+ width:100%;
+ padding:12px;
+ border:1px solid #554071;
+ border-radius:10px;
+ background:#211936;
+ color:#e2d2ff;
+ font-size:11px;
+ font-weight:900;
+}
+.mos-ref-link-label{display:block;margin-top:22px}
+.mos-ref-link{
+ display:flex;
+ align-items:center;
+ gap:8px;
+ margin-top:9px;
+ padding:10px;
+ border:1px solid #302b38;
+ border-radius:10px;
+ background:#08080b;
+}
+.mos-ref-link span{
+ min-width:0;
+ flex:1;
+ color:#bbb;
+ font-size:10px;
+ overflow-wrap:anywhere;
+}
+.mos-ref-link button{
+ flex-shrink:0;
+ padding:9px;
+ border:0;
+ border-radius:8px;
+ background:#302347;
+ color:#d8c5ff;
+}
+.mos-ref-code-card .mos-ref-share{
+ margin-top:13px;
+ background:#a783ff;
+ color:#10091e;
+ border:0;
+}
+.mos-ref-code-card button:disabled{opacity:.45}
+.mos-ref-stats{
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:10px;
+ margin:18px 0 28px;
+}
+.mos-ref-stats article{
+ min-width:0;
+ display:flex;
+ flex-direction:column;
+ gap:9px;
+ padding:16px;
+ border:1px solid #302b38;
+ border-radius:14px;
+ background:#111116;
+}
+.mos-ref-stats svg{color:#b99aff;width:20px}
+.mos-ref-stats small{color:#999;font-size:10px}
+.mos-ref-stats b{color:#fff;font-size:21px}
+.mos-ref-history{
+ margin:25px 0;
+ padding:18px;
+ border:1px solid #302b38;
+ border-radius:16px;
+ background:#111116;
+}
+.mos-ref-history-head{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:12px;
+ margin-bottom:15px;
+}
+.mos-ref-history-head h3{
+ margin:0;
+ font-size:12px;
+ letter-spacing:1px;
+}
+.mos-ref-history-head button{
+ padding:8px 12px;
+ border:1px solid #49365f;
+ border-radius:9px;
+ background:#211936;
+ color:#d8c5ff;
+ font-size:10px;
+}
+.mos-ref-row{
+ display:flex;
+ align-items:center;
+ gap:11px;
+ padding:14px 0;
+ border-top:1px solid #292630;
+}
+.mos-ref-person{
+ width:38px;
+ height:38px;
+ flex-shrink:0;
+ display:grid;
+ place-items:center;
+ border-radius:12px;
+ background:#261b36;
+ color:#c5aaff;
+}
+.mos-ref-row>div{
+ min-width:0;
+ flex:1;
+ display:flex;
+ flex-direction:column;
+ gap:5px;
+}
+.mos-ref-row>div b{font-size:11px}
+.mos-ref-row>div small{font-size:9px;color:#999}
+.mos-ref-row>strong{
+ color:#c5aaff;
+ font-size:11px;
+ white-space:nowrap;
+}
+.mos-ref-row>strong.earned{color:#4ade80}
+.mos-ref-empty{
+ padding:20px 5px;
+ color:#999;
+ text-align:center;
+ font-size:11px;
+ line-height:1.7;
+}
+.mos-ref-terms{
+ margin:20px 0;
+ color:#85818d;
+ font-size:10px;
+ line-height:1.8;
+}
+@media(max-width:480px){
+ .mc-profile-banner.mos-profile-banner{
+  padding:24px 17px;
+  gap:10px;
+ }
+ .mos-profile-avatar{width:60px;height:60px;flex-basis:60px}
+ .mc-profile-info b{font-size:14px}
+ .mc-profile-info small{font-size:10px}
+ .mc-profile-edit{padding:10px;font-size:8px}
+ .mc-referral-card.mos-referral-card{
+  margin-left:8px;
+  margin-right:8px;
+  padding:17px 13px;
+  gap:10px;
+ }
+ .mos-referral-copy b{font-size:13px}
+ .mos-referral-copy small{font-size:10px}
+ .mos-invite-button{padding:11px;font-size:10px}
+ .mos-ref-hero h2{font-size:22px}
+ }
