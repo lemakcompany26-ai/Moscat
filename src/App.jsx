@@ -32,6 +32,7 @@ import Privacy from "./pages/Privacy";
 import Terms from "./pages/Terms";
 import NotFound from "./pages/NotFound";
 
+import AdminLogin from "./pages/AdminLogin";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminUsers from "./pages/AdminUsers";
 import AdminTransactions from "./pages/AdminTransactions";
@@ -78,11 +79,14 @@ export default function App(){
   <Route path="/services/cable-tv" element={<Private><BillServicePage/></Private>}/>
   <Route path="/services/betting-funding" element={<Private><BillServicePage/></Private>}/>
   <Route path="/services/education-pins" element={<Private><BillServicePage/></Private>}/>
-
   <Route path="/services/:slug" element={<Private><ServicePage/></Private>}/>
   <Route path="/developer" element={<ApiDocs/>}/>
   <Route path="/reseller" element={<Private><Reseller/></Private>}/>
-
+  
+  <Route
+ path="/admin/login"
+ element={<AdminLogin/>}
+/>
   <Route path="/admin" element={<Admin><AdminDashboard/></Admin>}/>
   <Route path="/admin/users" element={<Admin><AdminUsers/></Admin>}/>
   <Route path="/admin/transactions" element={<Admin><AdminTransactions/></Admin>}/>
