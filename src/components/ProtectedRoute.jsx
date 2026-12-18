@@ -1,31 +1,35 @@
 
-import React, { useEffect, useState } from "react";
-import { Navigate } from "react-router-dom";
-import { supabase } from "../lib/supabase";
+import React,{useEffect,useState} from "react";
+import {Navigate} from "react-router-dom";
+import {supabase} from "../lib/supabase";
 
-export default function ProtectedRoute({ children }) {
-  const [status, setStatus] = useState("loading");
+export default function ProtectedRoute({children}){
+ const [status,setStatus]=useState("loading");
 
-  useEffect(() => {
-    let active = true;
+ useEffect(()=>{
+  let active=true;
 
-    async function check() {
-      const { data, error } = await supabase.auth.getUser();
-      if (!active) return;
-      setStatus(!error && data.user ? "ready" : "login");
-    }
+  supabase.auth.getSession().then(({data,error})=>{
+   if(!active)return;
+   setStatus(!error&&data.session?.user?"ready":"login");
+  });
 
-    check();
-    const { data: listener } = supabase.auth.onAuthStateChange(() => check());
+  const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
+   if(!active)return;
+   setStatus(session?.user?"ready":"login");
+  });
 
-    return () => {
-      active = false;
-      listener.subscription.unsubscribe();
-    };
-  }, []);
+  return ()=>{
+   active=false;
+   subscription.unsubscribe();
+  };
+ },[]);
 
-  if (status === "loading") return <p className="mos-loading">Checking your MOSCAT session…</p>;
-  if (status === "login") return <Navigate to="/login" replace />;
+ if(status==="loading")
+  return <p className="mos-loading">Checking your MOSCAT session…</p>;
 
-  return children;
+ if(status==="login")
+  return <Navigate to="/login" replace/>;
+
+ return children;
 }
