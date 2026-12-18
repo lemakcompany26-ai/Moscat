@@ -5,63 +5,30 @@ import { supabase } from "../lib/supabase";
 import { otpOrderAction } from "../lib/otpOrders";
 import InnerPage from "../components/InnerPage";
 
-const money = n =>
-  "₦" + Number(n || 0).toLocaleString("en-NG");
+const money = n => "₦" + Number(n || 0).toLocaleString("en-NG");
+const date = d => d ? new Date(d).toLocaleString("en-NG") : "—";
 
-const date = d =>
-  d ? new Date(d).toLocaleString("en-NG") : "—";
-
-const finalStates = [
-  "received",
-  "cancelled",
-  "expired",
-  "failed"
-];
-
-const isRental = order =>
-  order?.service_type === "number-rentals";
+const finalStates = ["received", "cancelled", "expired", "failed"];
+const isRental = order => order?.service_type === "number-rentals";
 
 const sessionMinutes = order => {
   if (isRental(order)) return null;
-
   const configured = Number(order?.session_minutes);
-
-  if (configured === 3 || configured === 10) {
-    return configured;
-  }
-
+  if (configured === 3 || configured === 10) return configured;
   if (order?.server_key === "server_1") return 3;
   if (order?.server_key === "server_2") return 10;
-
   return null;
 };
 
 function getExpiry(order) {
   if (!order) return null;
-
-  if (isRental(order)) {
-    return order.expires_at || null;
-  }
-
-  if (order.otp_expires_at) {
-    return order.otp_expires_at;
-  }
-
-  if (order.session_expires_at) {
-    return order.session_expires_at;
-  }
-
-  // Display-only fallback for older orders.
-  // The backend remains authoritative for expiry/refunds.
+  if (isRental(order)) return order.expires_at || null;
+  if (order.otp_expires_at) return order.otp_expires_at;
+  if (order.session_expires_at) return order.session_expires_at;
   const minutes = sessionMinutes(order);
-
   if (minutes && order.created_at) {
-    return new Date(
-      new Date(order.created_at).getTime() +
-      minutes * 60000
-    ).toISOString();
+    return new Date(new Date(order.created_at).getTime() + minutes * 60000).toISOString();
   }
-
   return null;
 }
 
@@ -73,20 +40,11 @@ function Countdown({ expiry, label = "Time remaining" }) {
     return () => clearInterval(timer);
   }, []);
 
-  if (!expiry) {
-    return <span>Provider timer pending</span>;
-  }
-
+  if (!expiry) return <span>Provider timer pending</span>;
   const timestamp = new Date(expiry).getTime();
+  if (!Number.isFinite(timestamp)) return <span>Timer unavailable</span>;
 
-  if (!Number.isFinite(timestamp)) {
-    return <span>Timer unavailable</span>;
-  }
-
-  const left = Math.max(
-    0,
-    Math.floor((timestamp - now) / 1000)
-  );
+  const left = Math.max(0, Math.floor((timestamp - now) / 1000));
 
   return (
     <span className={left === 0 ? "mc-time-expired" : ""}>
@@ -100,10 +58,7 @@ function Countdown({ expiry, label = "Time remaining" }) {
 }
 
 function codeFrom(body) {
-  const match = String(body || "").match(
-    /(?:^|\D)(\d{4,8})(?:\D|$)/
-  );
-
+  const match = String(body || "").match(/(?:^|\D)(\d{4,8})(?:\D|$)/);
   return match?.[1] || "";
 }
 
@@ -112,10 +67,7 @@ export default function OtpOrders() {
 
   const [orders, setOrders] = useState([]);
   const [messages, setMessages] = useState([]);
-  const [selected, setSelected] = useState(
-    location.state?.orderId || ""
-  );
-
+  const [selected, setSelected] = useState(location.state?.orderId || "");
   const [loading, setLoading] = useState(true);
   const [checking, setChecking] = useState(false);
   const [cancelBusy, setCancelBusy] = useState(false);
@@ -123,25 +75,24 @@ export default function OtpOrders() {
   const [lastUpdate, setLastUpdate] = useState(null);
 
   const active = useMemo(
-    () =>
-      orders.find(o => String(o.id) === String(selected)) ||
-      orders[0] ||
-      null,
+    () => orders.find(o => String(o.id) === String(selected)) || orders[0] || null,
     [orders, selected]
   );
 
-  const incoming = messages.filter(
-    m => m.sender !== "user"
+  // Cancellation is offered for active chats with a real backend order reference.
+  // The backend independently confirms cancellation before issuing a refund.
+  const canCancelActive = Boolean(
+    active &&
+    !isRental(active) &&
+    ["waiting", "active", "pending"].includes(active.status) &&
+    (active.provider_order_id || active.provider_request_id)
   );
 
-  const latestCode = [...incoming]
-    .reverse()
-    .map(m => codeFrom(m.body))
-    .find(Boolean);
+  const incoming = messages.filter(m => m.sender !== "user");
+  const latestCode = [...incoming].reverse().map(m => codeFrom(m.body)).find(Boolean);
 
   async function loadOrders() {
-    const { data: auth, error: authError } =
-      await supabase.auth.getUser();
+    const { data: auth, error: authError } = await supabase.auth.getUser();
 
     if (authError || !auth?.user) {
       setError("Sign in to view your OTP orders.");
@@ -160,18 +111,11 @@ export default function OtpOrders() {
     } else {
       const rows = data || [];
       setOrders(rows);
-
       const requested = location.state?.orderId;
 
-      if (
-        requested &&
-        rows.some(o => String(o.id) === String(requested))
-      ) {
+      if (requested && rows.some(o => String(o.id) === String(requested))) {
         setSelected(requested);
-      } else if (
-        !rows.some(o => String(o.id) === String(selected)) &&
-        rows.length
-      ) {
+      } else if (!rows.some(o => String(o.id) === String(selected)) && rows.length) {
         setSelected(rows[0].id);
       }
     }
@@ -181,7 +125,6 @@ export default function OtpOrders() {
 
   async function loadMessages(orderId, quiet = false) {
     if (!orderId) return;
-
     if (!quiet) setChecking(true);
 
     const { data, error: e } = await supabase
@@ -203,60 +146,33 @@ export default function OtpOrders() {
   async function refreshOrder(order, quiet = false) {
     if (!order || finalStates.includes(order.status)) return;
 
-    if (
-      order.status === "confirmation_pending" &&
-      !order.provider_order_id
-    ) {
-      return;
-    }
-
+    if (order.status === "confirmation_pending" && !order.provider_order_id) return;
     if (!quiet) setChecking(true);
 
     try {
-      const action = isRental(order)
-        ? "rental_messages"
-        : "check";
-
-      const result = await otpOrderAction(action, {
-        order_id: order.id
-      });
+      const action = isRental(order) ? "rental_messages" : "check";
+      const result = await otpOrderAction(action, { order_id: order.id });
 
       if (result.status) {
-        setOrders(old =>
-          old.map(x =>
-            x.id === order.id
-              ? {
-                  ...x,
-                  status: result.status,
-                  ...(result.otp_expires_at
-                    ? { otp_expires_at: result.otp_expires_at }
-                    : {}),
-                  ...(result.expires_at
-                    ? { expires_at: result.expires_at }
-                    : {}),
-                  ...(result.phone_number
-                    ? { phone_number: result.phone_number }
-                    : {}),
-                  ...(result.email_address
-                    ? { email_address: result.email_address }
-                    : {}),
-                  ...(typeof result.can_cancel === "boolean"
-                    ? { can_cancel: result.can_cancel }
-                    : {})
-                }
-              : x
-          )
-        );
+        setOrders(old => old.map(x =>
+          x.id === order.id
+            ? {
+                ...x,
+                status: result.status,
+                ...(result.otp_expires_at ? { otp_expires_at: result.otp_expires_at } : {}),
+                ...(result.expires_at ? { expires_at: result.expires_at } : {}),
+                ...(result.phone_number ? { phone_number: result.phone_number } : {}),
+                ...(result.email_address ? { email_address: result.email_address } : {}),
+                ...(typeof result.can_cancel === "boolean" ? { can_cancel: result.can_cancel } : {})
+              }
+            : x
+        ));
       }
 
       await loadMessages(order.id, true);
       await loadOrders();
     } catch (e) {
-      if (!quiet) {
-        setError(
-          e.message || "Could not check provider messages."
-        );
-      }
+      if (!quiet) setError(e.message || "Could not check provider messages.");
     } finally {
       if (!quiet) setChecking(false);
     }
@@ -285,10 +201,7 @@ export default function OtpOrders() {
       )
       .subscribe();
 
-    const interval = setInterval(
-      () => refreshOrder(active, true),
-      15000
-    );
+    const interval = setInterval(() => refreshOrder(active, true), 15000);
 
     return () => {
       clearInterval(interval);
@@ -297,7 +210,7 @@ export default function OtpOrders() {
   }, [active?.id]);
 
   async function cancelOrder() {
-    if (!active?.can_cancel || cancelBusy) return;
+    if (!canCancelActive || cancelBusy) return;
 
     setCancelBusy(true);
     setError("");
@@ -307,31 +220,26 @@ export default function OtpOrders() {
         order_id: active.id
       });
 
-      if (result.status) {
-        setOrders(old =>
-          old.map(x =>
-            x.id === active.id
-              ? {
-                  ...x,
-                  status: result.status,
-                  can_cancel: false
-                }
-              : x
-          )
+      if (result.status === "cancelled") {
+        setOrders(old => old.map(x =>
+          x.id === active.id
+            ? { ...x, status: "cancelled", can_cancel: false }
+            : x
+        ));
+
+        setError(result.refund?.refunded === false
+          ? "Order cancelled. Please refresh your wallet balance."
+          : "Order cancelled successfully. Your wallet refund has been processed."
         );
+      } else {
+        setError(result.message || "Cancellation request processed.");
       }
 
       await loadOrders();
       await loadMessages(active.id, true);
-
-      setError(
-        result.message ||
-        "Cancellation request processed."
-      );
     } catch (e) {
-      setError(
-        e.message || "Cancellation was not confirmed."
-      );
+      setError(e.message || "Cancellation was not confirmed. Your wallet has not been refunded.");
+      await loadOrders();
     } finally {
       setCancelBusy(false);
     }
@@ -339,7 +247,6 @@ export default function OtpOrders() {
 
   async function copyCode() {
     if (!latestCode) return;
-
     try {
       await navigator.clipboard.writeText(latestCode);
       setError("Verification code copied.");
@@ -359,7 +266,6 @@ export default function OtpOrders() {
     >
       <div className="mc-chat-toolbar">
         <span>{orders.length} orders</span>
-
         <button
           type="button"
           className="mos-secondary-btn"
@@ -372,31 +278,16 @@ export default function OtpOrders() {
         </button>
       </div>
 
-      {error && (
-        <div className="mos-message" role="status">
-          {error}
-        </div>
-      )}
+      {error && <div className="mos-message" role="status">{error}</div>}
 
-      {loading && (
-        <div className="mos-content-card">
-          Loading your OTP orders...
-        </div>
-      )}
+      {loading && <div className="mos-content-card">Loading your OTP orders...</div>}
 
       {!loading && !orders.length && (
         <div className="mos-content-card mc-chat-empty">
           <div className="mc-chat-empty-icon">✉</div>
           <h2>No OTP orders yet</h2>
-          <p>
-            Your purchased numbers and email inboxes
-            will appear here.
-          </p>
-
-          <Link
-            className="mos-primary-btn"
-            to="/services/sms-otp"
-          >
+          <p>Your purchased numbers and email inboxes will appear here.</p>
+          <Link className="mos-primary-btn" to="/services/sms-otp">
             Get an SMS number
           </Link>
         </div>
@@ -411,30 +302,16 @@ export default function OtpOrders() {
               <button
                 type="button"
                 key={o.id}
-                className={
-                  `mc-chat-order ${
-                    active?.id === o.id ? "selected" : ""
-                  }`
-                }
+                className={`mc-chat-order ${active?.id === o.id ? "selected" : ""}`}
                 onClick={() => setSelected(o.id)}
               >
                 <span className="mc-chat-avatar">✉</span>
-
                 <span className="mc-chat-order-info">
                   <b>{o.service_name || o.service_type}</b>
-
-                  <small>
-                    {o.phone_number ||
-                      o.email_address ||
-                      "Waiting for address"}
-                  </small>
-
+                  <small>{o.phone_number || o.email_address || "Waiting for address"}</small>
                   <small>{date(o.created_at)}</small>
                 </span>
-
-                <span className="mc-chat-order-status">
-                  {o.status}
-                </span>
+                <span className="mc-chat-order-status">{o.status}</span>
               </button>
             ))}
           </aside>
@@ -444,23 +321,10 @@ export default function OtpOrders() {
               <header className="mc-chat-header">
                 <div>
                   <small>PRIVATE MOSCAT OTP CHAT</small>
-
-                  <h2>
-                    {active.service_name ||
-                      "Verification order"}
-                  </h2>
-
-                  <p>
-                    {active.phone_number ||
-                      active.email_address ||
-                      "Waiting for provider address"}
-                  </p>
+                  <h2>{active.service_name || "Verification order"}</h2>
+                  <p>{active.phone_number || active.email_address || "Waiting for provider address"}</p>
                 </div>
-
-                <span className="mc-chat-live">
-                  <i />
-                  {active.status}
-                </span>
+                <span className="mc-chat-live"><i />{active.status}</span>
               </header>
 
               <div className="mc-chat-details">
@@ -468,30 +332,15 @@ export default function OtpOrders() {
                   <small>Wallet debit</small>
                   <b>{money(active.amount)}</b>
                 </div>
-
                 <div>
-                  <small>
-                    {rental ? "Rental time" : "OTP session"}
-                  </small>
-
+                  <small>{rental ? "Rental time" : "OTP session"}</small>
                   <b>
-                    {rental
-                      ? "Number rental"
-                      : minutes
-                        ? `${minutes} minutes`
-                        : "Provider session"}
+                    {rental ? "Number rental" : minutes ? `${minutes} minutes` : "Provider session"}
                   </b>
                 </div>
-
                 <div>
-                  <small>
-                    {rental ? "Rental expiry" : "Session countdown"}
-                  </small>
-
-                  <Countdown
-                    expiry={expiry}
-                    label="remaining"
-                  />
+                  <small>{rental ? "Rental expiry" : "Session countdown"}</small>
+                  <Countdown expiry={expiry} label="remaining" />
                 </div>
               </div>
 
@@ -504,7 +353,6 @@ export default function OtpOrders() {
                         ? "International server"
                         : "OTP service"}
                   </b>
-
                   <p>
                     {rental
                       ? "Your rented number remains available according to its rental expiry."
@@ -519,23 +367,15 @@ export default function OtpOrders() {
 
               {active.status === "confirmation_pending" && (
                 <div className="mc-chat-welcome">
-                  Provider confirmation is pending.
-                  Do not submit another purchase.
+                  Provider confirmation is pending. Do not submit another purchase.
                 </div>
               )}
 
               <div className="mc-chat-code">
                 <small>VERIFICATION CODE</small>
-
                 <strong>{latestCode || "------"}</strong>
-
                 {latestCode && (
-                  <button
-                    type="button"
-                    onClick={copyCode}
-                  >
-                    Copy code
-                  </button>
+                  <button type="button" onClick={copyCode}>Copy code</button>
                 )}
               </div>
 
@@ -543,35 +383,18 @@ export default function OtpOrders() {
                 {!messages.length && (
                   <div className="mc-chat-welcome">
                     <span>✉</span>
-
-                    <b>
-                      Waiting for your verification message
-                    </b>
-
-                    <p>
-                      New SMS or email messages will appear
-                      in this chat automatically.
-                    </p>
+                    <b>Waiting for your verification message</b>
+                    <p>New SMS or email messages will appear in this chat automatically.</p>
                   </div>
                 )}
 
                 {messages.map(m => (
                   <article
                     key={m.id}
-                    className={
-                      `mc-chat-bubble ${
-                        m.sender === "user" ? "mine" : ""
-                      }`
-                    }
+                    className={`mc-chat-bubble ${m.sender === "user" ? "mine" : ""}`}
                   >
-                    <small>
-                      {m.sender === "user"
-                        ? "You"
-                        : "Incoming message"}
-                    </small>
-
+                    <small>{m.sender === "user" ? "You" : "Incoming message"}</small>
                     <p>{m.body}</p>
-
                     <time>{date(m.created_at)}</time>
                   </article>
                 ))}
@@ -597,16 +420,10 @@ export default function OtpOrders() {
                 <button
                   type="button"
                   className="mos-danger-btn"
-                  disabled={
-                    !active.can_cancel ||
-                    cancelBusy ||
-                    finalStates.includes(active.status)
-                  }
+                  disabled={!canCancelActive || cancelBusy || finalStates.includes(active.status)}
                   onClick={cancelOrder}
                 >
-                  {cancelBusy
-                    ? "Cancelling..."
-                    : "Cancel order"}
+                  {cancelBusy ? "Cancelling..." : "Cancel order"}
                 </button>
 
                 <small>
