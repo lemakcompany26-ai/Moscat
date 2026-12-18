@@ -1,0 +1,111 @@
+
+/* MOSCAT OTP and rental flow */
+.mc-otp-page {
+  width: 100%;
+  min-width: 0;
+  color: #f4f7ff;
+}
+
+.mc-otp-panel {
+  padding: 16px;
+  margin-bottom: 14px;
+  background: #0d2040;
+  border: 1px solid rgba(148, 181, 224, .16);
+  border-radius: 16px;
+}
+
+.mc-server-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mc-server-grid button,
+.mc-country-grid button,
+.mc-platform-grid button,
+.mc-duration-grid button {
+  min-width: 0;
+  padding: 12px;
+  color: #f4f7ff;
+  background: #10284d;
+  border: 1px solid rgba(148, 181, 224, .18);
+  border-radius: 12px;
+}
+
+.mc-country-grid {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 5px 1px 12px;
+  scrollbar-width: thin;
+}
+
+.mc-country-grid button {
+  flex: 0 0 112px;
+  text-align: center;
+}
+
+.mc-platform-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mc-live-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px;
+  margin: 8px 0;
+  background: #10284d;
+  border: 1px solid rgba(148, 181, 224, .16);
+  border-radius: 12px;
+}
+
+.mc-live-row > * {
+  min-width: 0;
+}
+
+.mc-duration-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mc-otp-page button:focus-visible,
+.mc-otp-page input:focus-visible,
+.mc-otp-page select:focus-visible {
+  outline: 2px solid #397cf6;
+  outline-offset: 2px;
+}
+
+.mc-otp-page input,
+.mc-otp-page select {
+  min-height: 44px;
+  width: 100%;
+  padding: 10px 12px;
+  color: #f4f7ff;
+  background: #081a36;
+  border: 1px solid rgba(148, 181, 224, .2);
+  border-radius: 10px;
+}
+
+.mc-otp-page button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 520px) {
+  .mc-otp-panel {
+    padding: 12px;
+  }
+
+  .mc-platform-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mc-duration-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
