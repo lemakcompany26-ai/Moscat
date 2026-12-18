@@ -1,4 +1,3 @@
-
 import React, { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import InnerPage from "../components/InnerPage";
@@ -573,4 +572,4 @@ export default function Wallet() {
       )}
     </InnerPage>
   );
-}
+                           }
