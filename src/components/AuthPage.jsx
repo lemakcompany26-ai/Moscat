@@ -252,14 +252,13 @@ export default function AuthPage({type="login"}){
 ) ? "/admin" : "/dashboard";
 
    const {error}=await supabase.auth.signInWithOAuth({
-    provider:"google",
-    options:{
-     redirectTo:window.location.origin+redirectPath,
-     queryParams:{prompt:"select_account"}
-    }
-   });
-
-   if(error)throw error;
+ provider:"google",
+ options:{
+  redirectTo:window.location.origin+"/complete-profile",
+  queryParams:{prompt:"select_account"}
+ }
+});
+if(error)throw error;
   }catch(err){
    setMessage(err.message||"Google sign-in failed.");
    setBusy(false);
