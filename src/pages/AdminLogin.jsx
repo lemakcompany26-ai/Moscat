@@ -1,6 +1,6 @@
 
-import React,{useState} from "react";
-import {Link,useNavigate} from "react-router-dom";
+import React,{useEffect,useState} from "react";
+import {Link,useLocation,useNavigate} from "react-router-dom";
 import {supabase} from "../lib/supabase";
 import {Lock,ShieldCheck,ArrowRight} from "lucide-react";
 import "../components/AuthPage.css";
@@ -8,13 +8,76 @@ import "../components/AuthPage.css";
 const ADMIN_EMAIL="developer.mosco.dev@gmail.com";
 const EXPIRY_KEY="moscat_admin_expires_at";
 const PENDING_KEY="moscat_admin_reauth_pending";
+const SESSION_DURATION=20*60*1000;
 
 export default function AdminLogin(){
  const navigate=useNavigate();
+ const location=useLocation();
+
  const [email,setEmail]=useState(ADMIN_EMAIL);
  const [password,setPassword]=useState("");
  const [busy,setBusy]=useState(false);
- const [message,setMessage]=useState("");
+ const [message,setMessage]=useState(
+  location.state?.message||""
+ );
+
+ useEffect(()=>{
+  if(new URLSearchParams(window.location.search).get("renew")!=="1")
+   return;
+
+  let active=true;
+
+  const renew=async()=>{
+   try{
+    const {data:{session},error}=await supabase.auth.getSession();
+    if(error)throw error;
+    if(!session)return;
+
+    const {data,error:userError}=await supabase.auth.getUser(
+     session.access_token
+    );
+    if(userError)throw userError;
+
+    if(
+     data.user?.email?.toLowerCase()!==ADMIN_EMAIL||
+     data.user?.app_metadata?.role!=="admin"
+    ){
+     await supabase.auth.signOut();
+     if(active)setMessage("This account is not authorized.");
+     return;
+    }
+
+    sessionStorage.setItem(
+     EXPIRY_KEY,
+     String(Date.now()+SESSION_DURATION)
+    );
+    sessionStorage.removeItem(PENDING_KEY);
+
+    if(active)navigate("/admin",{replace:true});
+   }catch(error){
+    if(active)setMessage(error.message||"Could not renew admin access.");
+   }
+  };
+
+  const {data:{subscription}}=
+   supabase.auth.onAuthStateChange(event=>{
+    if(event==="SIGNED_IN"){
+     window.setTimeout(()=>{
+      if(active)renew();
+     },0);
+    }
+   });
+
+  // Handles a session already restored by Supabase.
+  window.setTimeout(()=>{
+   if(active)renew();
+  },300);
+
+  return ()=>{
+   active=false;
+   subscription.unsubscribe();
+  };
+ },[navigate]);
 
  async function login(e){
   e.preventDefault();
@@ -22,8 +85,9 @@ export default function AdminLogin(){
   setMessage("");
 
   try{
-   if(email.trim().toLowerCase()!==ADMIN_EMAIL)
+   if(email.trim().toLowerCase()!==ADMIN_EMAIL){
     throw Error("Only the registered administrator email is allowed.");
+   }
 
    const {data,error}=await supabase.auth.signInWithPassword({
     email:ADMIN_EMAIL,
@@ -33,7 +97,7 @@ export default function AdminLogin(){
    if(error)throw error;
 
    if(
-    data.user?.email?.toLowerCase()!==ADMIN_EMAIL ||
+    data.user?.email?.toLowerCase()!==ADMIN_EMAIL||
     data.user?.app_metadata?.role!=="admin"
    ){
     await supabase.auth.signOut();
@@ -42,12 +106,11 @@ export default function AdminLogin(){
 
    sessionStorage.setItem(
     EXPIRY_KEY,
-    String(Date.now()+20*60*1000)
+    String(Date.now()+SESSION_DURATION)
    );
-
    sessionStorage.removeItem(PENDING_KEY);
-   navigate("/admin",{replace:true});
 
+   navigate("/admin",{replace:true});
   }catch(error){
    setMessage(error.message||"Admin login failed.");
   }finally{
@@ -66,17 +129,17 @@ export default function AdminLogin(){
     email:ADMIN_EMAIL,
     options:{
      shouldCreateUser:false,
-     emailRedirectTo:window.location.origin+"/admin"
+     emailRedirectTo:
+      window.location.origin+"/admin/login?renew=1"
     }
    });
 
    if(error)throw error;
 
    setMessage(
-    "Confirmation link sent to "+ADMIN_EMAIL+
-    ". Open it in this browser to renew administrator access."
+    "Admin sign-in link sent to "+ADMIN_EMAIL+
+    ". Open the link to renew your dashboard session."
    );
-
   }catch(error){
    sessionStorage.removeItem(PENDING_KEY);
    setMessage(error.message||"Could not send confirmation email.");
@@ -156,9 +219,7 @@ export default function AdminLogin(){
     </button>
 
     {message&&(
-     <p className="mos-message" role="status">
-      {message}
-     </p>
+     <p className="mos-message" role="status">{message}</p>
     )}
 
     <Link to="/login" className="mos-back">
