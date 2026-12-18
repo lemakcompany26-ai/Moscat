@@ -2430,3 +2430,557 @@ button{font:inherit}
  .mos-plan-row>strong{font-size:10px}
  .mos-bill-page-heading h2{font-size:23px}
 }
+
+/* =========================================
+   MOSCAT PROFILE SETTINGS
+   Fleexa-inspired black & purple design
+========================================= */
+
+.mos-settings-profile,
+.mos-settings-referral,
+.mos-settings-group,
+.mos-settings-panel,
+.mos-settings-logout,
+.mos-settings-version {
+  box-sizing: border-box;
+}
+
+/* Main profile banner */
+
+.mos-settings-profile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  width: calc(100% + 40px);
+  margin: 0 -20px 0;
+  min-height: 245px;
+  padding: 38px 27px 85px;
+  background: linear-gradient(120deg, #965cf5, #8950ec 55%, #a16aff);
+  border-radius: 0 0 65px 65px;
+  color: #fff;
+  z-index: 1;
+}
+
+.mos-settings-profile img {
+  width: 105px;
+  height: 105px;
+  min-width: 105px;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 5px solid #d7baff;
+  background: #190e2c;
+  box-shadow: 0 5px 20px #0003;
+}
+
+.mos-settings-profile > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.mos-settings-profile > div b {
+  display: block;
+  color: #fff;
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.mos-settings-profile > div small {
+  display: block;
+  margin-top: 7px;
+  color: #eee0ff;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.mos-profile-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 17px 20px;
+  border: 1px solid #ffffff55;
+  border-radius: 40px;
+  color: #fff;
+  background: #ffffff20;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* Referral card */
+
+.mos-settings-referral {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  width: calc(100% - 35px);
+  max-width: 570px;
+  min-height: 145px;
+  margin: -45px auto 65px;
+  padding: 22px 24px;
+  border: 1px solid #1b1b1b;
+  border-radius: 52px;
+  background: #030303;
+  color: #fff;
+  text-decoration: none;
+  box-shadow: 0 10px 25px #0008;
+}
+
+.mos-settings-referral > span {
+  display: grid;
+  place-items: center;
+  width: 78px;
+  height: 78px;
+  min-width: 78px;
+  border-radius: 50%;
+  color: #00d49a;
+  background: #002b20;
+}
+
+.mos-settings-referral > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.mos-settings-referral > div b {
+  display: block;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.mos-settings-referral > div small {
+  display: block;
+  margin-top: 5px;
+  color: #aaa;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.mos-settings-referral > strong {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 17px 19px;
+  border-radius: 40px;
+  background: #00c98e;
+  color: white;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+/* Settings group */
+
+.mos-settings-group {
+  margin: 0 0 48px;
+  padding: 0 5px;
+}
+
+.mos-settings-group h3,
+.mos-settings-panel h3 {
+  margin: 0 0 25px;
+  color: #999;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+/* Settings navigation rows */
+
+.mos-settings-row {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  width: 100%;
+  min-height: 125px;
+  padding: 15px 12px;
+  border-radius: 20px;
+  background: transparent;
+  color: #fff;
+  text-decoration: none;
+  transition: background .2s ease;
+  box-sizing: border-box;
+}
+
+.mos-settings-row:hover {
+  background: #101010;
+}
+
+.mos-settings-row > svg:last-child {
+  flex-shrink: 0;
+  color: #aaa;
+}
+
+.mos-settings-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 82px;
+  height: 82px;
+  min-width: 82px;
+  border-radius: 50%;
+  color: #b48aff;
+  background: #100c1b;
+}
+
+.mos-settings-copy {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 7px;
+}
+
+.mos-settings-copy b {
+  color: #fff;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.mos-settings-copy small {
+  color: #929292;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+/* Personal information and security panels */
+
+.mos-settings-panel {
+  margin: 30px 0;
+  padding: 25px 21px;
+  border: 1px solid #202020;
+  border-radius: 22px;
+  background: #080808;
+  color: #fff;
+}
+
+.mos-settings-panel h3 {
+  margin-bottom: 25px;
+}
+
+.mos-settings-panel label {
+  display: block;
+  margin-bottom: 20px;
+  color: #bbb;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.mos-settings-panel label input,
+.mos-settings-panel label select {
+  display: block;
+  width: 100%;
+  height: 53px;
+  margin-top: 9px;
+  padding: 0 15px;
+  box-sizing: border-box;
+  border: 1px solid #292929;
+  border-radius: 13px;
+  outline: none;
+  background: #111;
+  color: #fff;
+  font-size: 15px;
+}
+
+.mos-settings-panel label input:focus {
+  border-color: #965cf5;
+}
+
+.mos-settings-panel label input[readonly] {
+  color: #888;
+  background: #0c0c0c;
+}
+
+.mos-settings-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 54px;
+  padding: 13px 18px;
+  border: none;
+  border-radius: 14px;
+  background: linear-gradient(110deg, #8950ed, #a36aff);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mos-settings-primary:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+/* Security features */
+
+.mos-security-feature {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 20px 0;
+}
+
+.mos-security-feature > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.mos-security-feature b {
+  display: block;
+  margin-bottom: 7px;
+  color: #fff;
+  font-size: 17px;
+}
+
+.mos-security-feature small {
+  display: block;
+  color: #999;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.mos-settings-note {
+  color: #858585;
+  font-size: 12px;
+  line-height: 1.7;
+  margin: 15px 0 22px;
+}
+
+.mos-settings-divider {
+  height: 1px;
+  margin: 25px 0;
+  background: #222;
+}
+
+.mos-settings-text-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 17px 0;
+  color: #b58aff;
+  text-decoration: none;
+  font-weight: 700;
+}
+
+/* Sign out */
+
+.mos-settings-logout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 58px;
+  margin: 35px 0 20px;
+  border: 1px solid #512020;
+  border-radius: 15px;
+  background: #160707;
+  color: #ff6969;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mos-settings-version {
+  text-align: center;
+  padding: 15px;
+  color: #666;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+/* Loading and notification */
+
+.mc-setting-card {
+  padding: 30px;
+  border-radius: 20px;
+  background: #090909;
+  color: #aaa;
+}
+
+.mos-message {
+  margin: 20px 0;
+  padding: 14px 16px;
+  border: 1px solid #174e38;
+  border-radius: 12px;
+  background: #062318;
+  color: #42e6a1;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Mobile layout */
+
+@media(max-width:600px) {
+  .mos-settings-profile {
+    width: calc(100% + 32px);
+    margin-left: -16px;
+    margin-right: -16px;
+    min-height: 245px;
+    padding: 35px 17px 85px;
+    gap: 13px;
+    border-radius: 0 0 60px 60px;
+  }
+
+  .mos-settings-profile img {
+    width: 95px;
+    height: 95px;
+    min-width: 95px;
+  }
+
+  .mos-settings-profile > div b {
+    font-size: 20px;
+  }
+
+  .mos-settings-profile > div small {
+    font-size: 13px;
+  }
+
+  .mos-profile-pill {
+    padding: 14px 13px;
+    font-size: 11px;
+  }
+
+  .mos-settings-referral {
+    width: calc(100% - 30px);
+    min-height: 140px;
+    margin-top: -45px;
+    margin-bottom: 60px;
+    padding: 20px 15px;
+    gap: 12px;
+    border-radius: 45px;
+  }
+
+  .mos-settings-referral > span {
+    width: 65px;
+    height: 65px;
+    min-width: 65px;
+  }
+
+  .mos-settings-referral > div b {
+    font-size: 18px;
+  }
+
+  .mos-settings-referral > div small {
+    font-size: 13px;
+  }
+
+  .mos-settings-referral > strong {
+    padding: 14px 13px;
+    font-size: 13px;
+  }
+
+  .mos-settings-group {
+    padding: 0 3px;
+    margin-bottom: 45px;
+  }
+
+  .mos-settings-row {
+    min-height: 120px;
+    gap: 19px;
+    padding: 13px 10px;
+  }
+
+  .mos-settings-icon {
+    width: 75px;
+    height: 75px;
+    min-width: 75px;
+  }
+
+  .mos-settings-copy b {
+    font-size: 19px;
+  }
+
+  .mos-settings-copy small {
+    font-size: 14px;
+  }
+
+  .mos-settings-panel {
+    padding: 22px 17px;
+  }
+}
+
+@media(max-width:380px) {
+  .mos-settings-profile {
+    gap: 10px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .mos-settings-profile img {
+    width: 78px;
+    height: 78px;
+    min-width: 78px;
+  }
+
+  .mos-settings-profile > div b {
+    font-size: 17px;
+  }
+
+  .mos-profile-pill {
+    padding: 11px 9px;
+    font-size: 9px;
+  }
+
+  .mos-settings-referral {
+    gap: 9px;
+    padding: 16px 11px;
+  }
+
+  .mos-settings-referral > span {
+    width: 52px;
+    height: 52px;
+    min-width: 52px;
+  }
+
+  .mos-settings-referral > div b {
+    font-size: 16px;
+  }
+
+  .mos-settings-referral > div small {
+    font-size: 12px;
+  }
+
+  .mos-settings-referral > strong {
+    padding: 12px 10px;
+    font-size: 11px;
+  }
+
+  .mos-settings-row {
+    gap: 14px;
+  }
+
+  .mos-settings-icon {
+    width: 65px;
+    height: 65px;
+    min-width: 65px;
+  }
+}
+.mos-avatar-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.mos-avatar-wrap .mos-pro-badge {
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  padding: 5px 13px;
+  border: 2px solid white;
+  border-radius: 30px;
+  background: #ffbf00;
+  color: white;
+  font-size: 11px;
+  font-weight: 900;
+}
