@@ -39,6 +39,37 @@ const finalPrice = x => {
   return Number.isFinite(n) && n > 0 ? n : null;
 };
 
+function Pagination({ page, total, onChange }) {
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  if (pages <= 1) return null;
+
+  return (
+    <div className="mc-email-pagination">
+      <button
+        type="button"
+        disabled={page <= 1}
+        onClick={() => onChange(p => Math.max(1, p - 1))}
+      >
+        <ChevronLeft size={17} /> Previous
+      </button>
+
+      <span>
+        Page {page} of {pages}
+        <small>{total} items</small>
+      </span>
+
+      <button
+        type="button"
+        disabled={page >= pages}
+        onClick={() => onChange(p => Math.min(pages, p + 1))}
+      >
+        Next <ChevronRight size={17} />
+      </button>
+    </div>
+  );
+}
+
 export default function EmailOtp() {
   const navigate = useNavigate();
 
@@ -49,7 +80,10 @@ export default function EmailOtp() {
   const [listingSearch, setListingSearch] = useState("");
   const [domains, setDomains] = useState([]);
   const [selected, setSelected] = useState(null);
-  const [page, setPage] = useState(1);
+
+  const [platformPage, setPlatformPage] = useState(1);
+  const [listingPage, setListingPage] = useState(1);
+
   const [loading, setLoading] = useState(true);
   const [loadingDomains, setLoadingDomains] = useState(false);
   const [buying, setBuying] = useState(false);
@@ -70,6 +104,7 @@ export default function EmailOtp() {
     try {
       const data = await otpCatalog("server_1", "email-otp");
       setProducts(otpRows(data.products || data.items || data.data || data));
+      setPlatformPage(1);
     } catch (e) {
       showNotice(e.message || "Could not load email platforms.", true);
     } finally {
@@ -83,22 +118,40 @@ export default function EmailOtp() {
 
   const visiblePlatforms = useMemo(() => {
     const live = products.map(platformName).filter(Boolean);
+
     return [...new Set([...live, ...suggestions])]
-      .filter(x => String(x).toLowerCase().includes(platformSearch.toLowerCase()));
+      .filter(x =>
+        String(x).toLowerCase().includes(platformSearch.trim().toLowerCase())
+      );
   }, [products, platformSearch]);
+
+  const platformTotalPages = Math.max(
+    1,
+    Math.ceil(visiblePlatforms.length / PAGE_SIZE)
+  );
+
+  const pagePlatforms = visiblePlatforms.slice(
+    (platformPage - 1) * PAGE_SIZE,
+    platformPage * PAGE_SIZE
+  );
 
   const filteredDomains = useMemo(() => {
     const q = listingSearch.trim().toLowerCase();
+
     return domains.filter(item => {
       const name = listingName(item);
       return !q || String(name).toLowerCase().includes(q);
     });
   }, [domains, listingSearch]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredDomains.length / PAGE_SIZE));
+  const listingTotalPages = Math.max(
+    1,
+    Math.ceil(filteredDomains.length / PAGE_SIZE)
+  );
+
   const pageItems = filteredDomains.slice(
-    (page - 1) * PAGE_SIZE,
-    page * PAGE_SIZE
+    (listingPage - 1) * PAGE_SIZE,
+    listingPage * PAGE_SIZE
   );
 
   async function loadListings() {
@@ -112,12 +165,13 @@ export default function EmailOtp() {
     setLoadingDomains(true);
     setDomains([]);
     setSelected(null);
-    setPage(1);
+    setListingPage(1);
     setListingSearch("");
     showNotice("");
 
     try {
       const data = await otpCatalog("server_1", "email-otp", { site });
+
       const rows = otpRows(
         data.domains || data.products || data.items || data.data || data
       );
@@ -125,7 +179,9 @@ export default function EmailOtp() {
       setDomains(rows);
 
       if (!rows.length) {
-        showNotice("No live email listings are available for this platform right now.");
+        showNotice(
+          "No live email listings are available for this platform right now."
+        );
       }
     } catch (e) {
       showNotice(e.message || "Could not load live email listings.", true);
@@ -139,7 +195,7 @@ export default function EmailOtp() {
     setPlatform(item);
     setSelected(null);
     setDomains([]);
-    setPage(1);
+    setListingPage(1);
     setListingSearch("");
     showNotice("");
   }
@@ -200,7 +256,10 @@ export default function EmailOtp() {
       <div className="mc-email-page">
 
         {notice && (
-          <div className={`mc-email-notice ${noticeError ? "error" : ""}`} role="status">
+          <div
+            className={`mc-email-notice ${noticeError ? "error" : ""}`}
+            role="status"
+          >
             {notice}
           </div>
         )}
@@ -219,6 +278,7 @@ export default function EmailOtp() {
                 setCustom(e.target.value);
                 setSelected(null);
                 setDomains([]);
+                setListingPage(1);
               }}
               placeholder="Enter platform name..."
             />
@@ -228,23 +288,46 @@ export default function EmailOtp() {
             <Search size={17} />
             <input
               value={platformSearch}
-              onChange={e => setPlatformSearch(e.target.value)}
+              onChange={e => {
+                setPlatformSearch(e.target.value);
+                setPlatformPage(1);
+              }}
               placeholder="Search platforms..."
             />
           </label>
 
-          <div className="mc-email-platform-grid">
-            {visiblePlatforms.map(item => (
-              <button
-                type="button"
-                key={item}
-                className={!custom && platform === item ? "chosen" : ""}
-                onClick={() => choosePlatform(item)}
-              >
-                {item}
-              </button>
-            ))}
-          </div>
+          {loading ? (
+            <p className="mc-email-muted">
+              <Loader2 size={15} /> Loading available platforms...
+            </p>
+          ) : (
+            <>
+              <div className="mc-email-platform-grid">
+                {pagePlatforms.map(item => (
+                  <button
+                    type="button"
+                    key={item}
+                    className={!custom && platform === item ? "chosen" : ""}
+                    onClick={() => choosePlatform(item)}
+                  >
+                    {item}
+                  </button>
+                ))}
+              </div>
+
+              {!visiblePlatforms.length && (
+                <div className="mc-email-empty">
+                  No platforms match your search.
+                </div>
+              )}
+
+              <Pagination
+                page={Math.min(platformPage, platformTotalPages)}
+                total={visiblePlatforms.length}
+                onChange={setPlatformPage}
+              />
+            </>
+          )}
 
           <button
             type="button"
@@ -255,17 +338,12 @@ export default function EmailOtp() {
             {loadingDomains ? "Loading listings..." : "Show live email listings"}
             <ArrowRight size={17} />
           </button>
-
-          {loading && (
-            <p className="mc-email-muted">
-              <Loader2 size={15} /> Loading available platforms...
-            </p>
-          )}
         </section>
 
         <section className="mc-email-panel">
           <div className="mc-email-heading">
             <h3><Inbox size={19} /> LIVE EMAIL LISTINGS</h3>
+
             <button
               type="button"
               className="mc-email-refresh"
@@ -287,7 +365,7 @@ export default function EmailOtp() {
                 value={listingSearch}
                 onChange={e => {
                   setListingSearch(e.target.value);
-                  setPage(1);
+                  setListingPage(1);
                   setSelected(null);
                 }}
                 placeholder="Search email listings..."
@@ -313,13 +391,21 @@ export default function EmailOtp() {
                 className={`mc-email-listing ${chosen ? "chosen" : ""}`}
                 onClick={() => setSelected(item)}
               >
-                <span className="mc-email-listing-icon"><Mail size={19} /></span>
+                <span className="mc-email-listing-icon">
+                  <Mail size={19} />
+                </span>
+
                 <span className="mc-email-listing-main">
                   <b>{listingName(item)}</b>
-                  <small>{item.status || item.availability || "Available listing"}</small>
+                  <small>
+                    {item.status || item.availability || "Available listing"}
+                  </small>
                 </span>
+
                 <span className="mc-email-listing-price">
-                  <strong>{price !== null ? money(price) : "Unavailable"}</strong>
+                  <strong>
+                    {price !== null ? money(price) : "Unavailable"}
+                  </strong>
                   {chosen && <CheckCircle2 size={18} />}
                 </span>
               </button>
@@ -340,29 +426,17 @@ export default function EmailOtp() {
             </div>
           )}
 
-          {filteredDomains.length > PAGE_SIZE && (
-            <div className="mc-email-pagination">
-              <button
-                type="button"
-                disabled={page <= 1}
-                onClick={() => setPage(p => Math.max(1, p - 1))}
-              >
-                <ChevronLeft size={17} /> Previous
-              </button>
-              <span>Page {page} of {totalPages}</span>
-              <button
-                type="button"
-                disabled={page >= totalPages}
-                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-              >
-                Next <ChevronRight size={17} />
-              </button>
-            </div>
+          {!loadingDomains && (
+            <Pagination
+              page={Math.min(listingPage, listingTotalPages)}
+              total={filteredDomains.length}
+              onChange={setListingPage}
+            />
           )}
 
           {!!filteredDomains.length && (
             <p className="mc-email-count">
-              Showing {Math.min(PAGE_SIZE, pageItems.length)} of {filteredDomains.length} listings
+              Showing {pageItems.length} of {filteredDomains.length} listings
             </p>
           )}
         </section>
@@ -370,11 +444,24 @@ export default function EmailOtp() {
         {selected && (
           <section className="mc-email-panel mc-email-confirm">
             <h3>CONFIRM EMAIL PURCHASE</h3>
-            <p><span>Platform</span><b>{chosenPlatform}</b></p>
-            <p><span>Email listing</span><b>{listingName(selected)}</b></p>
+
+            <p>
+              <span>Platform</span>
+              <b>{chosenPlatform}</b>
+            </p>
+
+            <p>
+              <span>Email listing</span>
+              <b>{listingName(selected)}</b>
+            </p>
+
             <p className="mc-email-total">
               <span>You pay</span>
-              <b>{selectedPrice !== null ? money(selectedPrice) : "Unavailable"}</b>
+              <b>
+                {selectedPrice !== null
+                  ? money(selectedPrice)
+                  : "Unavailable"}
+              </b>
             </p>
 
             <button
@@ -405,6 +492,7 @@ export default function EmailOtp() {
             </p>
           </div>
         </section>
+
       </div>
     </InnerPage>
   );
