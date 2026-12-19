@@ -57,8 +57,28 @@ export default function Bills(){
    setLoading(false);
   }
  }
-
  useEffect(()=>{load();},[]);
+ 
+ async function shareReceipt(x){
+  const receipt = [
+    "MOSCAT PAYMENT RECEIPT",
+    "-------------------------",
+    `Service: ${x.service || x.description || "Wallet transaction"}`,
+    `Recipient: ${x.recipient || "—"}`,
+    `Amount: ${money(x.value)}`,
+    `Status: ${x.status || "Pending"}`,
+    `Reference: ${x.reference || "—"}`,
+    `Date: ${date(x.created_at)}`,
+    "Thank you for using MOSCAT."
+  ].join("\n");
+
+  if(navigator.share){
+    await navigator.share({title:"MOSCAT Receipt",text:receipt});
+  }else{
+    await navigator.clipboard.writeText(receipt);
+    alert("Receipt copied. You can now share it.");
+  }
+ }
 
  const activity=useMemo(()=>[
   ...wallet.map(x=>({...x,kind:"wallet",value:Number(x.amount||0)})),
