@@ -413,10 +413,14 @@ export default function OtpOrders() {
                   className="mos-secondary-btn"
                   disabled={checking}
                   onClick={() => refreshOrder(active)}
-                >
-                  {checking ? "Checking..." : "↻ Check now"}
+                  >
+                  {checking
+  ? "Checking..."
+  : rental
+    ? "Refresh rental messages"
+    : "↻ Check now"}
                 </button>
-
+                
                 <button
                   type="button"
                   className="mos-danger-btn"
