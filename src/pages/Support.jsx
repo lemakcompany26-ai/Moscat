@@ -1,102 +1,112 @@
-
-import React,{useMemo,useState} from "react";
+import React,{useCallback,useEffect,useState} from "react";
 import {Link} from "react-router-dom";
-import {
- MessageSquareText,MessageCircle,Phone,Mail,Search,
- ChevronRight,Home,Ticket,HelpCircle,ArrowLeft
-} from "lucide-react";
-
-const faqs=[
- {q:"How do I fund my wallet?",a:"Open your Wallet page, choose an available funding method and follow the payment instructions. Keep your payment receipt until your deposit is confirmed."},
- {q:"What if my deposit has not arrived?",a:"Check your payment status and transaction reference. If your wallet is not credited, contact MOSCAT support on WhatsApp or email with your payment evidence."},
- {q:"How do I receive an SMS verification code?",a:"Open SMS OTP, select a supported platform and country, then follow the order instructions. Your OTP messages will appear in your order chat when received."},
- {q:"What if my SMS code does not arrive?",a:"Check the order countdown and status. Contact support with your order reference if you need assistance."},
- {q:"How do I request a refund?",a:"Refund eligibility depends on the service and provider confirmation. Contact support with your order ID and reason for the request."},
- {q:"How do I contact MOSCAT?",a:"You can reach us through WhatsApp, telephone or email using the official contact details on this page."},
- {q:"How do I update my profile?",a:"Open Settings or Profile from your dashboard to review and update your account details."}
-];
+import {MessageCircle,Phone,Mail,Send,RefreshCw,ArrowLeft,Headphones} from "lucide-react";
+import {supabase} from "../lib/supabase";
+import "./SupportInbox.css";
 
 export default function Support(){
- const [search,setSearch]=useState("");
- const [opened,setOpened]=useState(-1);
- const filtered=useMemo(()=>{
-  const term=search.trim().toLowerCase();
-  return faqs.map((item,index)=>({...item,index}))
-   .filter(x=>!term||(x.q+" "+x.a).toLowerCase().includes(term));
- },[search]);
+ const [userId,setUserId]=useState("");
+ const [messages,setMessages]=useState([]);
+ const [quickReplies,setQuickReplies]=useState([]);
+ const [draft,setDraft]=useState("");
+ const [busy,setBusy]=useState(false);
+ const [notice,setNotice]=useState("");
+
+ const load=useCallback(async()=>{
+  try{
+   const {data:{user},error}=await supabase.auth.getUser();
+   if(error)throw error;
+   if(!user)throw Error("Please sign in to message support.");
+   setUserId(user.id);
+   const [m,r]=await Promise.all([
+    supabase.from("moscat_support_messages").select("id,user_id,sender_role,body,status,parent_id,created_at").eq("user_id",user.id).order("created_at"),
+    supabase.from("moscat_support_auto_replies").select("id,slot,label,body").eq("is_active",true).order("slot")
+   ]);
+   if(m.error)throw m.error;
+   if(r.error)throw r.error;
+   setMessages(m.data||[]);
+   setQuickReplies(r.data||[]);
+   setNotice("");
+  }catch(e){setNotice(e.message||"Support is temporarily unavailable.");}
+ },[]);
+
+ useEffect(()=>{
+  load();
+  let channel;
+  let alive=true;
+  (async()=>{
+   const {data:{user}}=await supabase.auth.getUser();
+   if(!alive||!user)return;
+   channel=supabase.channel("moscat-customer-support-"+user.id)
+    .on("postgres_changes",{event:"*",schema:"public",table:"moscat_support_messages",filter:"user_id=eq."+user.id},load)
+    .on("postgres_changes",{event:"*",schema:"public",table:"moscat_support_auto_replies"},load)
+    .subscribe();
+  })();
+  return ()=>{alive=false;if(channel)supabase.removeChannel(channel);};
+ },[load]);
+
+ async function send(text=draft){
+  const body=String(text||"").trim();
+  if(!body||busy||!userId)return;
+  setBusy(true);setNotice("");
+  try{
+   const {error}=await supabase.from("moscat_support_messages").insert({
+    user_id:userId,sender_role:"user",body,status:"open"
+   });
+   if(error)throw error;
+   setDraft("");
+   await load();
+  }catch(e){setNotice(e.message||"Your message could not be sent.");}
+  finally{setBusy(false);}
+ }
 
  const whatsapp="https://wa.me/2349030108446?text="+encodeURIComponent("Hello MOSCAT Support, I need assistance with my account.");
  const email="mailto:support@moscat.com.ng?subject="+encodeURIComponent("MOSCAT Support Request");
  const phone="tel:+2349022143559";
 
- return <div className="mc-support">
-  <header className="mc-support-top">
-   <div className="mc-support-avatars">
-    <span>M</span><span>S</span><span>C</span>
-   </div>
-   <Link to="/dashboard" className="mc-support-cancel">Back</Link>
+ return <main className="mos-support-inbox">
+  <header className="msi-header">
+   <Link to="/dashboard" aria-label="Back to dashboard"><ArrowLeft/></Link>
+   <div><small>MOSCAT CUSTOMER CARE</small><h1>Website Support</h1><p>Send a message and our team will respond here.</p></div>
+   <span className="msi-live"><i/> LIVE</span>
   </header>
 
-  <section className="mc-support-hero">
-   <small>WELCOME TO MOSCAT SUPPORT</small>
-   <h1>Hi there 👋<br/>How can we help?</h1>
-   <a className="mc-support-message" href={whatsapp} target="_blank" rel="noreferrer">
-    <MessageSquareText size={22}/>
-    <span>Send a message</span>
-   </a>
+  <section className="msi-chat-card">
+   <div className="msi-chat-title"><span><Headphones/></span><div><b>MOSCAT Support Team</b><small>Messages are saved to your support inbox</small></div></div>
+   <div className="msi-messages">
+    {!messages.length&&<div className="msi-empty">Welcome to MOSCAT Support. Send us a message if you need help.</div>}
+    {messages.map(m=><article key={m.id} className={"msi-message "+(m.sender_role==="user"?"mine":"theirs")}>
+     <small>{m.sender_role==="user"?"You":"MOSCAT Support"}</small>
+     <p>{m.body}</p>
+     <time>{new Date(m.created_at).toLocaleString()}</time>
+    </article>)}
+   </div>
+
+   {quickReplies.length>0&&<div className="msi-quick">
+    <small>QUICK HELP</small>
+    <div>{quickReplies.slice(0,5).map(r=><button key={r.id} type="button" disabled={busy} onClick={()=>send(r.body)}>{r.label}</button>)}</div>
+   </div>}
+
+   <form className="msi-compose" onSubmit={e=>{e.preventDefault();send();}}>
+    <textarea value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Type your message…" rows={3}/>
+    <button type="submit" disabled={busy||!draft.trim()}><Send size={17}/>{busy?"Sending…":"Send message"}</button>
+   </form>
+   {notice&&<p className="msi-notice" role="status">{notice}</p>}
+   <button type="button" className="msi-refresh" onClick={load}><RefreshCw size={15}/> Refresh messages</button>
   </section>
 
-  <main className="mc-support-content">
-   <section className="mc-support-contact">
-    <p>Or contact us via</p>
-    <a href={whatsapp} target="_blank" rel="noreferrer">
-     <span className="mc-contact-icon mc-whatsapp"><MessageCircle/></span>
-     <span><strong>WhatsApp support</strong><small>+234 903 010 8446</small></span>
-     <ChevronRight/>
-    </a>
-    <a href={phone}>
-     <span className="mc-contact-icon mc-phone"><Phone/></span>
-     <span><strong>Call support</strong><small>+234 902 214 3559</small></span>
-     <ChevronRight/>
-    </a>
-    <a href={email}>
-     <span className="mc-contact-icon mc-email"><Mail/></span>
-     <span><strong>Email support</strong><small>support@moscat.com.ng</small></span>
-     <ChevronRight/>
-    </a>
-   </section>
+  <section className="msi-contact">
+   <h2>Other ways to contact us</h2>
+   <a href={whatsapp} target="_blank" rel="noreferrer"><MessageCircle/><span><b>WhatsApp support</b><small>+234 903 010 8446</small></span></a>
+   <a href={phone}><Phone/><span><b>Call support</b><small>+234 902 214 3559</small></span></a>
+   <a href={email}><Mail/><span><b>Email support</b><small>support@moscat.com.ng</small></span></a>
+  </section>
 
-   <section className="mc-support-faq">
-    <label className="mc-support-search">
-     <Search size={21}/>
-     <input
-      value={search}
-      onChange={e=>{setSearch(e.target.value);setOpened(-1);}}
-      placeholder="Search for help"
-      aria-label="Search frequently asked questions"
-     />
-    </label>
-
-    <div className="mc-support-faq-list">
-     {filtered.length?filtered.map(item=>(
-      <div className="mc-support-faq-item" key={item.index}>
-       <button onClick={()=>setOpened(opened===item.index?-1:item.index)}>
-        <span>{item.q}</span>
-        <ChevronRight className={opened===item.index?"rotated":""}/>
-       </button>
-       {opened===item.index&&<p>{item.a}</p>}
-      </div>
-     )):<p className="mc-support-no-results">No matching help articles found.</p>}
-    </div>
-   </section>
-
-   <p className="mc-support-footer">MOSCAT Support · We're here to help.</p>
-  </main>
-
-  <nav className="mc-support-nav">
-   <Link to="/dashboard"><Home/><small>Home</small></Link>
-   <Link to="/dashboard/otp-orders"><Ticket/><small>Tickets</small></Link>
-   <Link to="/dashboard/support" className="active"><HelpCircle/><small>Help</small></Link>
+  <nav className="msi-bottom-nav">
+   <Link to="/dashboard">Home</Link>
+   <Link to="/dashboard/transactions">History</Link>
+   <Link to="/services">Services</Link>
+   <Link to="/dashboard/profile">Settings</Link>
   </nav>
- </div>;
+ </main>;
 }
