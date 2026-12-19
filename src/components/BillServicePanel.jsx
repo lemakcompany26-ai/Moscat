@@ -1,503 +1,1093 @@
 
-import React,{useEffect,useMemo,useState} from "react";
-import {supabase} from "../lib/supabase";
+import React, { useEffect, useMemo, useState } from "react";
+import { supabase } from "../lib/supabase";
 import {
- Check,ChevronRight,Copy,ShieldCheck,X,Smartphone,Wifi,
- Lightbulb,Tv,Ticket,AlertCircle,Receipt
+  Check,
+  ChevronRight,
+  Copy,
+  ShieldCheck,
+  X,
+  Smartphone,
+  Wifi,
+  Lightbulb,
+  Tv,
+  Ticket,
+  AlertCircle,
+  Receipt,
+  Loader2,
+  RefreshCw,
 } from "lucide-react";
 import "./BillServicePanel.css";
 
-const networks=[
- {id:1,name:"MTN",color:"#FFCC00",ink:"#241d00",mark:"M"},
- {id:2,name:"Glo",color:"#00A859",ink:"#fff",mark:"G"},
- {id:3,name:"Airtel",color:"#ED1C24",ink:"#fff",mark:"A"},
- {id:4,name:"9mobile",color:"#006B54",ink:"#fff",mark:"9"}
+const NETWORKS = [
+  { id: 1, name: "MTN", color: "#facc15", text: "#171717" },
+  { id: 2, name: "Glo", color: "#16a34a", text: "#ffffff" },
+  { id: 3, name: "Airtel", color: "#dc2626", text: "#ffffff" },
+  { id: 4, name: "9mobile", color: "#047857", text: "#ffffff" },
 ];
 
-const cables=[
- {name:"GOtv",color:"#68B82E",mark:"GO"},
- {name:"StarTimes",color:"#F37021",mark:"ST"},
- {name:"DStv",color:"#0077C8",mark:"D"},
- {name:"Showmax",color:"#FF2E63",mark:"S"}
-];
+const CABLES = ["GOtv", "StarTimes", "DStv", "Showmax"];
 
-const titles={
- airtime:"Buy Airtime",
- "data-bundles":"Buy Data",
- electricity:"Pay Electricity",
- "cable-tv":"Cable TV Subscription",
- "betting-funding":"Fund Betting Account",
- "education-pins":"Buy Education PIN"
+const SERVICE_META = {
+  airtime: {
+    title: "Buy Airtime",
+    description: "Recharge any supported Nigerian network.",
+    icon: Smartphone,
+  },
+  "data-bundles": {
+    title: "Buy Data",
+    description: "Choose a network and purchase a data plan.",
+    icon: Wifi,
+  },
+  electricity: {
+    title: "Electricity Payment",
+    description: "Verify your meter and purchase electricity.",
+    icon: Lightbulb,
+  },
+  "cable-tv": {
+    title: "Cable TV",
+    description: "Verify your decoder and renew your subscription.",
+    icon: Tv,
+  },
+  "betting-funding": {
+    title: "Betting Funding",
+    description: "Verify your account and fund your wallet.",
+    icon: Ticket,
+  },
+  "education-pins": {
+    title: "Education PINs",
+    description: "Purchase examination pins and vouchers.",
+    icon: ShieldCheck,
+  },
 };
 
-const rowsOf=value=>{
- if(Array.isArray(value))return value;
- for(const key of ["plans","providers","billers","items","data","prices","networks"])
-  if(Array.isArray(value?.[key]))return value[key];
- return [];
+const money = (value) =>
+  `₦${Number(value || 0).toLocaleString("en-NG", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+
+const makeRequestId = () =>
+  globalThis.crypto?.randomUUID?.() ||
+  `MOSCAT-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
+const rowsOf = (data) => {
+  if (Array.isArray(data)) return data;
+  if (!data || typeof data !== "object") return [];
+
+  for (const key of [
+    "plans",
+    "providers",
+    "billers",
+    "items",
+    "data",
+    "prices",
+    "networks",
+  ]) {
+    if (Array.isArray(data[key])) return data[key];
+  }
+
+  return [];
 };
 
-const labelOf=row=>typeof row==="string"?row:
- row?.name||row?.network_name||row?.provider_name||
- row?.plan_name||row?.size||row?.description||row?.title||
- row?.code||"Available option";
+const sellingPrice = (item) => {
+  const value = Number(
+    item?.selling_price_ngn ??
+      item?.price_ngn ??
+      item?.amount ??
+      item?.price ??
+      0
+  );
 
-const sellingPrice=row=>row?.selling_price_ngn??null;
-const money=n=>"₦"+Number(n||0).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});
-const phoneClean=value=>String(value||"").replace(/\D/g,"");
-const validPhone=value=>/^(070|080|081|090|091)\d{8}$/.test(phoneClean(value));
-const makeRequestId=()=>globalThis.crypto?.randomUUID?.()||`moscat-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return Number.isFinite(value) && value > 0 ? value : 0;
+};
 
-export default function BillServicePanel({service}){
- const [catalog,setCatalog]=useState([]);
- const [busy,setBusy]=useState(false);
- const [notice,setNotice]=useState("");
- const [noticeType,setNoticeType]=useState("info");
- const [result,setResult]=useState(null);
- const [verified,setVerified]=useState(null);
- const [cableName,setCableName]=useState("");
- const [mode,setMode]=useState("now");
- const [entryMode,setEntryMode]=useState("single");
- const [copied,setCopied]=useState(false);
- const [form,setForm]=useState({
-  network:"1",phone_number:"",amount:"",plan:"",
-  company:"",meter_no:"",meter_type:"prepaid",
-  biller_code:"",customer_id:"",
-  cable_name:"",smartcard_number:"",
-  education_type:"",quantity:"1",email:""
- });
+const getLabel = (item) =>
+  item?.name ||
+  item?.plan_name ||
+  item?.product_name ||
+  item?.description ||
+  item?.title ||
+  item?.variation_name ||
+  item?.code ||
+  "Available option";
 
- const set=(key,value)=>setForm(old=>({...old,[key]:value}));
+const getValue = (item) =>
+  item?.value ??
+  item?.id ??
+  item?.code ??
+  item?.variation_id ??
+  item?.plan_id ??
+  item?.name ??
+  "";
 
- const notify=(message,type="info")=>{
-  setNotice(message);
-  setNoticeType(type);
- };
+const normalisePhone = (value) => String(value || "").replace(/\D/g, "");
 
- const call=async(action,payload={})=>{
-  const {data,error}=await supabase.functions.invoke("moscat-bigisub-bills",{
-   body:{action,...payload}
+const validPhone = (value) => {
+  const phone = normalisePhone(value);
+  return /^(070|080|081|090|091)\d{8}$/.test(phone);
+};
+
+export default function BillServicePanel({ service }) {
+  const meta = SERVICE_META[service] || SERVICE_META.airtime;
+  const Icon = meta.icon;
+
+  const [loading, setLoading] = useState(false);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [catalog, setCatalog] = useState([]);
+  const [receipt, setReceipt] = useState(null);
+  const [verified, setVerified] = useState(null);
+
+  const [form, setForm] = useState({
+    network: 1,
+    phone_number: "",
+    amount: "",
+    plan: "",
+    company: "",
+    meter_no: "",
+    meter_type: "prepaid",
+    cable_name: "GOtv",
+    smartcard_number: "",
+    biller_code: "",
+    customer_id: "",
+    education_type: "",
+    quantity: "1",
+    email: "",
   });
-  if(error)throw new Error(error.message);
-  if(!data?.success)throw new Error(data?.message||"The service request could not be completed.");
-  return data;
- };
 
- async function loadCatalog(kind,extra={}){
-  setBusy(true);
-  notify("");
-  try{
-   const response=await call("catalog",{kind,...extra});
-   setCatalog(rowsOf(response.data));
-  }catch(e){
-   setCatalog([]);
-   notify(e.message||"Could not load the live catalogue.","error");
-  }finally{
-   setBusy(false);
-  }
- }
+  const update = (key, value) => {
+    setForm((old) => ({ ...old, [key]: value }));
+    setError("");
+    setNotice("");
+    if (
+      [
+        "company",
+        "meter_no",
+        "meter_type",
+        "cable_name",
+        "smartcard_number",
+        "biller_code",
+        "customer_id",
+      ].includes(key)
+    ) {
+      setVerified(null);
+    }
+  };
 
- useEffect(()=>{
-  setCatalog([]);
-  setVerified(null);
-  setResult(null);
-  set("plan","");
-  notify("");
-  if(service==="airtime")loadCatalog("airtime_networks");
-  if(service==="data-bundles")loadCatalog("data_plans",{network:1});
-  if(service==="electricity")loadCatalog("electricity_providers");
-  if(service==="betting-funding")loadCatalog("betting_billers");
-  if(service==="education-pins")loadCatalog("education_prices");
- },[service]);
+  const call = async (action, payload = {}) => {
+    const { data, error: invokeError } = await supabase.functions.invoke(
+      "moscat-bigisub-bills",
+      {
+        body: {
+          action,
+          ...payload,
+        },
+      }
+    );
 
- useEffect(()=>{
-  if(service==="data-bundles"&&form.network)
-   loadCatalog("data_plans",{network:Number(form.network)});
- },[form.network,service]);
+    if (invokeError) {
+      throw new Error(invokeError.message || "Unable to contact the service.");
+    }
 
- const plans=useMemo(()=>catalog.filter(p=>
-  (p.network==null&&p.network_id==null)||
-  Number(p.network??p.network_id)===Number(form.network)
- ).filter(p=>p.plan_disabled!==true&&p.disabled!==true),[catalog,form.network]);
+    if (!data?.success) {
+      throw new Error(
+        data?.message || data?.error || "The request could not be completed."
+      );
+    }
 
- const selectedPlan=useMemo(()=>catalog.find(p=>
-  String(p.id??p.plan_id??p.code)===String(form.plan)
- ),[catalog,form.plan]);
+    return data;
+  };
 
- const planPrice=sellingPrice(selectedPlan);
- const estimatedPrice=service==="airtime"?Number(form.amount||0):
-  service==="data-bundles"||service==="cable-tv"?planPrice:
-  service==="education-pins"&&planPrice!=null?Number(planPrice)*Number(form.quantity||1):
-  Number(form.amount||0);
+  const loadCatalog = async (kind, extra = {}) => {
+    setCatalogLoading(true);
+    setError("");
+    setNotice("");
 
- const phoneValid=validPhone(form.phone_number);
- const amountValid=Number(form.amount)>=(service==="betting-funding"?100:service==="electricity"?500:25);
+    try {
+      const result = await call("catalog", { kind, ...extra });
+      const rows = rowsOf(result);
+      setCatalog(rows);
 
- async function loadCablePlans(name=cableName){
-  const provider=String(name||"").trim();
-  if(!provider)return notify("Choose a cable provider first.","error");
-  set("cable_name",provider);
-  set("plan","");
-  setVerified(null);
-  setBusy(true);
-  try{
-   const response=await call("catalog",{kind:"cable_plans",cable_name:provider});
-   setCatalog(rowsOf(response.data));
-   notify("");
-  }catch(e){
-   setCatalog([]);
-   notify(e.message||"Could not load cable plans.","error");
-  }finally{
-   setBusy(false);
-  }
- }
+      if (!rows.length) {
+        setNotice("No options are available right now. Please refresh shortly.");
+      }
+    } catch (err) {
+      setCatalog([]);
+      setError(err.message || "Could not load available options.");
+    } finally {
+      setCatalogLoading(false);
+    }
+  };
 
- async function verifyAccount(){
-  setBusy(true);
-  setNotice("");
-  setVerified(null);
-  try{
-   let response;
-   if(service==="electricity"){
-    response=await call("electricity_verify",{
-     company:form.company,
-     meter_no:form.meter_no,
-     meter_type:form.meter_type
-    });
-   }else if(service==="betting-funding"){
-    response=await call("betting_validate",{
-     biller_code:form.biller_code,
-     customer_id:form.customer_id
-    });
-   }else if(service==="cable-tv"){
-    response=await call("cable_verify",{
-     cable_name:form.cable_name,
-     smartcard_number:form.smartcard_number
-    });
-   }else return;
+  useEffect(() => {
+    setCatalog([]);
+    setVerified(null);
+    setReceipt(null);
+    setError("");
+    setNotice("");
 
-   setVerified(response.data||response.result||response);
-   notify("Account verified successfully. Check the details before paying.","success");
-  }catch(e){
-   notify(e.message||"Verification failed.","error");
-  }finally{
-   setBusy(false);
-  }
- }
+    if (service === "airtime") {
+      loadCatalog("airtime_networks");
+    } else if (service === "data-bundles") {
+      loadCatalog("data_plans", { network: 1 });
+    } else if (service === "electricity") {
+      loadCatalog("electricity_providers");
+    } else if (service === "betting-funding") {
+      loadCatalog("betting_billers");
+    } else if (service === "education-pins") {
+      loadCatalog("education_prices");
+    } else if (service === "cable-tv") {
+      loadCatalog("cable_plans", { cable_name: "GOtv" });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [service]);
 
- async function purchase(e){
-  e.preventDefault();
-  if(mode==="voucher")return notify("Gift Voucher is not enabled by the current bills backend. Switch to Buy Now.","error");
-  if(entryMode==="bulk")return notify("Bulk purchase is not enabled by the current backend. Switch to Single to continue safely.","error");
+  useEffect(() => {
+    if (service !== "data-bundles") return;
+    loadCatalog("data_plans", { network: Number(form.network) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.network]);
 
-  if(service==="airtime"&&!phoneValid)return notify("Enter a valid 11-digit Nigerian phone number.","error");
-  if(service==="data-bundles"&&(!phoneValid||!form.plan))return notify("Choose a data plan and enter a valid phone number.","error");
-  if(service==="electricity"&&!verified)return notify("Verify the meter before payment.","error");
-  if(service==="betting-funding"&&!verified)return notify("Verify the betting account before payment.","error");
-  if(service==="cable-tv"&&!verified)return notify("Verify the smartcard before payment.","error");
-  if(service==="education-pins"&&!form.plan)return notify("Select an education PIN product.","error");
+  useEffect(() => {
+    if (service !== "cable-tv") return;
+    loadCatalog("cable_plans", { cable_name: form.cable_name });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.cable_name]);
 
-  if(service==="airtime"&&Number(form.amount)<25)return notify("Enter an airtime amount of at least ₦25.","error");
-  if(service==="electricity"&&Number(form.amount)<500)return notify("Enter an electricity amount of at least ₦500.","error");
-  if(service==="betting-funding"&&(Number(form.amount)<100||Number(form.amount)>1000000))return notify("Betting funding must be between ₦100 and ₦1,000,000.","error");
+  const selectedPlan = useMemo(
+    () => catalog.find((item) => String(getValue(item)) === String(form.plan)),
+    [catalog, form.plan]
+  );
 
-  if(!window.confirm("Confirm this payment from your MOSCAT wallet?"))return;
+  const planPrice = sellingPrice(selectedPlan);
+  const enteredAmount = Number(form.amount || 0);
 
-  setBusy(true);
-  setNotice("");
-  setResult(null);
+  const estimatedPrice = useMemo(() => {
+    if (service === "data-bundles" || service === "cable-tv") {
+      return planPrice;
+    }
+    if (service === "education-pins") {
+      return planPrice * Math.max(1, Number(form.quantity || 1));
+    }
+    return enteredAmount;
+  }, [service, planPrice, enteredAmount, form.quantity]);
 
-  try{
-   const payload={
-    service,
-    request_id:makeRequestId()
-   };
+  const verifyCustomer = async () => {
+    setError("");
+    setNotice("");
+    setVerified(null);
 
-   if(service==="airtime"){
-    Object.assign(payload,{
-     network:Number(form.network),
-     phone_number:phoneClean(form.phone_number),
-     amount:Number(form.amount)
-    });
-   }
+    try {
+      setVerifying(true);
+      let result;
 
-   if(service==="data-bundles"){
-    Object.assign(payload,{
-     network:Number(form.network),
-     plan:Number(form.plan),
-     phone_number:phoneClean(form.phone_number)
-    });
-   }
+      if (service === "electricity") {
+        if (!form.company || !form.meter_no.trim()) {
+          throw new Error("Select your electricity provider and enter your meter number.");
+        }
 
-   if(service==="electricity"){
-    Object.assign(payload,{
-     company:form.company,
-     meter_no:form.meter_no,
-     meter_type:form.meter_type,
-     phone_number:phoneClean(form.phone_number),
-     amount:Number(form.amount)
-    });
-   }
+        result = await call("electricity_verify", {
+          company: form.company,
+          meter_no: form.meter_no.trim(),
+          meter_type: form.meter_type,
+        });
+      } else if (service === "betting-funding") {
+        if (!form.biller_code || !form.customer_id.trim()) {
+          throw new Error("Select a betting platform and enter your customer ID.");
+        }
 
-   if(service==="betting-funding"){
-    Object.assign(payload,{
-     biller_code:form.biller_code,
-     customer_id:form.customer_id,
-     amount:Number(form.amount)
-    });
-   }
+        result = await call("betting_validate", {
+          biller_code: form.biller_code,
+          customer_id: form.customer_id.trim(),
+        });
+      } else if (service === "cable-tv") {
+        if (!form.smartcard_number.trim()) {
+          throw new Error("Enter your smartcard or IUC number.");
+        }
 
-   if(service==="cable-tv"){
-    Object.assign(payload,{
-     cable_name:form.cable_name,
-     plan:Number(form.plan),
-     smartcard_number:form.smartcard_number,
-     phone_number:phoneClean(form.phone_number)
-    });
-   }
+        result = await call("cable_verify", {
+          cable_name: form.cable_name,
+          smartcard_number: form.smartcard_number.trim(),
+        });
+      }
 
-   if(service==="education-pins"){
-    Object.assign(payload,{
-     education_type:form.education_type||form.plan,
-     plan:form.plan,
-     quantity:Number(form.quantity),
-     email:form.email
-    });
-   }
+      const customer =
+        result?.customer ||
+        result?.customer_name ||
+        result?.name ||
+        result?.data?.customer ||
+        null;
 
-   const response=await call("purchase",payload);
-   setResult(response);
-   notify(response.message||"Payment request submitted.","success");
-  }catch(e){
-   notify(e.message||"Payment could not be completed.","error");
-  }finally{
-   setBusy(false);
-  }
- }
+      setVerified({
+        ...result,
+        customer,
+      });
 
- const field=(label,key,type="text",props={})=><label className="mb-field">
-  <span>{label}</span>
-  <input type={type} value={form[key]}
-   onChange={e=>{set(key,e.target.value);setVerified(null);}}
-   required {...props}/>
- </label>;
+      setNotice("Customer details verified successfully.");
+    } catch (err) {
+      setError(err.message || "Verification failed.");
+    } finally {
+      setVerifying(false);
+    }
+  };
 
- const selectField=(label,key,list,valueKey,labelKey)=><label className="mb-field">
-  <span>{label}</span>
-  <select value={form[key]} onChange={e=>{set(key,e.target.value);setVerified(null);}} required>
-   <option value="">Choose {label.toLowerCase()}</option>
-   {list.map((row,i)=>{
-    const value=typeof row==="string"?row:(row[valueKey]??row.id??row.code??labelOf(row));
-    const text=typeof row==="string"?row:(row[labelKey]??labelOf(row));
-    return <option key={String(value)+i} value={value}>{text}</option>;
-   })}
-  </select>
- </label>;
+  const validatePurchase = () => {
+    if (
+      service === "airtime" ||
+      service === "data-bundles" ||
+      service === "electricity"
+    ) {
+      if (!validPhone(form.phone_number)) {
+        throw new Error("Enter a valid Nigerian phone number.");
+      }
+    }
 
- const HeadingIcon=service==="airtime"?Smartphone:
-  service==="data-bundles"?Wifi:
-  service==="electricity"?Lightbulb:
-  service==="cable-tv"?Tv:Ticket;
+    if (service === "airtime") {
+      if (enteredAmount < 25) {
+        throw new Error("The minimum airtime amount is ₦25.");
+      }
+    }
 
- const chosenNetwork=networks.find(n=>String(n.id)===String(form.network))||networks[0];
- const chosenCable=cables.find(c=>c.name===form.cable_name);
+    if (service === "data-bundles" && !form.plan) {
+      throw new Error("Select a data plan first.");
+    }
 
- async function copyReference(){
-  const ref=result?.reference||result?.transaction_id;
-  if(!ref)return;
-  try{
-   await navigator.clipboard.writeText(String(ref));
-   setCopied(true);
-   setTimeout(()=>setCopied(false),1600);
-  }catch{}
- }
+    if (service === "electricity") {
+      if (!verified) throw new Error("Verify your meter before continuing.");
+      if (enteredAmount < 500) {
+        throw new Error("The minimum electricity payment is ₦500.");
+      }
+    }
 
- return <section className="mb-wrap">
-  <div className="mb-intro">
-   <div className="mb-intro-icon"><HeadingIcon size={22}/></div>
-   <div><span>MOSCAT BILLS</span><h2>{titles[service]||"Bill payment"}</h2><p>Secure wallet checkout with live catalogue options.</p></div>
-  </div>
+    if (service === "cable-tv") {
+      if (!verified) throw new Error("Verify your decoder before continuing.");
+      if (!form.plan) throw new Error("Select a subscription plan.");
+    }
 
-  <div className="mb-mode">
-   <button type="button" className={mode==="now"?"active":""} onClick={()=>setMode("now")}>Buy Now</button>
-   <button type="button" className={mode==="voucher"?"active":""} onClick={()=>setMode("voucher")}>Gift Voucher</button>
-  </div>
+    if (service === "betting-funding") {
+      if (!verified) throw new Error("Verify your betting account first.");
+      if (enteredAmount < 100 || enteredAmount > 1000000) {
+        throw new Error("Enter an amount between ₦100 and ₦1,000,000.");
+      }
+    }
 
-  {mode==="voucher"&&<div className="mb-notice info"><AlertCircle size={17}/> Gift Voucher is not yet connected to the active bills endpoint. Switch to Buy Now to make a wallet purchase.</div>}
+    if (service === "education-pins") {
+      if (!form.plan) throw new Error("Select an education product.");
+      if (!form.email.trim()) throw new Error("Enter your email address.");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+        throw new Error("Enter a valid email address.");
+      }
+      if (Number(form.quantity) < 1) {
+        throw new Error("Quantity must be at least one.");
+      }
+    }
 
-  {(service==="airtime"||service==="data-bundles")&&<>
-   <div className="mb-step-title"><span>01</span><div><b>Select mobile network</b><small>Choose the network for this purchase</small></div></div>
-   <div className="mb-provider-grid">
-    {networks.map(n=><button type="button" key={n.id}
-     className={"mb-provider "+(String(form.network)===String(n.id)?"selected":"")}
-     style={{"--brand":n.color,"--ink":n.ink}}
-     onClick={()=>{set("network",String(n.id));set("plan","");setVerified(null);}}>
-     <span className="mb-provider-mark">{n.mark}</span><b>{n.name}</b>
-     {String(form.network)===String(n.id)&&<Check size={17}/>}
-    </button>)}
-   </div>
-  </>}
+    if (
+      ["data-bundles", "cable-tv", "education-pins"].includes(service) &&
+      estimatedPrice <= 0
+    ) {
+      throw new Error("The final selling price is not available. Refresh the plans.");
+    }
+  };
 
-  {service==="cable-tv"&&<>
-   <div className="mb-step-title"><span>01</span><div><b>Select TV provider</b><small>Choose your subscription provider</small></div></div>
-   <div className="mb-provider-grid mb-cable-grid">
-    {cables.map(c=><button type="button" key={c.name}
-     className={"mb-provider "+(form.cable_name===c.name?"selected":"")}
-     style={{"--brand":c.color,"--ink":"#fff"}}
-     onClick={()=>{setCableName(c.name);set("cable_name",c.name);set("plan","");setVerified(null);loadCablePlans(c.name);}}>
-     <span className="mb-provider-mark">{c.mark}</span><b>{c.name}</b>
-     {form.cable_name===c.name&&<Check size={17}/>}
-    </button>)}
-   </div>
-  </>}
+  const purchase = async () => {
+    setError("");
+    setNotice("");
 
-  {service==="electricity"&&<>
-   <div className="mb-step-title"><span>01</span><div><b>Choose distribution company</b><small>Select the DISCO for your meter</small></div></div>
-   {selectField("Distribution company","company",catalog,"code","name")}
-  </>}
+    try {
+      validatePurchase();
 
-  {service==="betting-funding"&&<>
-   <div className="mb-step-title"><span>01</span><div><b>Select betting platform</b><small>Choose the account provider</small></div></div>
-   {selectField("Betting platform","biller_code",catalog,"code","name")}
-  </>}
+      const amount =
+        service === "data-bundles" ||
+        service === "cable-tv" ||
+        service === "education-pins"
+          ? estimatedPrice
+          : enteredAmount;
 
-  {service==="education-pins"&&<>
-   <div className="mb-step-title"><span>01</span><div><b>Select education product</b><small>Available products from the live catalogue</small></div></div>
-   {selectField("Education PIN product","plan",catalog,"id","name")}
-  </>}
+      const confirmed = window.confirm(
+        `Confirm this purchase for ${money(amount)}? Your Moscat wallet will be charged only if the server successfully processes the order.`
+      );
 
-  {service==="data-bundles"&&<>
-   <div className="mb-step-title"><span>02</span><div><b>Choose a data plan</b><small>Final customer price is displayed when supplied by the catalogue</small></div></div>
-   {busy&&!catalog.length&&<div className="mb-skeleton"><i/><i/><i/></div>}
-   <div className="mb-plan-grid">
-    {plans.map((p,i)=>{
-     const id=String(p.id??p.plan_id??p.code??i);
-     const price=sellingPrice(p);
-     return <button type="button" key={id} className={"mb-plan "+(String(form.plan)===id?"selected":"")} onClick={()=>set("plan",id)}>
-      <span>{p.plan_type||p.type||"DATA PLAN"}</span>
-      <b>{p.size||p.plan_name||p.name||labelOf(p)}</b>
-      <small>{p.validity||p.duration||p.days||""}</small>
-      <strong>{price!=null?money(price):"Price confirmed at checkout"}</strong>
-     </button>;
-    })}
-   </div>
-   {!busy&&!plans.length&&<div className="mb-empty">No plans are currently available for this network.</div>}
-  </>}
+      if (!confirmed) return;
 
-  {service==="cable-tv"&&catalog.length>0&&<>
-   <div className="mb-step-title"><span>02</span><div><b>Choose subscription package</b><small>Available packages for {form.cable_name}</small></div></div>
-   <div className="mb-plan-grid">
-    {catalog.map((p,i)=>{
-     const id=String(p.id??p.plan_id??p.code??i);
-     const price=sellingPrice(p);
-     return <button type="button" key={id} className={"mb-plan "+(String(form.plan)===id?"selected":"")} onClick={()=>set("plan",id)}>
-      <span>SUBSCRIPTION</span><b>{labelOf(p)}</b>
-      <strong>{price!=null?money(price):"Price confirmed at checkout"}</strong>
-     </button>;
-    })}
-   </div>
-  </>}
+      setLoading(true);
 
-  {busy&&!catalog.length&&<div className="mb-skeleton"><i/><i/><i/></div>}
+      const payload = {
+        service,
+        request_id: makeRequestId(),
+      };
 
-  <form className="mb-form" onSubmit={purchase}>
-   <div className="mb-step-title"><span>{service==="data-bundles"||service==="cable-tv"?"03":"02"}</span>
-    <div><b>{service==="electricity"?"Meter details":service==="betting-funding"?"Account details":service==="cable-tv"?"Smartcard details":service==="education-pins"?"Delivery details":"Recipient details"}</b><small>Enter accurate recipient information</small></div>
-   </div>
+      if (service === "airtime") {
+        Object.assign(payload, {
+          network: Number(form.network),
+          phone_number: normalisePhone(form.phone_number),
+          amount: enteredAmount,
+        });
+      }
 
-   {(service==="airtime"||service==="data-bundles")&&<>
-    <div className="mb-toggle">
-     <button type="button" className={entryMode==="single"?"active":""} onClick={()=>setEntryMode("single")}>Single</button>
-     <button type="button" className={entryMode==="bulk"?"active":""} onClick={()=>setEntryMode("bulk")}>Bulk</button>
+      if (service === "data-bundles") {
+        Object.assign(payload, {
+          network: Number(form.network),
+          plan: form.plan,
+          phone_number: normalisePhone(form.phone_number),
+        });
+      }
+
+      if (service === "electricity") {
+        Object.assign(payload, {
+          company: form.company,
+          meter_no: form.meter_no.trim(),
+          meter_type: form.meter_type,
+          phone_number: normalisePhone(form.phone_number),
+          amount: enteredAmount,
+        });
+      }
+
+      if (service === "betting-funding") {
+        Object.assign(payload, {
+          biller_code: form.biller_code,
+          customer_id: form.customer_id.trim(),
+          amount: enteredAmount,
+        });
+      }
+
+      if (service === "cable-tv") {
+        Object.assign(payload, {
+          cable_name: form.cable_name,
+          plan: form.plan,
+          smartcard_number: form.smartcard_number.trim(),
+          phone_number: normalisePhone(form.phone_number),
+        });
+      }
+
+      if (service === "education-pins") {
+        Object.assign(payload, {
+          education_type: form.education_type,
+          plan: form.plan,
+          quantity: Number(form.quantity),
+          email: form.email.trim(),
+        });
+      }
+
+      const result = await call("purchase", payload);
+
+      const order = result?.order || result?.data || result;
+
+      setReceipt({
+        service,
+        amount: Number(
+          order?.amount ??
+            order?.selling_price_ngn ??
+            amount
+        ),
+        reference:
+          order?.reference ||
+          order?.request_id ||
+          order?.transaction_reference ||
+          payload.request_id,
+        recipient:
+          order?.phone_number ||
+          order?.meter_no ||
+          order?.customer_id ||
+          order?.smartcard_number ||
+          form.phone_number ||
+          form.email ||
+          "Moscat customer",
+        status: order?.status || "successful",
+        date: new Date().toLocaleString("en-NG"),
+        token: order?.token || order?.electricity_token || "",
+        units: order?.units || order?.units_purchased || "",
+        raw: order,
+      });
+
+      setNotice("Purchase request completed successfully.");
+      setVerified(null);
+    } catch (err) {
+      setError(err.message || "Purchase could not be completed.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const copyReference = async () => {
+    if (!receipt?.reference) return;
+
+    try {
+      await navigator.clipboard.writeText(receipt.reference);
+      setNotice("Transaction reference copied.");
+    } catch {
+      setNotice(`Reference: ${receipt.reference}`);
+    }
+  };
+
+  const renderNetworkChoices = () => (
+    <div className="mb-network-grid">
+      {NETWORKS.map((network) => (
+        <button
+          type="button"
+          key={network.id}
+          className={`mb-network ${
+            Number(form.network) === network.id ? "active" : ""
+          }`}
+          style={{
+            background: network.color,
+            color: network.text,
+          }}
+          onClick={() => {
+            update("network", network.id);
+            update("plan", "");
+          }}
+        >
+          {network.name}
+          {Number(form.network) === network.id && <Check size={16} />}
+        </button>
+      ))}
     </div>
-    {entryMode==="single"?field("Phone number","phone_number","tel",{inputMode:"numeric",maxLength:11,placeholder:"08012345678"}):
-     <div className="mb-notice info"><AlertCircle size={17}/> Bulk checkout is not enabled by the current backend. Switch to Single to continue.</div>}
-    {service==="airtime"&&<>
-     <div className="mb-step-title"><span>03</span><div><b>Recharge amount</b><small>Select an amount or enter a custom value</small></div></div>
-     <div className="mb-chips">{[100,200,500,1000,2000].map(n=><button type="button" key={n} className={Number(form.amount)===n?"active":""} onClick={()=>set("amount",String(n))}>₦{n.toLocaleString("en-NG")}</button>)}</div>
-     {field("Amount (₦)","amount","number",{min:25,step:1,placeholder:"Enter amount"})}
-    </>}
-   </>}
+  );
 
-   {service==="electricity"&&<>
-    {field("Meter number","meter_no","text",{inputMode:"numeric",minLength:10,maxLength:15,placeholder:"Enter meter number"})}
-    <div className="mb-toggle">
-     <button type="button" className={form.meter_type==="prepaid"?"active":""} onClick={()=>{set("meter_type","prepaid");setVerified(null);}}>Pre-paid</button>
-     <button type="button" className={form.meter_type==="postpaid"?"active":""} onClick={()=>{set("meter_type","postpaid");setVerified(null);}}>Post-paid</button>
+  const renderCatalogSelect = (label, value, onChange, placeholder) => (
+    <label className="mb-field">
+      <span>{label}</span>
+      <select value={value} onChange={(event) => onChange(event.target.value)}>
+        <option value="">{placeholder}</option>
+        {catalog.map((item, index) => (
+          <option key={`${getValue(item)}-${index}`} value={getValue(item)}>
+            {getLabel(item)}
+            {sellingPrice(item) ? ` — ${money(sellingPrice(item))}` : ""}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
+  const renderPlanCards = () => (
+    <div className="mb-plan-list">
+      {catalog.map((item, index) => {
+        const value = String(getValue(item));
+        const active = String(form.plan) === value;
+        const price = sellingPrice(item);
+
+        return (
+          <button
+            type="button"
+            key={`${value}-${index}`}
+            className={`mb-plan-card ${active ? "active" : ""}`}
+            onClick={() => update("plan", value)}
+          >
+            <span className="mb-plan-info">
+              <strong>{getLabel(item)}</strong>
+              {item?.validity && <small>{item.validity}</small>}
+              {item?.description && <small>{item.description}</small>}
+            </span>
+            <span className="mb-plan-price">
+              {price ? money(price) : "Price unavailable"}
+              {active && <Check size={16} />}
+            </span>
+          </button>
+        );
+      })}
     </div>
-    <button type="button" className="mb-secondary" disabled={busy||!form.company||!form.meter_no} onClick={verifyAccount}>Verify meter <ChevronRight size={16}/></button>
-    {field("Amount (₦)","amount","number",{min:500,placeholder:"Minimum ₦500"})}
-    {field("Phone number","phone_number","tel",{maxLength:11,placeholder:"08012345678"})}
-   </>}
+  );
 
-   {service==="betting-funding"&&<>
-    {field("Customer ID / Username","customer_id","text",{placeholder:"Enter betting account ID"})}
-    <button type="button" className="mb-secondary" disabled={busy||!form.biller_code||!form.customer_id} onClick={verifyAccount}>Verify account <ChevronRight size={16}/></button>
-    {field("Amount (₦)","amount","number",{min:100,max:1000000,placeholder:"₦100 – ₦1,000,000"})}
-   </>}
+  return (
+    <section className="mb-wrap">
+      <div className="mb-service-heading">
+        <div className="mb-service-icon">
+          <Icon size={23} />
+        </div>
+        <div>
+          <h2>{meta.title}</h2>
+          <p>{meta.description}</p>
+        </div>
+      </div>
 
-   {service==="cable-tv"&&<>
-    {field("IUC / Smart Card number","smartcard_number","text",{inputMode:"numeric",placeholder:"Enter decoder number"})}
-    <button type="button" className="mb-secondary" disabled={busy||!form.cable_name||!form.smartcard_number} onClick={verifyAccount}>Verify customer <ChevronRight size={16}/></button>
-    {field("Phone number","phone_number","tel",{maxLength:11,placeholder:"08012345678"})}
-   </>}
+      {error && (
+        <div className="mb-alert mb-alert-error">
+          <AlertCircle size={17} />
+          <span>{error}</span>
+        </div>
+      )}
 
-   {service==="education-pins"&&<>
-    <label className="mb-field"><span>Quantity</span><input type="number" min="1" max="20" value={form.quantity} onChange={e=>set("quantity",e.target.value)} required/></label>
-    {field("Email address","email","email",{placeholder:"name@example.com"})}
-   </>}
+      {notice && (
+        <div className="mb-alert mb-alert-success">
+          <Check size={17} />
+          <span>{notice}</span>
+        </div>
+      )}
 
-   {verified&&<div className="mb-verified"><ShieldCheck size={18}/><div><b>Account verified</b><small>{verified.customer_name||verified.name||verified.account_name||"Customer details confirmed"}</small>{verified.address&&<small>{verified.address}</small>}</div></div>}
+      {catalogLoading && (
+        <div className="mb-loading">
+          <Loader2 size={18} className="mb-spin" />
+          Loading live options...
+        </div>
+      )}
 
-   {notice&&<div className={"mb-notice "+noticeType}>
-    {noticeType==="error"?<AlertCircle size={17}/>:<ShieldCheck size={17}/>}<span>{notice}</span>
-   </div>}
+      {service === "airtime" && (
+        <>
+          <label className="mb-field">
+            <span>Network</span>
+            <select
+              value={form.network}
+              onChange={(event) =>
+                update("network", Number(event.target.value))
+              }
+            >
+              {NETWORKS.map((network) => (
+                <option key={network.id} value={network.id}>
+                  {network.name}
+                </option>
+              ))}
+            </select>
+          </label>
 
-   <div className="mb-checklist">
-    <b>Before you pay</b>
-    <span><Check size={14}/> Check the service and recipient details</span>
-    <span><Check size={14}/> Backend confirms the current selling price</span>
-    <span><Check size={14}/> Backend validates wallet balance before debit</span>
-   </div>
+          <label className="mb-field">
+            <span>Phone number</span>
+            <input
+              value={form.phone_number}
+              onChange={(event) =>
+                update("phone_number", event.target.value)
+              }
+              inputMode="numeric"
+              placeholder="08012345678"
+            />
+          </label>
 
-   <div className="mb-total">
-    <span>Estimated total</span>
-    <b>{estimatedPrice!=null&&Number.isFinite(Number(estimatedPrice))&&Number(estimatedPrice)>0?money(estimatedPrice):"Confirmed at checkout"}</b>
-   </div>
+          <label className="mb-field">
+            <span>Amount (₦)</span>
+            <input
+              type="number"
+              min="25"
+              value={form.amount}
+              onChange={(event) => update("amount", event.target.value)}
+              placeholder="Enter amount"
+            />
+          </label>
+        </>
+      )}
 
-   <button className="mb-submit" disabled={busy||mode!=="now"||entryMode==="bulk"||
-    (service==="airtime"&&(!phoneValid||Number(form.amount)<25))||
-    (service==="data-bundles"&&(!phoneValid||!form.plan))||
-    (service==="electricity"&&(!verified||!amountValid))||
-    (service==="betting-funding"&&(!verified||!amountValid))||
-    (service==="cable-tv"&&(!verified||!form.plan||!phoneValid))||
-    (service==="education-pins"&&(!form.plan||!form.email||Number(form.quantity)<1))}>
-    {busy?"Processing securely…":"Continue to payment"} <ChevronRight size={18}/>
-   </button>
-   <p className="mb-footnote"><ShieldCheck size={14}/> MOSCAT checks the current selling price and wallet balance again on the server before processing.</p>
-  </form>
+      {service === "data-bundles" && (
+        <>
+          <span className="mb-label">Choose network</span>
+          {renderNetworkChoices()}
 
-  {result&&<div className="mb-receipt-backdrop">
-   <section className="mb-receipt" role="dialog" aria-modal="true" aria-label="Transaction details">
-    <button type="button" className="mb-receipt-close" onClick={()=>setResult(null)} aria-label="Close"><X/></button>
-    <div className="mb-receipt-status">
-     <span><Check size={25}/></span>
-     <b>{String(result.status||"submitted").replaceAll("_"," ")}</b>
-     <small>{result.message||"Your payment request has been recorded."}</small>
-    </div>
-    <div className="mb-receipt-rows">
-     <div><small>Service</small><b>{titles[service]}</b></div>
-     <div><small>Amount</small><b>{result.amount!=null?money(result.amount):estimatedPrice?money(estimatedPrice):"—"}</b></div>
-     <div><small>Transaction ID</small><b className="mb-ref">{result.reference||result.transaction_id||"Processing"} <button type="button" onClick={copyReference}><Copy size={14}/></button></b></div>
-     <div><small>Recipient</small><b>{form.phone_number||form.smartcard_number||form.customer_id||form.meter_no||"—"}</b></div>
-     <div><small>Date</small><b>{new Date().toLocaleString("en-NG",{dateStyle:"medium",timeStyle:"short"})}</b></div>
-     {result.result?.token&&<div><small>Electricity token</small><b>{result.result.token}</b></div>}
-     {result.result?.units&&<div><small>Units</small><b>{result.result.units}</b></div>}
-    </div>
-    <p className="mb-receipt-note">{copied?"Transaction ID copied.":"Keep your transaction ID for support enquiries."}</p>
-    <button type="button" className="mb-submit" onClick={()=>{setResult(null);notify("");}}>Done</button>
-    <button type="button" className="mb-repeat" onClick={()=>{setResult(null);notify("");}}>Buy again</button>
-   </section>
-  </div>}
- </section>;
+          <label className="mb-field">
+            <span>Phone number</span>
+            <input
+              value={form.phone_number}
+              onChange={(event) =>
+                update("phone_number", event.target.value)
+              }
+              inputMode="numeric"
+              placeholder="08012345678"
+            />
+          </label>
+
+          <div className="mb-section-title">Available data plans</div>
+          {catalog.length > 0 ? (
+            renderPlanCards()
+          ) : (
+            !catalogLoading && (
+              <p className="mb-muted">No data plans available for this network.</p>
+            )
+          )}
+        </>
+      )}
+
+      {service === "electricity" && (
+        <>
+          {renderCatalogSelect(
+            "Electricity provider",
+            form.company,
+            (value) => update("company", value),
+            "Select provider"
+          )}
+
+          <label className="mb-field">
+            <span>Meter number</span>
+            <input
+              value={form.meter_no}
+              onChange={(event) => update("meter_no", event.target.value)}
+              placeholder="Enter meter number"
+            />
+          </label>
+
+          <label className="mb-field">
+            <span>Meter type</span>
+            <select
+              value={form.meter_type}
+              onChange={(event) => update("meter_type", event.target.value)}
+            >
+              <option value="prepaid">Prepaid</option>
+              <option value="postpaid">Postpaid</option>
+            </select>
+          </label>
+
+          <button
+            type="button"
+            className="mb-secondary-btn"
+            onClick={verifyCustomer}
+            disabled={verifying || catalogLoading}
+          >
+            {verifying ? "Verifying..." : "Verify meter"}
+          </button>
+
+          {verified && (
+            <div className="mb-verified">
+              <Check size={17} />
+              Meter verified
+              {verified.customer && ` — ${verified.customer}`}
+            </div>
+          )}
+
+          <label className="mb-field">
+            <span>Phone number</span>
+            <input
+              value={form.phone_number}
+              onChange={(event) =>
+                update("phone_number", event.target.value)
+              }
+              inputMode="numeric"
+              placeholder="08012345678"
+            />
+          </label>
+
+          <label className="mb-field">
+            <span>Amount (₦)</span>
+            <input
+              type="number"
+              min="500"
+              value={form.amount}
+              onChange={(event) => update("amount", event.target.value)}
+              placeholder="Minimum ₦500"
+            />
+          </label>
+        </>
+      )}
+
+      {service === "cable-tv" && (
+        <>
+          <label className="mb-field">
+            <span>TV provider</span>
+            <select
+              value={form.cable_name}
+              onChange={(event) => {
+                update("cable_name", event.target.value);
+                update("plan", "");
+              }}
+            >
+              {CABLES.map((cable) => (
+                <option key={cable} value={cable}>
+                  {cable}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="mb-field">
+            <span>Smartcard / IUC number</span>
+            <input
+              value={form.smartcard_number}
+              onChange={(event) =>
+                update("smartcard_number", event.target.value)
+              }
+              placeholder="Enter decoder number"
+            />
+          </label>
+
+          <button
+            type="button"
+            className="mb-secondary-btn"
+            onClick={verifyCustomer}
+            disabled={verifying || catalogLoading}
+          >
+            {verifying ? "Verifying..." : "Verify decoder"}
+          </button>
+
+          {verified && (
+            <div className="mb-verified">
+              <Check size={17} />
+              Decoder verified
+              {verified.customer && ` — ${verified.customer}`}
+            </div>
+          )}
+
+          <div className="mb-section-title">Subscription plans</div>
+          {catalog.length > 0 ? (
+            renderPlanCards()
+          ) : (
+            !catalogLoading && (
+              <p className="mb-muted">No subscription plans available.</p>
+            )
+          )}
+
+          <label className="mb-field">
+            <span>Phone number</span>
+            <input
+              value={form.phone_number}
+              onChange={(event) =>
+                update("phone_number", event.target.value)
+              }
+              inputMode="numeric"
+              placeholder="08012345678"
+            />
+          </label>
+        </>
+      )}
+
+      {service === "betting-funding" && (
+        <>
+          {renderCatalogSelect(
+            "Betting platform",
+            form.biller_code,
+            (value) => update("biller_code", value),
+            "Select betting platform"
+          )}
+
+          <label className="mb-field">
+            <span>Customer ID</span>
+            <input
+              value={form.customer_id}
+              onChange={(event) =>
+                update("customer_id", event.target.value)
+              }
+              placeholder="Enter betting account ID"
+            />
+          </label>
+
+          <button
+            type="button"
+            className="mb-secondary-btn"
+            onClick={verifyCustomer}
+            disabled={verifying || catalogLoading}
+          >
+            {verifying ? "Verifying..." : "Verify account"}
+          </button>
+
+          {verified && (
+            <div className="mb-verified">
+              <Check size={17} />
+              Account verified
+              {verified.customer && ` — ${verified.customer}`}
+            </div>
+          )}
+
+          <label className="mb-field">
+            <span>Amount (₦)</span>
+            <input
+              type="number"
+              min="100"
+              value={form.amount}
+              onChange={(event) => update("amount", event.target.value)}
+              placeholder="Enter amount"
+            />
+          </label>
+        </>
+      )}
+
+      {service === "education-pins" && (
+        <>
+          {renderCatalogSelect(
+            "Examination product",
+            form.education_type,
+            (value) => {
+              update("education_type", value);
+              update("plan", "");
+            },
+            "Select examination product"
+          )}
+
+          {catalog.length > 0 && (
+            <>
+              <div className="mb-section-title">Available products</div>
+              {renderPlanCards()}
+            </>
+          )}
+
+          <label className="mb-field">
+            <span>Quantity</span>
+            <input
+              type="number"
+              min="1"
+              value={form.quantity}
+              onChange={(event) => update("quantity", event.target.value)}
+            />
+          </label>
+
+          <label className="mb-field">
+            <span>Email address</span>
+            <input
+              type="email"
+              value={form.email}
+              onChange={(event) => update("email", event.target.value)}
+              placeholder="you@example.com"
+            />
+          </label>
+        </>
+      )}
+
+      {estimatedPrice > 0 && (
+        <div className="mb-total">
+          <span>Estimated total</span>
+          <strong>{money(estimatedPrice)}</strong>
+        </div>
+      )}
+
+      <button
+        type="button"
+        className="mb-buy-btn"
+        onClick={purchase}
+        disabled={loading || catalogLoading || verifying}
+      >
+        {loading ? (
+          <>
+            <Loader2 size={18} className="mb-spin" />
+            Processing purchase...
+          </>
+        ) : (
+          <>
+            <ShieldCheck size={18} />
+            Continue with wallet
+            <ChevronRight size={18} />
+          </>
+        )}
+      </button>
+
+      <p className="mb-secure-note">
+        <ShieldCheck size={14} />
+        Your wallet is charged by the secure Moscat backend after order validation.
+      </p>
+
+      <button
+        type="button"
+        className="mb-refresh-btn"
+        onClick={() => {
+          if (service === "airtime") loadCatalog("airtime_networks");
+          if (service === "data-bundles") {
+            loadCatalog("data_plans", { network: Number(form.network) });
+          }
+          if (service === "electricity") {
+            loadCatalog("electricity_providers");
+          }
+          if (service === "betting-funding") {
+            loadCatalog("betting_billers");
+          }
+          if (service === "education-pins") {
+            loadCatalog("education_prices");
+          }
+          if (service === "cable-tv") {
+            loadCatalog("cable_plans", { cable_name: form.cable_name });
+          }
+        }}
+      >
+        <RefreshCw size={15} />
+        Refresh live options
+      </button>
+
+      {receipt && (
+        <div className="mb-receipt-overlay">
+          <div className="mb-receipt">
+            <button
+              type="button"
+              className="mb-receipt-close"
+              onClick={() => setReceipt(null)}
+              aria-label="Close receipt"
+            >
+              <X size={20} />
+            </button>
+
+            <div className="mb-receipt-success">
+              <Check size={25} />
+            </div>
+
+            <h3>Purchase completed</h3>
+            <p>Your transaction response has been received.</p>
+
+            <div className="mb-receipt-amount">
+              {money(receipt.amount)}
+            </div>
+
+            <div className="mb-receipt-details">
+              <div>
+                <span>Service</span>
+                <strong>{SERVICE_META[receipt.service]?.title}</strong>
+              </div>
+              <div>
+                <span>Recipient</span>
+                <strong>{receipt.recipient}</strong>
+              </div>
+              <div>
+                <span>Reference</span>
+                <strong>{receipt.reference}</strong>
+              </div>
+              <div>
+                <span>Status</span>
+                <strong>{receipt.status}</strong>
+              </div>
+              <div>
+                <span>Date</span>
+                <strong>{receipt.date}</strong>
+              </div>
+              {receipt.token && (
+                <div>
+                  <span>Electricity token</span>
+                  <strong>{receipt.token}</strong>
+                </div>
+              )}
+              {receipt.units && (
+                <div>
+                  <span>Units</span>
+                  <strong>{receipt.units}</strong>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="mb-secondary-btn"
+              onClick={copyReference}
+            >
+              <Copy size={16} />
+              Copy transaction reference
+            </button>
+
+            <button
+              type="button"
+              className="mb-buy-btn"
+              onClick={() => {
+                const text = [
+                  "MOSCAT TRANSACTION RECEIPT",
+                  `Service: ${SERVICE_META[receipt.service]?.title}`,
+                  `Amount: ${money(receipt.amount)}`,
+                  `Recipient: ${receipt.recipient}`,
+                  `Reference: ${receipt.reference}`,
+                  `Status: ${receipt.status}`,
+                  `Date: ${receipt.date}`,
+                  receipt.token ? `Token: ${receipt.token}` : "",
+                  receipt.units ? `Units: ${receipt.units}` : "",
+                ]
+                  .filter(Boolean)
+                  .join("\n");
+
+                if (navigator.share) {
+                  navigator.share({
+                    title: "Moscat transaction receipt",
+                    text,
+                  }).catch(() => {});
+                } else {
+                  navigator.clipboard?.writeText(text);
+                  setNotice("Receipt copied. You can paste and share it.");
+                }
+              }}
+            >
+              <Receipt size={17} />
+              Share receipt
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
 }
