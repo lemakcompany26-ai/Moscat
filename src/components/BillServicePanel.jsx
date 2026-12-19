@@ -1,21 +1,20 @@
-
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
 import {
+  AlertCircle,
   Check,
   ChevronRight,
   Copy,
-  ShieldCheck,
-  X,
-  Smartphone,
-  Wifi,
   Lightbulb,
-  Tv,
-  Ticket,
-  AlertCircle,
-  Receipt,
   Loader2,
+  Receipt,
   RefreshCw,
+  ShieldCheck,
+  Smartphone,
+  Ticket,
+  Tv,
+  Wifi,
+  X,
 } from "lucide-react";
 import "./BillServicePanel.css";
 
@@ -121,12 +120,11 @@ const getValue = (item) =>
   item?.name ??
   "";
 
-const normalisePhone = (value) => String(value || "").replace(/\D/g, "");
+const normalisePhone = (value) =>
+  String(value || "").replace(/\D/g, "");
 
-const validPhone = (value) => {
-  const phone = normalisePhone(value);
-  return /^(070|080|081|090|091)\d{8}$/.test(phone);
-};
+const validPhone = (value) =>
+  /^(070|080|081|090|091)\d{8}$/.test(normalisePhone(value));
 
 export default function BillServicePanel({ service }) {
   const meta = SERVICE_META[service] || SERVICE_META.airtime;
@@ -135,6 +133,7 @@ export default function BillServicePanel({ service }) {
   const [loading, setLoading] = useState(false);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [verifying, setVerifying] = useState(false);
+
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [catalog, setCatalog] = useState([]);
@@ -158,10 +157,15 @@ export default function BillServicePanel({ service }) {
     email: "",
   });
 
-  const update = (key, value) => {
-    setForm((old) => ({ ...old, [key]: value }));
+  const update = useCallback((key, value) => {
+    setForm((previous) => ({
+      ...previous,
+      [key]: value,
+    }));
+
     setError("");
     setNotice("");
+
     if (
       [
         "company",
@@ -175,52 +179,66 @@ export default function BillServicePanel({ service }) {
     ) {
       setVerified(null);
     }
-  };
+  }, []);
 
-  const call = async (action, payload = {}) => {
-    const { data, error: invokeError } = await supabase.functions.invoke(
-      "moscat-bigisub-bills",
-      {
+  // Keep the existing backend function and action contract.
+  const call = useCallback(async (action, payload = {}) => {
+    const { data, error: invokeError } =
+      await supabase.functions.invoke("moscat-bigisub-bills", {
         body: {
           action,
           ...payload,
         },
-      }
-    );
+      });
 
     if (invokeError) {
-      throw new Error(invokeError.message || "Unable to contact the service.");
+      throw new Error(
+        invokeError.message || "Unable to contact the service."
+      );
     }
 
     if (!data?.success) {
       throw new Error(
-        data?.message || data?.error || "The request could not be completed."
+        data?.message ||
+          data?.error ||
+          "The request could not be completed."
       );
     }
 
     return data;
-  };
+  }, []);
 
-  const loadCatalog = async (kind, extra = {}) => {
-    setCatalogLoading(true);
-    setError("");
-    setNotice("");
+  const loadCatalog = useCallback(
+    async (kind, extra = {}) => {
+      setCatalogLoading(true);
+      setError("");
+      setNotice("");
 
-    try {
-      const result = await call("catalog", { kind, ...extra });
-      const rows = rowsOf(result);
-      setCatalog(rows);
+      try {
+        const result = await call("catalog", {
+          kind,
+          ...extra,
+        });
 
-      if (!rows.length) {
-        setNotice("No options are available right now. Please refresh shortly.");
+        const rows = rowsOf(result);
+        setCatalog(rows);
+
+        if (!rows.length) {
+          setNotice(
+            "No options are available right now. Please refresh shortly."
+          );
+        }
+      } catch (requestError) {
+        setCatalog([]);
+        setError(
+          requestError.message || "Could not load available options."
+        );
+      } finally {
+        setCatalogLoading(false);
       }
-    } catch (err) {
-      setCatalog([]);
-      setError(err.message || "Could not load available options.");
-    } finally {
-      setCatalogLoading(false);
-    }
-  };
+    },
+    [call]
+  );
 
   useEffect(() => {
     setCatalog([]);
@@ -242,23 +260,30 @@ export default function BillServicePanel({ service }) {
     } else if (service === "cable-tv") {
       loadCatalog("cable_plans", { cable_name: "GOtv" });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [service]);
+  }, [service, loadCatalog]);
 
   useEffect(() => {
     if (service !== "data-bundles") return;
-    loadCatalog("data_plans", { network: Number(form.network) });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form.network]);
+
+    loadCatalog("data_plans", {
+      network: Number(form.network),
+    });
+  }, [service, form.network, loadCatalog]);
 
   useEffect(() => {
     if (service !== "cable-tv") return;
-    loadCatalog("cable_plans", { cable_name: form.cable_name });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form.cable_name]);
+
+    loadCatalog("cable_plans", {
+      cable_name: form.cable_name,
+    });
+  }, [service, form.cable_name, loadCatalog]);
 
   const selectedPlan = useMemo(
-    () => catalog.find((item) => String(getValue(item)) === String(form.plan)),
+    () =>
+      catalog.find(
+        (item) =>
+          String(getValue(item)) === String(form.plan)
+      ),
     [catalog, form.plan]
   );
 
@@ -269,9 +294,11 @@ export default function BillServicePanel({ service }) {
     if (service === "data-bundles" || service === "cable-tv") {
       return planPrice;
     }
+
     if (service === "education-pins") {
       return planPrice * Math.max(1, Number(form.quantity || 1));
     }
+
     return enteredAmount;
   }, [service, planPrice, enteredAmount, form.quantity]);
 
@@ -282,11 +309,14 @@ export default function BillServicePanel({ service }) {
 
     try {
       setVerifying(true);
+
       let result;
 
       if (service === "electricity") {
         if (!form.company || !form.meter_no.trim()) {
-          throw new Error("Select your electricity provider and enter your meter number.");
+          throw new Error(
+            "Select your electricity provider and enter your meter number."
+          );
         }
 
         result = await call("electricity_verify", {
@@ -296,7 +326,9 @@ export default function BillServicePanel({ service }) {
         });
       } else if (service === "betting-funding") {
         if (!form.biller_code || !form.customer_id.trim()) {
-          throw new Error("Select a betting platform and enter your customer ID.");
+          throw new Error(
+            "Select a betting platform and enter your customer ID."
+          );
         }
 
         result = await call("betting_validate", {
@@ -305,13 +337,17 @@ export default function BillServicePanel({ service }) {
         });
       } else if (service === "cable-tv") {
         if (!form.smartcard_number.trim()) {
-          throw new Error("Enter your smartcard or IUC number.");
+          throw new Error(
+            "Enter your smartcard or IUC number."
+          );
         }
 
         result = await call("cable_verify", {
           cable_name: form.cable_name,
           smartcard_number: form.smartcard_number.trim(),
         });
+      } else {
+        throw new Error("Verification is not available for this service.");
       }
 
       const customer =
@@ -327,8 +363,8 @@ export default function BillServicePanel({ service }) {
       });
 
       setNotice("Customer details verified successfully.");
-    } catch (err) {
-      setError(err.message || "Verification failed.");
+    } catch (requestError) {
+      setError(requestError.message || "Verification failed.");
     } finally {
       setVerifying(false);
     }
@@ -336,19 +372,14 @@ export default function BillServicePanel({ service }) {
 
   const validatePurchase = () => {
     if (
-      service === "airtime" ||
-      service === "data-bundles" ||
-      service === "electricity"
+      ["airtime", "data-bundles", "electricity"].includes(service) &&
+      !validPhone(form.phone_number)
     ) {
-      if (!validPhone(form.phone_number)) {
-        throw new Error("Enter a valid Nigerian phone number.");
-      }
+      throw new Error("Enter a valid Nigerian phone number.");
     }
 
-    if (service === "airtime") {
-      if (enteredAmount < 25) {
-        throw new Error("The minimum airtime amount is ₦25.");
-      }
+    if (service === "airtime" && enteredAmount < 25) {
+      throw new Error("The minimum airtime amount is ₦25.");
     }
 
     if (service === "data-bundles" && !form.plan) {
@@ -356,32 +387,56 @@ export default function BillServicePanel({ service }) {
     }
 
     if (service === "electricity") {
-      if (!verified) throw new Error("Verify your meter before continuing.");
+      if (!verified) {
+        throw new Error("Verify your meter before continuing.");
+      }
+
       if (enteredAmount < 500) {
         throw new Error("The minimum electricity payment is ₦500.");
       }
     }
 
     if (service === "cable-tv") {
-      if (!verified) throw new Error("Verify your decoder before continuing.");
-      if (!form.plan) throw new Error("Select a subscription plan.");
+      if (!verified) {
+        throw new Error("Verify your decoder before continuing.");
+      }
+
+      if (!form.plan) {
+        throw new Error("Select a subscription plan.");
+      }
     }
 
     if (service === "betting-funding") {
-      if (!verified) throw new Error("Verify your betting account first.");
+      if (!verified) {
+        throw new Error("Verify your betting account first.");
+      }
+
       if (enteredAmount < 100 || enteredAmount > 1000000) {
-        throw new Error("Enter an amount between ₦100 and ₦1,000,000.");
+        throw new Error(
+          "Enter an amount between ₦100 and ₦1,000,000."
+        );
       }
     }
 
     if (service === "education-pins") {
-      if (!form.plan) throw new Error("Select an education product.");
-      if (!form.email.trim()) throw new Error("Enter your email address.");
+      if (!form.plan) {
+        throw new Error("Select an education product.");
+      }
+
+      if (!form.email.trim()) {
+        throw new Error("Enter your email address.");
+      }
+
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
         throw new Error("Enter a valid email address.");
       }
+
       if (Number(form.quantity) < 1) {
         throw new Error("Quantity must be at least one.");
+      }
+
+      if (!Number.isInteger(Number(form.quantity))) {
+        throw new Error("Quantity must be a whole number.");
       }
     }
 
@@ -389,23 +444,28 @@ export default function BillServicePanel({ service }) {
       ["data-bundles", "cable-tv", "education-pins"].includes(service) &&
       estimatedPrice <= 0
     ) {
-      throw new Error("The final selling price is not available. Refresh the plans.");
+      throw new Error(
+        "The final selling price is not available. Refresh the plans."
+      );
     }
   };
 
   const purchase = async () => {
+    if (loading || catalogLoading || verifying) return;
+
     setError("");
     setNotice("");
 
     try {
       validatePurchase();
 
-      const amount =
-        service === "data-bundles" ||
-        service === "cable-tv" ||
-        service === "education-pins"
-          ? estimatedPrice
-          : enteredAmount;
+      const amount = [
+        "data-bundles",
+        "cable-tv",
+        "education-pins",
+      ].includes(service)
+        ? estimatedPrice
+        : enteredAmount;
 
       const confirmed = window.confirm(
         `Confirm this purchase for ${money(amount)}? Your Moscat wallet will be charged only if the server successfully processes the order.`
@@ -473,7 +533,6 @@ export default function BillServicePanel({ service }) {
       }
 
       const result = await call("purchase", payload);
-
       const order = result?.order || result?.data || result;
 
       setReceipt({
@@ -505,8 +564,10 @@ export default function BillServicePanel({ service }) {
 
       setNotice("Purchase request completed successfully.");
       setVerified(null);
-    } catch (err) {
-      setError(err.message || "Purchase could not be completed.");
+    } catch (requestError) {
+      setError(
+        requestError.message || "Purchase could not be completed."
+      );
     } finally {
       setLoading(false);
     }
@@ -520,6 +581,26 @@ export default function BillServicePanel({ service }) {
       setNotice("Transaction reference copied.");
     } catch {
       setNotice(`Reference: ${receipt.reference}`);
+    }
+  };
+
+  const refreshOptions = () => {
+    if (service === "airtime") {
+      loadCatalog("airtime_networks");
+    } else if (service === "data-bundles") {
+      loadCatalog("data_plans", {
+        network: Number(form.network),
+      });
+    } else if (service === "electricity") {
+      loadCatalog("electricity_providers");
+    } else if (service === "betting-funding") {
+      loadCatalog("betting_billers");
+    } else if (service === "education-pins") {
+      loadCatalog("education_prices");
+    } else if (service === "cable-tv") {
+      loadCatalog("cable_plans", {
+        cable_name: form.cable_name,
+      });
     }
   };
 
@@ -542,21 +623,38 @@ export default function BillServicePanel({ service }) {
           }}
         >
           {network.name}
-          {Number(form.network) === network.id && <Check size={16} />}
+          {Number(form.network) === network.id && (
+            <Check size={16} />
+          )}
         </button>
       ))}
     </div>
   );
 
-  const renderCatalogSelect = (label, value, onChange, placeholder) => (
+  const renderCatalogSelect = (
+    label,
+    value,
+    onChange,
+    placeholder
+  ) => (
     <label className="mb-field">
       <span>{label}</span>
-      <select value={value} onChange={(event) => onChange(event.target.value)}>
+
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      >
         <option value="">{placeholder}</option>
+
         {catalog.map((item, index) => (
-          <option key={`${getValue(item)}-${index}`} value={getValue(item)}>
+          <option
+            key={`${getValue(item)}-${index}`}
+            value={getValue(item)}
+          >
             {getLabel(item)}
-            {sellingPrice(item) ? ` — ${money(sellingPrice(item))}` : ""}
+            {sellingPrice(item)
+              ? ` — ${money(sellingPrice(item))}`
+              : ""}
           </option>
         ))}
       </select>
@@ -579,9 +677,16 @@ export default function BillServicePanel({ service }) {
           >
             <span className="mb-plan-info">
               <strong>{getLabel(item)}</strong>
-              {item?.validity && <small>{item.validity}</small>}
-              {item?.description && <small>{item.description}</small>}
+
+              {item?.validity && (
+                <small>{item.validity}</small>
+              )}
+
+              {item?.description && (
+                <small>{item.description}</small>
+              )}
             </span>
+
             <span className="mb-plan-price">
               {price ? money(price) : "Price unavailable"}
               {active && <Check size={16} />}
@@ -592,12 +697,54 @@ export default function BillServicePanel({ service }) {
     </div>
   );
 
+  const receiptText = receipt
+    ? [
+        "MOSCAT TRANSACTION RECEIPT",
+        `Service: ${SERVICE_META[receipt.service]?.title}`,
+        `Amount: ${money(receipt.amount)}`,
+        `Recipient: ${receipt.recipient}`,
+        `Reference: ${receipt.reference}`,
+        `Status: ${receipt.status}`,
+        `Date: ${receipt.date}`,
+        receipt.token ? `Token: ${receipt.token}` : "",
+        receipt.units ? `Units: ${receipt.units}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n")
+    : "";
+
+  const shareReceipt = async () => {
+    if (!receipt) return;
+
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: "Moscat transaction receipt",
+          text: receiptText,
+        });
+      } else {
+        await navigator.clipboard.writeText(receiptText);
+        setNotice("Receipt copied. You can paste and share it.");
+      }
+    } catch (shareError) {
+      if (shareError?.name !== "AbortError") {
+        try {
+          await navigator.clipboard.writeText(receiptText);
+          setNotice("Receipt copied. You can paste and share it.");
+        } catch {
+          setNotice("Unable to share automatically. Please copy the receipt details.");
+        }
+      }
+    }
+  };
+
   return (
     <section className="mb-wrap">
       <div className="mb-service-heading">
         <div className="mb-service-icon">
           <Icon size={23} />
         </div>
+
         <div>
           <h2>{meta.title}</h2>
           <p>{meta.description}</p>
@@ -605,14 +752,14 @@ export default function BillServicePanel({ service }) {
       </div>
 
       {error && (
-        <div className="mb-alert mb-alert-error">
+        <div className="mb-alert mb-alert-error" role="alert">
           <AlertCircle size={17} />
           <span>{error}</span>
         </div>
       )}
 
       {notice && (
-        <div className="mb-alert mb-alert-success">
+        <div className="mb-alert mb-alert-success" role="status">
           <Check size={17} />
           <span>{notice}</span>
         </div>
@@ -629,6 +776,7 @@ export default function BillServicePanel({ service }) {
         <>
           <label className="mb-field">
             <span>Network</span>
+
             <select
               value={form.network}
               onChange={(event) =>
@@ -645,23 +793,28 @@ export default function BillServicePanel({ service }) {
 
           <label className="mb-field">
             <span>Phone number</span>
+
             <input
               value={form.phone_number}
               onChange={(event) =>
                 update("phone_number", event.target.value)
               }
               inputMode="numeric"
+              maxLength={11}
               placeholder="08012345678"
             />
           </label>
 
           <label className="mb-field">
             <span>Amount (₦)</span>
+
             <input
               type="number"
               min="25"
               value={form.amount}
-              onChange={(event) => update("amount", event.target.value)}
+              onChange={(event) =>
+                update("amount", event.target.value)
+              }
               placeholder="Enter amount"
             />
           </label>
@@ -671,26 +824,34 @@ export default function BillServicePanel({ service }) {
       {service === "data-bundles" && (
         <>
           <span className="mb-label">Choose network</span>
+
           {renderNetworkChoices()}
 
           <label className="mb-field">
             <span>Phone number</span>
+
             <input
               value={form.phone_number}
               onChange={(event) =>
                 update("phone_number", event.target.value)
               }
               inputMode="numeric"
+              maxLength={11}
               placeholder="08012345678"
             />
           </label>
 
-          <div className="mb-section-title">Available data plans</div>
+          <div className="mb-section-title">
+            Available data plans
+          </div>
+
           {catalog.length > 0 ? (
             renderPlanCards()
           ) : (
             !catalogLoading && (
-              <p className="mb-muted">No data plans available for this network.</p>
+              <p className="mb-muted">
+                No data plans available for this network.
+              </p>
             )
           )}
         </>
@@ -707,18 +868,24 @@ export default function BillServicePanel({ service }) {
 
           <label className="mb-field">
             <span>Meter number</span>
+
             <input
               value={form.meter_no}
-              onChange={(event) => update("meter_no", event.target.value)}
+              onChange={(event) =>
+                update("meter_no", event.target.value)
+              }
               placeholder="Enter meter number"
             />
           </label>
 
           <label className="mb-field">
             <span>Meter type</span>
+
             <select
               value={form.meter_type}
-              onChange={(event) => update("meter_type", event.target.value)}
+              onChange={(event) =>
+                update("meter_type", event.target.value)
+              }
             >
               <option value="prepaid">Prepaid</option>
               <option value="postpaid">Postpaid</option>
@@ -744,23 +911,28 @@ export default function BillServicePanel({ service }) {
 
           <label className="mb-field">
             <span>Phone number</span>
+
             <input
               value={form.phone_number}
               onChange={(event) =>
                 update("phone_number", event.target.value)
               }
               inputMode="numeric"
+              maxLength={11}
               placeholder="08012345678"
             />
           </label>
 
           <label className="mb-field">
             <span>Amount (₦)</span>
+
             <input
               type="number"
               min="500"
               value={form.amount}
-              onChange={(event) => update("amount", event.target.value)}
+              onChange={(event) =>
+                update("amount", event.target.value)
+              }
               placeholder="Minimum ₦500"
             />
           </label>
@@ -771,6 +943,7 @@ export default function BillServicePanel({ service }) {
         <>
           <label className="mb-field">
             <span>TV provider</span>
+
             <select
               value={form.cable_name}
               onChange={(event) => {
@@ -788,6 +961,7 @@ export default function BillServicePanel({ service }) {
 
           <label className="mb-field">
             <span>Smartcard / IUC number</span>
+
             <input
               value={form.smartcard_number}
               onChange={(event) =>
@@ -814,23 +988,30 @@ export default function BillServicePanel({ service }) {
             </div>
           )}
 
-          <div className="mb-section-title">Subscription plans</div>
+          <div className="mb-section-title">
+            Subscription plans
+          </div>
+
           {catalog.length > 0 ? (
             renderPlanCards()
           ) : (
             !catalogLoading && (
-              <p className="mb-muted">No subscription plans available.</p>
+              <p className="mb-muted">
+                No subscription plans available.
+              </p>
             )
           )}
 
           <label className="mb-field">
             <span>Phone number</span>
+
             <input
               value={form.phone_number}
               onChange={(event) =>
                 update("phone_number", event.target.value)
               }
               inputMode="numeric"
+              maxLength={11}
               placeholder="08012345678"
             />
           </label>
@@ -848,6 +1029,7 @@ export default function BillServicePanel({ service }) {
 
           <label className="mb-field">
             <span>Customer ID</span>
+
             <input
               value={form.customer_id}
               onChange={(event) =>
@@ -876,11 +1058,15 @@ export default function BillServicePanel({ service }) {
 
           <label className="mb-field">
             <span>Amount (₦)</span>
+
             <input
               type="number"
               min="100"
+              max="1000000"
               value={form.amount}
-              onChange={(event) => update("amount", event.target.value)}
+              onChange={(event) =>
+                update("amount", event.target.value)
+              }
               placeholder="Enter amount"
             />
           </label>
@@ -901,27 +1087,37 @@ export default function BillServicePanel({ service }) {
 
           {catalog.length > 0 && (
             <>
-              <div className="mb-section-title">Available products</div>
+              <div className="mb-section-title">
+                Available products
+              </div>
+
               {renderPlanCards()}
             </>
           )}
 
           <label className="mb-field">
             <span>Quantity</span>
+
             <input
               type="number"
               min="1"
+              step="1"
               value={form.quantity}
-              onChange={(event) => update("quantity", event.target.value)}
+              onChange={(event) =>
+                update("quantity", event.target.value)
+              }
             />
           </label>
 
           <label className="mb-field">
             <span>Email address</span>
+
             <input
               type="email"
               value={form.email}
-              onChange={(event) => update("email", event.target.value)}
+              onChange={(event) =>
+                update("email", event.target.value)
+              }
               placeholder="you@example.com"
             />
           </label>
@@ -957,38 +1153,28 @@ export default function BillServicePanel({ service }) {
 
       <p className="mb-secure-note">
         <ShieldCheck size={14} />
-        Your wallet is charged by the secure Moscat backend after order validation.
+        Your wallet is charged by the secure Moscat backend after order
+        validation.
       </p>
 
       <button
         type="button"
         className="mb-refresh-btn"
-        onClick={() => {
-          if (service === "airtime") loadCatalog("airtime_networks");
-          if (service === "data-bundles") {
-            loadCatalog("data_plans", { network: Number(form.network) });
-          }
-          if (service === "electricity") {
-            loadCatalog("electricity_providers");
-          }
-          if (service === "betting-funding") {
-            loadCatalog("betting_billers");
-          }
-          if (service === "education-pins") {
-            loadCatalog("education_prices");
-          }
-          if (service === "cable-tv") {
-            loadCatalog("cable_plans", { cable_name: form.cable_name });
-          }
-        }}
+        onClick={refreshOptions}
+        disabled={catalogLoading || loading}
       >
         <RefreshCw size={15} />
-        Refresh live options
+        {catalogLoading ? "Refreshing..." : "Refresh live options"}
       </button>
 
       {receipt && (
         <div className="mb-receipt-overlay">
-          <div className="mb-receipt">
+          <div
+            className="mb-receipt"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mb-receipt-title"
+          >
             <button
               type="button"
               className="mb-receipt-close"
@@ -1002,7 +1188,7 @@ export default function BillServicePanel({ service }) {
               <Check size={25} />
             </div>
 
-            <h3>Purchase completed</h3>
+            <h3 id="mb-receipt-title">Purchase completed</h3>
             <p>Your transaction response has been received.</p>
 
             <div className="mb-receipt-amount">
@@ -1012,30 +1198,38 @@ export default function BillServicePanel({ service }) {
             <div className="mb-receipt-details">
               <div>
                 <span>Service</span>
-                <strong>{SERVICE_META[receipt.service]?.title}</strong>
+                <strong>
+                  {SERVICE_META[receipt.service]?.title}
+                </strong>
               </div>
+
               <div>
                 <span>Recipient</span>
                 <strong>{receipt.recipient}</strong>
               </div>
+
               <div>
                 <span>Reference</span>
                 <strong>{receipt.reference}</strong>
               </div>
+
               <div>
                 <span>Status</span>
                 <strong>{receipt.status}</strong>
               </div>
+
               <div>
                 <span>Date</span>
                 <strong>{receipt.date}</strong>
               </div>
+
               {receipt.token && (
                 <div>
                   <span>Electricity token</span>
                   <strong>{receipt.token}</strong>
                 </div>
               )}
+
               {receipt.units && (
                 <div>
                   <span>Units</span>
@@ -1056,31 +1250,7 @@ export default function BillServicePanel({ service }) {
             <button
               type="button"
               className="mb-buy-btn"
-              onClick={() => {
-                const text = [
-                  "MOSCAT TRANSACTION RECEIPT",
-                  `Service: ${SERVICE_META[receipt.service]?.title}`,
-                  `Amount: ${money(receipt.amount)}`,
-                  `Recipient: ${receipt.recipient}`,
-                  `Reference: ${receipt.reference}`,
-                  `Status: ${receipt.status}`,
-                  `Date: ${receipt.date}`,
-                  receipt.token ? `Token: ${receipt.token}` : "",
-                  receipt.units ? `Units: ${receipt.units}` : "",
-                ]
-                  .filter(Boolean)
-                  .join("\n");
-
-                if (navigator.share) {
-                  navigator.share({
-                    title: "Moscat transaction receipt",
-                    text,
-                  }).catch(() => {});
-                } else {
-                  navigator.clipboard?.writeText(text);
-                  setNotice("Receipt copied. You can paste and share it.");
-                }
-              }}
+              onClick={shareReceipt}
             >
               <Receipt size={17} />
               Share receipt
