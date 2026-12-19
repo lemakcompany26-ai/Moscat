@@ -47,3 +47,40 @@
 .nr-buy:disabled{opacity:.45;cursor:not-allowed}
 .nr-notice{padding:12px 14px;background:#2a1d35;border:1px solid #68415f;color:#f0c9dc;border-radius:11px;font-size:12px;line-height:1.5;margin:12px 0}
 @media(max-width:420px){.nr-panel{padding:13px}.nr-progress>div{font-size:11px;padding:9px 5px}.nr-progress span{display:block;margin:4px 0 0}.nr-list-row{padding:11px 9px}.nr-list-row strong{font-size:11px}.nr-country strong{font-size:11px}}
+
+.nr-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 15px;
+  padding-top: 13px;
+  border-top: 1px solid #30265a;
+}
+
+.nr-pagination button {
+  border: 1px solid #514078;
+  border-radius: 9px;
+  padding: 9px 11px;
+  background: #241a48;
+  color: #d5c3ff;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.nr-pagination button:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+
+.nr-pagination span {
+  color: #c9c2e3;
+  text-align: center;
+  font-size: 11px;
+}
+
+.nr-pagination span small {
+  display: block;
+  color: #aaa4c7;
+  margin-top: 3px;
+}
