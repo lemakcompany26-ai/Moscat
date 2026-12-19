@@ -1,3 +1,4 @@
+import "./AdminSettings.css";
 import React,{useCallback,useEffect,useState} from "react";
 import {RefreshCw,Send,CheckCircle2,Power,MessageSquare,Save} from "lucide-react";
 import InnerPage from "../components/InnerPage";
