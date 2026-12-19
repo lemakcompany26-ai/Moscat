@@ -1,0 +1,51 @@
+.mos-admin-settings{color:#f7f3ff}
+.mas-tabs{display:flex;gap:9px;overflow-x:auto;padding:4px 0 16px;margin-bottom:14px}
+.mas-tabs button,.mas-heading>button,.mas-service button,.mas-reply-editor>button,.mas-chat-actions button{
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;
+ border:1px solid #3a2c4c;background:#17111f;color:#e8ddff;
+ border-radius:12px;padding:11px 14px;white-space:nowrap
+}
+.mas-tabs button.active,.mas-chat-actions button:first-child,.mas-reply-editor>button{
+ background:#9560e9;border-color:#9560e9;color:#fff
+}
+.mas-notice{padding:13px 15px;border:1px solid #60468a;background:#211632;color:#ddc9ff;border-radius:13px;margin:0 0 15px;overflow-wrap:anywhere}
+.mas-panel{background:#130e1b;border:1px solid #30263f;border-radius:20px;padding:18px;margin-bottom:18px;min-width:0}
+.mas-panel h2{font-size:21px;margin:5px 0 8px}
+.mas-panel>p,.mas-heading p{color:#a9a2b5;line-height:1.6}
+.mas-panel>small,.mas-heading small{color:#b48aff;font-size:10px;letter-spacing:1.8px;font-weight:800}
+.mas-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px}
+.mas-heading>div{min-width:0}
+.mas-service{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:15px 0;border-top:1px solid #30263f;flex-wrap:wrap}
+.mas-service>div{display:grid;gap:5px;min-width:140px;flex:1}
+.mas-service small{font-size:12px;color:#a9a2b5;overflow-wrap:anywhere}
+.mas-on,.mas-off{font-size:10px;font-weight:800;letter-spacing:1px;border-radius:20px;padding:7px 9px}
+.mas-on{color:#68dfac;background:#103025}
+.mas-off{color:#ff9cb4;background:#351725}
+.mas-inbox{display:grid;grid-template-columns:minmax(190px, .75fr) minmax(0,1.5fr);gap:14px}
+.mas-thread-list{display:flex;flex-direction:column;gap:7px;max-height:570px;overflow:auto}
+.mas-thread-list button{display:grid;gap:5px;text-align:left;background:#1b1425;border:1px solid #342743;border-radius:12px;padding:12px;color:#fff;min-width:0}
+.mas-thread-list button.active{border-color:#a779ff;background:#25183a}
+.mas-thread-list small{color:#a9a2b5;overflow-wrap:anywhere}
+.mas-chat{min-width:0;background:#0e0a14;border:1px solid #30263f;border-radius:14px;padding:12px}
+.mas-chat-messages{display:flex;flex-direction:column;gap:10px;max-height:420px;overflow:auto}
+.mas-chat-messages article{max-width:88%;padding:11px;border-radius:12px;overflow-wrap:anywhere}
+.mas-chat-messages article.customer{background:#21192d;align-self:flex-start}
+.mas-chat-messages article.admin{background:#39205e;align-self:flex-end}
+.mas-chat-messages small{color:#b5a8c8;font-size:10px}
+.mas-chat-messages p{white-space:pre-wrap;line-height:1.5;margin:6px 0}
+.mas-chat textarea,.mas-reply-editor textarea,.mas-reply-editor input{box-sizing:border-box;width:100%;background:#09070d;border:1px solid #443653;border-radius:10px;color:#fff;padding:11px;font:inherit}
+.mas-chat textarea{margin-top:12px;min-height:85px}
+.mas-chat-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:8px}
+.mas-reply-editor{border-top:1px solid #30263f;padding:15px 0;display:grid;gap:10px}
+.mas-reply-editor label{display:grid;gap:7px;color:#d9cdea;font-size:13px}
+.mas-reply-editor textarea{min-height:75px;resize:vertical}
+.mas-reply-editor .mas-check{display:flex;align-items:center;gap:8px}
+.mas-reply-editor .mas-check input{width:auto}
+@media(max-width:650px){
+ .mas-panel{padding:14px}
+ .mas-heading{flex-direction:column}
+ .mas-inbox{grid-template-columns:1fr}
+ .mas-thread-list{max-height:230px}
+ .mas-service{align-items:flex-start}
+ .mas-service button{width:100%}
+}
