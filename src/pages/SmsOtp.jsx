@@ -363,14 +363,8 @@ else setStep("countries"):
   }
 
   function goBack() {
-    setNotice("");
-    setConfirmItem(null);
-    if (step === "platforms") setStep("server");
-    else if (step === "listings") {
-      if (server === "server_1") setStep("server");
-      else setStep("countries");
-    } else if (step === "countries") setStep("platforms");
-    setPage(1);
+    if (server === "server_1") setStep("platforms");
+else setStep("countries");
   }
 
   const locationLabel = server === "server_1"
