@@ -1,4 +1,3 @@
-
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -14,9 +13,14 @@ import { fleexa, getProviderRows } from "../lib/providerApi";
 import { otpOrderAction, newOtpRequestKey } from "../lib/otpOrders";
 import "./NumberRentals.css";
 
-const money = n => "₦" + Number(n || 0).toLocaleString("en-NG");
-const durations = [1, 2, 3, 4, 5, 6];
 const PAGE_SIZE = 15;
+const DURATIONS = [1, 2, 3, 4, 5, 6];
+
+const money = value =>
+  "₦" + Number(value || 0).toLocaleString("en-NG", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
 
 function Pagination({ page, total, onChange }) {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -59,39 +63,55 @@ export default function NumberRentals() {
   const [area, setArea] = useState(null);
   const [duration, setDuration] = useState(1);
   const [search, setSearch] = useState("");
+
   const [loading, setLoading] = useState(true);
   const [buying, setBuying] = useState(false);
   const [notice, setNotice] = useState("");
-  const [wallet, setWallet] = useState(null);
 
   const [platformPage, setPlatformPage] = useState(1);
   const [areaPage, setAreaPage] = useState(1);
 
   useEffect(() => {
-    let alive = true;
+    let active = true;
 
-    fleexa.usApps()
-      .then(data => {
-        if (alive) {
-          setPlatforms(getProviderRows(data));
-          setPlatformPage(1);
+    async function loadPlatforms() {
+      setLoading(true);
+
+      try {
+        const data = await fleexa.usApps();
+
+        if (!active) return;
+
+        const rows = getProviderRows(data);
+        setPlatforms(rows);
+        setPlatformPage(1);
+
+        if (!rows.length) {
+          setNotice("No rental platforms are currently available.");
         }
-      })
-      .catch(e => {
-        if (alive) setNotice(e.message || "Platforms could not be loaded.");
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
+      } catch (error) {
+        if (active) {
+          setNotice(
+            error?.message || "Platforms could not be loaded."
+          );
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    loadPlatforms();
 
     return () => {
-      alive = false;
+      active = false;
     };
   }, []);
 
   const visiblePlatforms = useMemo(() => {
-    return platforms.filter(p =>
-      otpName(p).toLowerCase().includes(search.trim().toLowerCase())
+    const query = search.trim().toLowerCase();
+
+    return platforms.filter(item =>
+      otpName(item).toLowerCase().includes(query)
     );
   }, [platforms, search]);
 
@@ -100,23 +120,28 @@ export default function NumberRentals() {
     Math.ceil(visiblePlatforms.length / PAGE_SIZE)
   );
 
-  const paginatedPlatforms = useMemo(() => {
-    const start = (platformPage - 1) * PAGE_SIZE;
-    return visiblePlatforms.slice(start, start + PAGE_SIZE);
-  }, [visiblePlatforms, platformPage]);
+  const paginatedPlatforms = visiblePlatforms.slice(
+    (platformPage - 1) * PAGE_SIZE,
+    platformPage * PAGE_SIZE
+  );
 
   const areaPages = Math.max(
     1,
     Math.ceil(areas.length / PAGE_SIZE)
   );
 
-  const paginatedAreas = useMemo(() => {
-    const start = (areaPage - 1) * PAGE_SIZE;
-    return areas.slice(start, start + PAGE_SIZE);
-  }, [areas, areaPage]);
+  const paginatedAreas = areas.slice(
+    (areaPage - 1) * PAGE_SIZE,
+    areaPage * PAGE_SIZE
+  );
 
-  const selectedDuration = area?.duration_prices?.find(d =>
-    Number(d.months ?? d.time ?? d.duration) === Number(duration)
+  const durationRows = Array.isArray(area?.duration_prices)
+    ? area.duration_prices
+    : [];
+
+  const selectedDuration = durationRows.find(item =>
+    Number(item.months ?? item.time ?? item.duration) ===
+    Number(duration)
   );
 
   function updateSearch(value) {
@@ -124,23 +149,22 @@ export default function NumberRentals() {
     setPlatformPage(1);
   }
 
-  async function choosePlatform(item) {
-    const name = otpName(item);
-
-    setPlatform(name);
-    setArea(null);
-    setAreas([]);
-    setAreaPage(1);
-    setNotice("");
+  async function loadAreas() {
     setLoading(true);
-    setStep("listings");
+    setNotice("");
+    setAreas([]);
+    setArea(null);
+    setAreaPage(1);
 
     try {
-      const result = await otpCatalog("server_1", "number-rentals");
+      const result = await otpCatalog(
+        "server_1",
+        "number-rentals"
+      );
+
       const rows = otpRows(result.areas);
 
       setAreas(rows);
-      setAreaPage(1);
 
       if (!rows.length) {
         setNotice(
@@ -148,37 +172,44 @@ export default function NumberRentals() {
           "No rental areas are currently available."
         );
       }
-    } catch (e) {
-      setNotice(e.message || "Live rental prices could not be loaded.");
+    } catch (error) {
+      setNotice(
+        error?.message ||
+        "Live rental prices could not be loaded."
+      );
     } finally {
       setLoading(false);
     }
   }
 
-  async function refresh() {
-    if (!platform) return;
+  async function choosePlatform(item) {
+    const name = otpName(item);
 
-    setLoading(true);
-    setNotice("");
-
-    try {
-      const result = await otpCatalog("server_1", "number-rentals");
-      const rows = otpRows(result.areas);
-
-      setAreas(rows);
-      setAreaPage(1);
-
-      if (!rows.length) {
-        setNotice(
-          result.catalog_warnings?.join(" ") ||
-          "No rental areas are currently available."
-        );
-      }
-    } catch (e) {
-      setNotice(e.message || "Could not refresh rental prices.");
-    } finally {
-      setLoading(false);
+    if (!name) {
+      setNotice("This platform does not have a valid name.");
+      return;
     }
+
+    setPlatform(name);
+    setArea(null);
+    setAreas([]);
+    setAreaPage(1);
+    setDuration(1);
+    setNotice("");
+    setStep("listings");
+
+    await loadAreas();
+  }
+
+  async function refresh() {
+    if (!platform || loading) return;
+    await loadAreas();
+  }
+
+  function chooseArea(item) {
+    setArea(item);
+    setDuration(1);
+    setNotice("");
   }
 
   async function purchase() {
@@ -188,6 +219,20 @@ export default function NumberRentals() {
 
     if (!Number.isFinite(price) || price <= 0) {
       setNotice("A valid price is not available for this duration.");
+      return;
+    }
+
+    const areaCode =
+      area.area_code ??
+      area.code ??
+      area.id;
+
+    if (
+      areaCode === null ||
+      areaCode === undefined ||
+      areaCode === ""
+    ) {
+      setNotice("The selected rental area does not have a valid area code.");
       return;
     }
 
@@ -202,9 +247,7 @@ export default function NumberRentals() {
         app_name: platform,
         service_name: platform,
         duration_months: Number(duration),
-        area_code: String(
-          area.area_code ?? area.code ?? area.id ?? ""
-        )
+        area_code: String(areaCode)
       });
 
       if (result.order_id) {
@@ -215,10 +258,15 @@ export default function NumberRentals() {
           }
         });
       } else {
-        setNotice(result.message || "Rental request submitted.");
+        setNotice(
+          result.message ||
+          "Your rental request was submitted. Check MY NUMBERS for its status."
+        );
       }
-    } catch (e) {
-      setNotice(e.message || "Rental purchase failed.");
+    } catch (error) {
+      setNotice(
+        error?.message || "Rental purchase failed. Please try again."
+      );
     } finally {
       setBuying(false);
     }
@@ -264,6 +312,7 @@ export default function NumberRentals() {
             </div>
 
             <button
+              type="button"
               className="nr-country"
               onClick={() => setStep("platform")}
             >
@@ -282,10 +331,12 @@ export default function NumberRentals() {
         {step === "platform" && (
           <section className="nr-panel">
             <button
+              type="button"
               className="nr-back"
               onClick={() => setStep("country")}
             >
-              <ArrowLeft size={16} /> Country
+              <ArrowLeft size={16} />
+              Country
             </button>
 
             <div className="nr-panel-title">
@@ -302,7 +353,7 @@ export default function NumberRentals() {
             <input
               className="nr-search"
               value={search}
-              onChange={e => updateSearch(e.target.value)}
+              onChange={event => updateSearch(event.target.value)}
               placeholder="Search WhatsApp, Telegram, TikTok..."
             />
 
@@ -311,13 +362,15 @@ export default function NumberRentals() {
             ) : (
               <>
                 <div className="nr-platform-list">
-                  {paginatedPlatforms.map((p, i) => (
+                  {paginatedPlatforms.map((item, index) => (
                     <button
-                      key={p.id || otpName(p) || i}
+                      type="button"
+                      key={item.id || otpName(item) || index}
                       className="nr-list-row"
-                      onClick={() => choosePlatform(p)}
+                      onClick={() => choosePlatform(item)}
+                      disabled={loading}
                     >
-                      <span>{otpName(p)}</span>
+                      <span>{otpName(item)}</span>
                       <strong>Select →</strong>
                     </button>
                   ))}
@@ -341,10 +394,15 @@ export default function NumberRentals() {
           <>
             <section className="nr-panel">
               <button
+                type="button"
                 className="nr-back"
-                onClick={() => setStep("platform")}
+                onClick={() => {
+                  setStep("platform");
+                  setArea(null);
+                }}
               >
-                <ArrowLeft size={16} /> Platforms
+                <ArrowLeft size={16} />
+                Platforms
               </button>
 
               <div className="nr-heading">
@@ -354,11 +412,13 @@ export default function NumberRentals() {
                 </div>
 
                 <button
+                  type="button"
                   className="nr-refresh"
                   onClick={refresh}
                   disabled={loading}
                 >
-                  <RefreshCw size={15} /> Refresh
+                  <RefreshCw size={15} />
+                  Refresh
                 </button>
               </div>
 
@@ -368,26 +428,26 @@ export default function NumberRentals() {
                 </p>
               ) : (
                 <>
-                  {paginatedAreas.map((a, i) => (
+                  {paginatedAreas.map((item, index) => (
                     <button
-                      key={a.id || a.area_code || i}
+                      type="button"
+                      key={item.id || item.area_code || index}
                       className={
                         "nr-list-row nr-area " +
-                        (area === a ? "selected" : "")
+                        (area === item ? "selected" : "")
                       }
-                      onClick={() => {
-                        setArea(a);
-                        setDuration(1);
-                      }}
+                      onClick={() => chooseArea(item)}
                     >
                       <span>
-                      <b>{otpName(a)}</b>
-                      <small>United States · {platform} · Rental area</small>
+                        <b>{otpName(item)}</b>
+                        <small>
+                          United States · {platform} · Rental area
+                        </small>
                       </span>
 
                       <strong>
-                        {a.selling_price_ngn != null
-                          ? money(a.selling_price_ngn) + " / month"
+                        {item.selling_price_ngn != null
+                          ? money(item.selling_price_ngn) + " / month"
                           : "Price unavailable"}
                       </strong>
                     </button>
@@ -422,35 +482,42 @@ export default function NumberRentals() {
                 </div>
 
                 <div className="nr-duration-grid">
-                  {durations.map(n => {
-                    const row = area.duration_prices?.find(d =>
-                      Number(d.months ?? d.time ?? d.duration) === n
+                  {DURATIONS.map(months => {
+                    const row = durationRows.find(item =>
+                      Number(
+                        item.months ??
+                        item.time ??
+                        item.duration
+                      ) === months
                     );
 
                     const price = Number(row?.selling_price_ngn);
-                    const valid = Boolean(
-                      row && Number.isFinite(price) && price > 0
-                    );
+
+                    const valid =
+                      Boolean(row) &&
+                      Number.isFinite(price) &&
+                      price > 0;
 
                     return (
                       <button
-                        key={n}
+                        type="button"
+                        key={months}
                         disabled={!valid}
                         className={
                           "nr-duration " +
-                          (duration === n ? "selected" : "")
+                          (duration === months ? "selected" : "")
                         }
-                        onClick={() => setDuration(n)}
+                        onClick={() => setDuration(months)}
                       >
                         <span>
-                          {n} {n === 1 ? "Month" : "Months"}
+                          {months} {months === 1 ? "Month" : "Months"}
                         </span>
 
                         <b>
                           {valid ? money(price) : "Unavailable"}
                         </b>
 
-                        {duration === n && valid && (
+                        {duration === months && valid && (
                           <CheckCircle2 size={15} />
                         )}
                       </button>
@@ -492,6 +559,7 @@ export default function NumberRentals() {
 
                 <div className="nr-total">
                   <span>Total</span>
+
                   <strong>
                     {selectedDuration
                       ? money(selectedDuration.selling_price_ngn)
@@ -500,6 +568,7 @@ export default function NumberRentals() {
                 </div>
 
                 <button
+                  type="button"
                   className="nr-buy"
                   onClick={purchase}
                   disabled={!selectedDuration || buying}
