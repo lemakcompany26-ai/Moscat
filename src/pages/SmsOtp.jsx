@@ -98,10 +98,30 @@ export default function SmsOtp() {
   }
 
   async function chooseServer(key) {
-    resetSelection();
-    setServer(key);
-    setNotice("");
-    setLoading(true);
+  resetSelection();
+  setServer(key);
+  setNotice("");
+  setLoading(true
+    try {
+    const data = await otpCatalog(key, "sms-otp");
+    const serviceRows = otpRows(data.services);
+
+    setServices(serviceRows);
+    setStep("platforms");
+
+    if (!serviceRows.length) {
+      setNotice(
+        key === "server_1"
+          ? "No US services are currently available."
+          : "No international services are currently available."
+      );
+    }
+  } catch (e) {
+    setNotice(getError(e));
+  } finally {
+    setLoading(false);
+  }
+    }
     try {
       const data = await otpCatalog(key, "sms-otp");
       const serviceRows = otpRows(data.services);
@@ -143,27 +163,60 @@ export default function SmsOtp() {
   const pageServices = filteredServices.slice((page-1)*PAGE_SIZE, page*PAGE_SIZE);
 
   async function choosePlatform(item) {
-    setPlatform(item);
-    setCountries([]);
-    setCountry(null);
-    setCountrySearch("");
-    setPage(1);
-    setNotice("");
-    setLoading(true);
-    try {
-      const data = await otpCatalog("server_2", "sms-otp");
-      const list = otpRows(data.countries).filter(item => {
-        const code = otpCountryCode(item);
-        const name = otpCountryName(item).toLowerCase();
-        return code !== "US" && code !== "USA" &&
-          name !== "united states" && name !== "united states of america";
+  setPlatform(item);
+  setCountries([]);
+  setCountry(null);
+  setCountrySearch("");
+  setPage(1);
+  setNotice("");
+  setLoading(true);
+
+  try {
+    if (server === "server_1") {
+      const data = await otpCatalog("server_1", "sms-otp", {
+        platform_key: String(otpId(item))
       });
+
+      const rows = otpRows(data.prices).map(row => ({
+        ...row,
+        _platform: item,
+        _platform_id: otpId(item),
+        _platform_name: otpName(item)
+      }));
+
+      setPrices(rows);
+      setStep("listings");
+
+      if (!rows.length) {
+        setNotice(
+          "No live US listings are available for this platform. Refresh or choose another service."
+        );
+      }
+    } else {
+      const data = await otpCatalog("server_2", "sms-otp");
+
+      const list = otpRows(data.countries).filter(countryItem => {
+        const code = otpCountryCode(countryItem);
+        const name = otpCountryName(countryItem).toLowerCase();
+
+        return code !== "US" &&
+          code !== "USA" &&
+          name !== "united states" &&
+          name !== "united states of america";
+      });
+
       setCountries(list);
       setStep("countries");
-      if (!list.length) setNotice("No countries are available for this service right now.");
-    } catch (e) { setNotice(getError(e)); }
-    finally { setLoading(false); }
-  }
+
+      if (!list.length) {
+        setNotice("No countries are available for this service right now.");
+      }
+    }
+  } catch (e) {
+    setNotice(getError(e));
+  } finally {
+    setLoading(false); }
+    }
 
   const filteredCountries = useMemo(() => {
     const q = countrySearch.trim().toLowerCase();
@@ -202,11 +255,50 @@ export default function SmsOtp() {
   const pagePrices = prices.slice((page-1)*PAGE_SIZE, page*PAGE_SIZE);
 
   async function refreshListings() {
-    setPage(1);
-    if (server === "server_1") await chooseServer("server_1");
-    else if (country) await chooseCountry(country);
-  }
+  setPage(1);
+  setLoading(true);
+  setNotice("");
 
+  try {
+    if (server === "server_1" && platform) {
+      const data = await otpCatalog("server_1", "sms-otp", {
+        platform_key: String(otpId(platform))
+      });
+
+      const rows = otpRows(data.prices).map(row => ({
+        ...row,
+        _platform: platform,
+        _platform_id: otpId(platform),
+        _platform_name: otpName(platform)
+      }));
+
+      setPrices(rows);
+
+      if (!rows.length) {
+        setNotice("No live US listings are available for this platform.");
+      }
+    } else if (server === "server_2" && country && platform) {
+      const data = await otpCatalog("server_2", "sms-otp", {
+        platform_key: String(otpId(platform)),
+        country_id: String(otpCountryId(country)),
+        country_code: otpCountryCode(country)
+      });
+
+      const rows = otpRows(data.prices);
+      setPrices(rows);
+      setStep("listings");
+
+      if (!rows.length) {
+        setNotice("No live prices are available for this country and service.");
+      }
+    }
+  } catch (e) {
+    setNotice(getError(e));
+  } finally {
+    setLoading(false);
+  }
+}
+  
   function openConfirmation(item) {
     const amount = Number(otpPrice(item));
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -247,8 +339,8 @@ export default function SmsOtp() {
         selling_price_ngn: amount,
         session_minutes: isUS ? 3 : 10
       };
-      if (server === "server_2") {
-        const pool = getListingId(confirmItem);
+      if (server === "server_1") setStep("platforms");
+else setStep("countries"):
         if (pool !== null) payload.pool = String(pool);
       } else {
         const area = confirmItem?.area_code ?? confirmItem?.areaCode;
