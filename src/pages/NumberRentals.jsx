@@ -381,8 +381,8 @@ export default function NumberRentals() {
                       }}
                     >
                       <span>
-                        <b>{otpName(a)}</b>
-                        <small>United States · Rental area</small>
+                      <b>{otpName(a)}</b>
+                      <small>United States · {platform} · Rental area</small>
                       </span>
 
                       <strong>
