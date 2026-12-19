@@ -2,6 +2,7 @@
 import React,{useEffect,useState} from "react";
 import {useNavigate} from "react-router-dom";
 import {supabase} from "../lib/supabase";
+import "../components/AuthPage.css";
 
 export default function ProfileCompletion(){
  const navigate=useNavigate();
@@ -9,6 +10,7 @@ export default function ProfileCompletion(){
  const [loaded,setLoaded]=useState(false);
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState("");
+ const [promoState,setPromoState]=useState("");
  const [form,setForm]=useState({
   full_name:"",username:"",promo_code:""
  });
@@ -24,21 +26,27 @@ export default function ProfileCompletion(){
      return;
     }
     if(!active)return;
-
     setUser(user);
 
-    const {data:profile}=await supabase
+    const {data:profile,error:profileError}=await supabase
      .from("profiles")
-     .select("full_name,username")
+     .select("full_name,username,profile_completed")
      .eq("id",user.id)
      .maybeSingle();
 
+    if(profileError)throw profileError;
     if(!active)return;
+
+    if(profile?.profile_completed){
+     navigate("/dashboard",{replace:true});
+     return;
+    }
 
     const meta=user.user_metadata||{};
     setForm({
-     full_name:profile?.full_name||meta.full_name||meta.name||"",
-     username:profile?.username||meta.username||"",
+     full_name:profile?.full_name&&profile.full_name!=="MOSCAT Member"
+      ?profile.full_name:meta.full_name||meta.name||"",
+     username:profile?.username||"",
      promo_code:meta.promo_code||""
     });
    }catch(error){
@@ -52,42 +60,53 @@ export default function ProfileCompletion(){
   return()=>{active=false;};
  },[navigate]);
 
+ async function checkPromo(){
+  const code=form.promo_code.trim().toUpperCase();
+  if(!code){setPromoState("");return true;}
+
+  setPromoState("checking");
+  try{
+   const {data,error}=await supabase.functions.invoke(
+    "validate-promo-code",{body:{code}}
+   );
+   if(error)throw error;
+   const valid=data?.valid===true;
+   setPromoState(valid?"valid":"invalid");
+   return valid;
+  }catch{
+   setPromoState("invalid");
+   return false;
+  }
+ }
+
  async function submit(e){
   e.preventDefault();
   if(!user)return;
 
-  setBusy(true);setMessage("");
+  setBusy(true);
+  setMessage("");
 
   try{
    const full_name=form.full_name.trim();
    const username=form.username.trim().toLowerCase();
    const promo_code=form.promo_code.trim().toUpperCase();
 
-   if(full_name.length<3)
-    throw Error("Enter your full name.");
+   if(full_name.length<3)throw Error("Enter your full name.");
+   if(!/^[a-z0-9_]{3,30}$/.test(username))
+    throw Error("Username must be 3–30 characters using letters, numbers or underscores.");
 
-   if(!/^[a-z0-9_]{3,20}$/.test(username))
-    throw Error("Username must be 3–20 characters using letters, numbers or underscores.");
+   if(promo_code&&!await checkPromo())
+    throw Error("This promo code is invalid, expired or inactive.");
 
-   if(promo_code){
-    const {data,error}=await supabase.functions.invoke(
-     "validate-promo-code",
-     {body:{code:promo_code}}
-    );
-    if(error||data?.valid!==true)
-     throw Error("This promo code is invalid or inactive.");
-   }
+   const {error:saveError}=await supabase.from("profiles").upsert({
+    id:user.id,
+    full_name,
+    username,
+    email:user.email,
+    profile_completed:true
+   },{onConflict:"id"});
 
-   const {error:profileError}=await supabase
-    .from("profiles")
-    .upsert({
-     id:user.id,
-     full_name,
-     username,
-     email:user.email
-    },{onConflict:"id"});
-
-   if(profileError)throw profileError;
+   if(saveError)throw saveError;
 
    const {error:metaError}=await supabase.auth.updateUser({
     data:{full_name,username,promo_code}
@@ -95,10 +114,7 @@ export default function ProfileCompletion(){
 
    if(metaError)throw metaError;
 
-   navigate(
-    user.app_metadata?.role==="admin"?"/admin":"/dashboard",
-    {replace:true}
-   );
+   navigate("/dashboard",{replace:true,state:{welcome:true}});
   }catch(error){
    setMessage(error.message||"Unable to save your profile.");
   }finally{
@@ -106,50 +122,49 @@ export default function ProfileCompletion(){
   }
  }
 
- if(!loaded){
-  return <main className="mos-auth">
-   <section className="mos-auth-card">
-    Loading your Google profile…
-   </section>
-  </main>;
- }
+ if(!loaded)return <main className="mos-auth">
+  <section className="mos-auth-card">Loading your account…</section>
+ </main>;
 
  return <main className="mos-auth">
   <section className="mos-auth-card">
    <div className="mos-auth-welcome">
     <div className="mos-auth-avatar">M</div>
-    <div>
-     <small>MOSCAT ACCOUNT</small>
-     <h1>Complete your profile</h1>
-    </div>
+    <div><small>MOSCAT ACCOUNT</small><h1>Complete your profile</h1></div>
    </div>
 
    <p className="auth-intro">
-    Your Google email is verified. Complete these details
-    before continuing to your MOSCAT dashboard.
+    Complete your details before accessing your MOSCAT dashboard.
    </p>
 
    <form onSubmit={submit}>
     <label>FULL NAME
      <input value={form.full_name}
       onChange={e=>setForm({...form,full_name:e.target.value})}
-      placeholder="Enter your full name" required/>
+      placeholder="Enter your real full name" required/>
     </label>
 
     <label>USERNAME
      <input value={form.username}
-      onChange={e=>setForm({...form,username:e.target.value})}
-      placeholder="Choose a username" required/>
+      onChange={e=>setForm({...form,username:e.target.value.toLowerCase()})}
+      placeholder="Choose a username" minLength={3} required/>
     </label>
 
-    <label>PROMO CODE (OPTIONAL)
+    <label>PROMO CODE <small>(OPTIONAL)</small>
      <input value={form.promo_code}
-      onChange={e=>setForm({...form,promo_code:e.target.value.toUpperCase()})}
-      placeholder="Enter promo code"/>
+      onChange={e=>{
+       setForm({...form,promo_code:e.target.value.toUpperCase()});
+       setPromoState("");
+      }}
+      onBlur={()=>form.promo_code.trim()&&checkPromo()}
+      placeholder="Enter an active promo code"/>
+     {promoState==="checking"&&<small>Checking code…</small>}
+     {promoState==="valid"&&<small style={{color:"#5cdb9b"}}>✓ Active promo code</small>}
+     {promoState==="invalid"&&<small style={{color:"#ff8298"}}>Invalid or inactive code</small>}
     </label>
 
     <button className="mos-primary-btn" disabled={busy||!user}>
-     {busy?"Saving profile…":"Continue to dashboard →"}
+     {busy?"Saving your profile…":"Continue to dashboard →"}
     </button>
    </form>
 
