@@ -11,6 +11,7 @@ export default function ProfileCompletion(){
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState("");
  const [promoState,setPromoState]=useState("");
+ const [referralCode,setReferralCode]=useState("");
  const [form,setForm]=useState({
   full_name:"",username:"",promo_code:""
  });
@@ -28,6 +29,26 @@ export default function ProfileCompletion(){
     if(!active)return;
     setUser(user);
 
+    const urlCode=
+     new URLSearchParams(window.location.search)
+      .get("ref")?.trim().toUpperCase()||"";
+
+    let storedCode="";
+    try{
+     storedCode=window.sessionStorage.getItem(
+      "moscat_pending_referral_code"
+     )||"";
+    }catch{}
+
+    const code=(
+     urlCode||
+     storedCode||
+     user.user_metadata?.referral_code||
+     ""
+    ).trim().toUpperCase();
+
+    setReferralCode(code);
+
     const {data:profile,error:profileError}=await supabase
      .from("profiles")
      .select("full_name,username,profile_completed")
@@ -38,6 +59,7 @@ export default function ProfileCompletion(){
     if(!active)return;
 
     if(profile?.profile_completed){
+     if(code)await attachReferral(user,code);
      navigate("/dashboard",{replace:true});
      return;
     }
@@ -60,6 +82,25 @@ export default function ProfileCompletion(){
   return()=>{active=false;};
  },[navigate]);
 
+ async function attachReferral(currentUser,code){
+  if(!code)return;
+  const {error:metaError}=await supabase.auth.updateUser({
+   data:{referral_code:code}
+  });
+  if(metaError)throw metaError;
+
+  const {data,error}=await supabase.rpc(
+   "moscat_attach_referral",
+   {p_referral_code:code}
+  );
+  if(error)throw error;
+
+  try{
+   window.sessionStorage.removeItem("moscat_pending_referral_code");
+  }catch{}
+  return data;
+ }
+
  async function checkPromo(){
   const code=form.promo_code.trim().toUpperCase();
   if(!code){setPromoState("");return true;}
@@ -70,7 +111,9 @@ export default function ProfileCompletion(){
     "validate-promo-code",{body:{code}}
    );
    if(error)throw error;
-   const valid=data?.valid===true;
+   const valid=data?.valid===true||
+    data?.is_valid===true||
+    data?.result?.is_valid===true;
    setPromoState(valid?"valid":"invalid");
    return valid;
   }catch{
@@ -109,12 +152,31 @@ export default function ProfileCompletion(){
    if(saveError)throw saveError;
 
    const {error:metaError}=await supabase.auth.updateUser({
-    data:{full_name,username,promo_code}
+    data:{
+     full_name,
+     username,
+     promo_code,
+     ...(referralCode?{referral_code:referralCode}:{})
+    }
    });
-
    if(metaError)throw metaError;
 
-   navigate("/dashboard",{replace:true,state:{welcome:true}});
+   if(referralCode){
+    const {error:refError}=await supabase.rpc(
+     "moscat_attach_referral",
+     {p_referral_code:referralCode}
+    );
+    if(refError)throw refError;
+
+    try{
+     window.sessionStorage.removeItem("moscat_pending_referral_code");
+    }catch{}
+   }
+
+   navigate("/dashboard",{
+    replace:true,
+    state:{welcome:true}
+   });
   }catch(error){
    setMessage(error.message||"Unable to save your profile.");
   }finally{
