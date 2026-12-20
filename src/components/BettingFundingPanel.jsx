@@ -2,9 +2,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
 import {
-  ArrowLeft, Check, CircleCheck, Copy, Loader2,
-  RefreshCw, ShieldCheck, Ticket, UserRoundCheck,
-  Wallet, ChevronRight
+  ArrowLeft,
+  Check,
+  CircleCheck,
+  Copy,
+  Loader2,
+  RefreshCw,
+  ShieldCheck,
+  Ticket,
+  UserRoundCheck,
+  Wallet,
+  ChevronRight
 } from "lucide-react";
 import "./BettingFundingPanel.css";
 
@@ -18,7 +26,29 @@ const PLATFORM_COLORS = [
   ["#f28c28", "#211206"],
   ["#4b2b91", "#ffffff"],
   ["#087f8c", "#ffffff"],
-  ["#b3d5f2", "#101d2b"]
+  ["#b3d5f2", "#101d2b"],
+  ["#e83b70", "#ffffff"],
+  ["#ef8a25", "#ffffff"]
+];
+
+// These are fallback entries only.
+// Bigisub's live catalogue takes priority whenever it returns a matching platform.
+const FALLBACK_PLATFORMS = [
+  {
+    code: "biller-sporty-bet",
+    name: "SportyBet",
+    min_amount: 100,
+    max_amount: 1000000,
+    fallback: true
+  },
+  {
+    code: "MSPORT",
+    name: "MSport",
+    min_amount: 100,
+    max_amount: 1000000,
+    fallback: true,
+    provisional: true
+  }
 ];
 
 const billerCode = item =>
@@ -82,6 +112,7 @@ export default function BettingFundingPanel() {
   const [amount, setAmount] = useState("");
 
   const [verified, setVerified] = useState(null);
+
   const [loadingPlatforms, setLoadingPlatforms] = useState(true);
   const [verifying, setVerifying] = useState(false);
   const [paying, setPaying] = useState(false);
@@ -130,36 +161,67 @@ export default function BettingFundingPanel() {
         kind: "betting_billers"
       });
 
-      const rows = normaliseRows(response)
+      const liveRows = normaliseRows(response)
         .filter(item =>
           billerCode(item) && billerName(item)
         );
 
-      const unique = [
-        ...new Map(
-          rows.map(item => [
-            billerCode(item).toLowerCase(),
-            item
-          ])
-        ).values()
-      ];
+      const liveMap = new Map(
+        liveRows.map(item => [
+          billerCode(item).toLowerCase(),
+          {
+            ...item,
+            fallback: false,
+            provisional: false
+          }
+        ])
+      );
 
-      setPlatforms(unique.slice(0, 10));
+      // Live Bigisub records override fallback records.
+      const combined = new Map();
 
-      if (!unique.length) {
-        setNotice(
-          "Bigisub returned no supported betting platforms. Please refresh shortly."
+      FALLBACK_PLATFORMS.forEach(item => {
+        combined.set(
+          billerCode(item).toLowerCase(),
+          item
         );
-      } else if (unique.length < 10) {
+      });
+
+      liveMap.forEach((item, code) => {
+        combined.set(code, item);
+      });
+
+      const result = [...combined.values()];
+
+      // Put the requested platforms near the top.
+      result.sort((a, b) => {
+        const priority = name => {
+          const n = billerName(name).toLowerCase();
+
+          if (n.includes("sporty")) return 0;
+          if (n.includes("msport")) return 1;
+          return 2;
+        };
+
+        return priority(a) - priority(b);
+      });
+
+      setPlatforms(result.slice(0, 12));
+
+      if (!liveRows.length) {
         setNotice(
-          `Bigisub currently returned ${unique.length} supported platforms. Only live providers are displayed.`
+          "The live Bigisub catalogue could not be confirmed. SportyBet and MSport are shown as fallback options; verify availability before funding."
+        );
+      } else {
+        setNotice(
+          "Live betting platforms loaded. MSport may require Bigisub to confirm its biller code."
         );
       }
     } catch (err) {
-      setPlatforms([]);
+      setPlatforms(FALLBACK_PLATFORMS);
       setError(
         err?.message ||
-        "Could not load betting platforms."
+        "Could not load the live betting catalogue. Fallback platforms are displayed."
       );
     } finally {
       setLoadingPlatforms(false);
@@ -201,7 +263,12 @@ export default function BettingFundingPanel() {
     setVerified(null);
     setReceipt(null);
     setError("");
-    setNotice("");
+
+    setNotice(
+      item.provisional
+        ? "MSport is selected. Its Bigisub biller code is provisional and must be accepted by Bigisub verification."
+        : ""
+    );
   }
 
   async function verifyAccount() {
@@ -219,7 +286,6 @@ export default function BettingFundingPanel() {
 
     setVerifying(true);
     setError("");
-    setNotice("");
     setVerified(null);
 
     try {
@@ -253,13 +319,12 @@ export default function BettingFundingPanel() {
         response?.name;
 
       if (
-        !customerName &&
-        details?.valid !== true &&
-        details?.is_valid !== true
+        !customerName ||
+        details?.valid === false
       ) {
         throw new Error(
           response?.message ||
-          "The provider did not return a verified account name. Check the ID and try again."
+          "Bigisub did not return a verified customer name. Check the customer ID and platform code."
         );
       }
 
@@ -273,6 +338,10 @@ export default function BettingFundingPanel() {
           details?.validation_reference ||
           response?.validation_reference ||
           null,
+        requires_validation_ref:
+          details?.requires_validation_ref ??
+          response?.requires_validation_ref ??
+          false,
         min_amount:
           details?.min_amount ??
           chosen?.min_amount ??
@@ -284,7 +353,7 @@ export default function BettingFundingPanel() {
       });
 
       setNotice(
-        "Betting account verified. Confirm the name before funding."
+        "Account verified successfully. Confirm the account name before funding."
       );
     } catch (err) {
       setError(
@@ -312,6 +381,16 @@ export default function BettingFundingPanel() {
       return;
     }
 
+    if (
+      verified.requires_validation_ref &&
+      !verified.validation_reference
+    ) {
+      setError(
+        "The provider requires a validation reference, but none was returned. Please verify the account again."
+      );
+      return;
+    }
+
     setPaying(true);
     setError("");
     setNotice("");
@@ -328,9 +407,15 @@ export default function BettingFundingPanel() {
         amount: value
       });
 
+      const details =
+        response?.data &&
+        typeof response.data === "object"
+          ? response.data
+          : response;
+
       const status = String(
+        details?.status ||
         response?.status ||
-        response?.receipt?.status ||
         "processing"
       ).toLowerCase();
 
@@ -340,16 +425,27 @@ export default function BettingFundingPanel() {
         "queued"
       ].includes(status);
 
+      const failed = [
+        "failed",
+        "rejected",
+        "cancelled"
+      ].includes(status);
+
       setReceipt({
-        status: pending ? "Pending" : "successful",
+        status: pending
+          ? "Pending"
+          : failed
+            ? "Failed"
+            : "successful",
         amount: Number(
+          details?.amount ??
           response?.amount ??
-          response?.receipt?.amount_debited ??
           value
         ),
         reference:
+          details?.reference ||
+          details?.transaction_id ||
           response?.reference ||
-          response?.receipt?.reference ||
           response?.request_id ||
           "—",
         platform: billerName(chosen),
@@ -357,18 +453,23 @@ export default function BettingFundingPanel() {
         customerId: customerId.trim(),
         date: new Date().toLocaleString("en-NG"),
         message:
+          details?.status_detail ||
           response?.message ||
           (
             pending
               ? "Your payment is being confirmed."
-              : "Betting wallet funding completed."
+              : failed
+                ? "The provider reported a failed transaction."
+                : "Betting wallet funding completed."
           )
       });
 
       setNotice(
         pending
           ? "Your request is pending provider confirmation. Do not submit it again."
-          : "Betting wallet funded successfully."
+          : failed
+            ? "The provider reported a failed transaction. Check your wallet transaction history."
+            : "Betting wallet funding completed."
       );
     } catch (err) {
       setError(
@@ -429,8 +530,8 @@ export default function BettingFundingPanel() {
           <h2>Choose your platform</h2>
 
           <p>
-            Select a provider, verify your account,
-            then fund securely.
+            Select a betting provider, verify your
+            customer ID and fund securely.
           </p>
         </div>
       </div>
@@ -452,7 +553,7 @@ export default function BettingFundingPanel() {
 
         <div>
           <b>Select betting platform</b>
-          <small>Live platforms provided by Bigisub</small>
+          <small>Up to 12 platform options</small>
         </div>
 
         <button
@@ -478,9 +579,9 @@ export default function BettingFundingPanel() {
             className="mb-betting-spin"
             size={19}
           />
-          Loading supported platforms…
+          Loading betting platforms…
         </div>
-      ) : platforms.length ? (
+      ) : (
         <div className="mb-betting-grid">
           {platforms.map((item, index) => {
             const active =
@@ -522,14 +623,15 @@ export default function BettingFundingPanel() {
                     <Check size={13} />
                   </span>
                 )}
+
+                {item.provisional && (
+                  <small className="mb-betting-provisional">
+                    VERIFY CODE
+                  </small>
+                )}
               </button>
             );
           })}
-        </div>
-      ) : (
-        <div className="mb-betting-empty">
-          No live betting platforms were returned.
-          Refresh to try again.
         </div>
       )}
 
@@ -537,33 +639,7 @@ export default function BettingFundingPanel() {
         <div className="mb-betting-form">
 
           <div className="mb-betting-selected-summary">
-            <span
-              className="mb-betting-brand large"
-              style={{
-                background:
-                  PLATFORM_COLORS[
-                    Math.max(
-                      0,
-                      platforms.findIndex(
-                        item =>
-                          billerCode(item) ===
-                          billerCode(chosen)
-                      )
-                    ) % PLATFORM_COLORS.length
-                  ][0],
-                color:
-                  PLATFORM_COLORS[
-                    Math.max(
-                      0,
-                      platforms.findIndex(
-                        item =>
-                          billerCode(item) ===
-                          billerCode(chosen)
-                      )
-                    ) % PLATFORM_COLORS.length
-                  ][1]
-              }}
-            >
+            <span className="mb-betting-brand large">
               {brandInitials(billerName(chosen))}
             </span>
 
@@ -741,7 +817,9 @@ export default function BettingFundingPanel() {
             <h3 id="mb-betting-receipt-title">
               {receipt.status === "Pending"
                 ? "Payment processing"
-                : "Funding request completed"}
+                : receipt.status === "Failed"
+                  ? "Payment failed"
+                  : "Funding completed"}
             </h3>
 
             <p>{receipt.message}</p>
@@ -801,6 +879,7 @@ export default function BettingFundingPanel() {
           </div>
         </div>
       )}
+
     </section>
   );
 }
