@@ -1,16 +1,17 @@
 
 import React from "react";
-import { Navigate, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
+import { Lock, ArrowLeft } from "lucide-react";
 import { useServiceAccess } from "../hooks/useServiceAccess";
 
 export default function ServiceAccessRoute({ service, children }) {
   const { isEnabled, loading } = useServiceAccess();
-  const location = useLocation();
 
   if (loading) {
     return (
-      <main className="mos-loading">
-        Checking your MOSCAT service access…
+      <main className="mos-service-blocked">
+        <div className="mos-service-blocked-icon">◌</div>
+        <p>Checking your MOSCAT service permissions…</p>
       </main>
     );
   }
@@ -18,13 +19,18 @@ export default function ServiceAccessRoute({ service, children }) {
   if (!isEnabled(service)) {
     return (
       <main className="mos-service-blocked">
-        <div className="mos-service-blocked-icon">🔒</div>
+        <div className="mos-service-blocked-icon">
+          <Lock size={30} />
+        </div>
         <h2>Service unavailable</h2>
         <p>
-          This service is currently disabled for your account.
-          Contact MOSCAT Support if you need assistance.
+          This service has been disabled for your MOSCAT account.
+          You cannot open or purchase from it until an administrator
+          enables access again.
         </p>
-        <a href="/dashboard">Return to dashboard</a>
+        <Link to="/dashboard">
+          <ArrowLeft size={16} /> Return to dashboard
+        </Link>
       </main>
     );
   }
