@@ -1,79 +1,134 @@
-
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  MessageCircle, Phone, Mail, Send, RefreshCw,
-  ArrowLeft, Headphones, ImagePlus, X, Paperclip
+  ArrowLeft, Bot, CheckCircle2, CircleHelp, Clock3, Headphones,
+  ImagePlus, MessageCircle, Paperclip, Phone, Search, Send,
+  ShieldCheck, Sparkles, Ticket, X, Zap
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import "./SupportInbox.css";
 
 const BUCKET = "moscat-support-attachments";
 const MAX_FILES = 5;
-const MAX_SIZE = 5 * 1024 * 1024;
+const MAX_SIZE = 8 * 1024 * 1024;
 
-function attachmentList(message) {
-  const list = message?.metadata?.attachments;
-  return Array.isArray(list) ? list : [];
+const FAQS = [
+  {
+    q: "My wallet deposit has not reflected",
+    a: "Check your transaction history first. If the payment succeeded but your MOSCAT wallet was not credited, send the payment reference and receipt to support. Do not pay again until the transaction is checked."
+  },
+  {
+    q: "I did not receive my SMS OTP",
+    a: "Open your OTP order and check its status. Some platforms take time to deliver messages. If the order expires or the provider reports a problem, contact support with the order reference."
+  },
+  {
+    q: "How do I cancel an OTP order?",
+    a: "Open the active order and use its cancellation option. A refund depends on the provider confirming that the number can be cancelled and refunded."
+  },
+  {
+    q: "My bill purchase is pending",
+    a: "Keep your transaction reference and avoid repeating the purchase. MOSCAT support can help investigate a pending provider response."
+  },
+  {
+    q: "How do I contact a human agent?",
+    a: "Open a support conversation and tap I need help. Your conversation will be escalated to the MOSCAT admin support queue."
+  }
+];
+
+function getAttachments(message) {
+  const items = message?.metadata?.attachments;
+  return Array.isArray(items) ? items : [];
+}
+
+function formatTime(value) {
+  if (!value) return "";
+  return new Date(value).toLocaleTimeString("en-NG", {
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+}
+
+function formatDay(value) {
+  const date = new Date(value);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+
+  if (date.toDateString() === today.toDateString()) return "Today";
+  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+
+  return date.toLocaleDateString("en-NG", {
+    day: "numeric",
+    month: "long",
+    year: "numeric"
+  });
 }
 
 export default function Support() {
-  const [userId, setUserId] = useState("");
+  const [user, setUser] = useState(null);
   const [messages, setMessages] = useState([]);
-  const [quickReplies, setQuickReplies] = useState([]);
   const [draft, setDraft] = useState("");
   const [files, setFiles] = useState([]);
+  const [signed, setSigned] = useState({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const [signed, setSigned] = useState({});
+  const [chatOpen, setChatOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [showFaq, setShowFaq] = useState(false);
   const picker = useRef(null);
+  const bottom = useRef(null);
+
+  const latestStatus = messages.length
+    ? messages[messages.length - 1].status
+    : "open";
+
+  const escalated = messages.some(
+    item => item.status === "escalated_to_admin"
+  );
 
   const load = useCallback(async () => {
     try {
       const { data: auth, error: authError } = await supabase.auth.getUser();
       if (authError) throw authError;
-      if (!auth?.user) throw new Error("Please sign in to message support.");
+      if (!auth?.user) {
+        setNotice("Please sign in to use MOSCAT support.");
+        return;
+      }
 
-      setUserId(auth.user.id);
+      setUser(auth.user);
 
-      const [m, r] = await Promise.all([
-        supabase.from("moscat_support_messages")
-          .select("id,user_id,sender_role,body,status,parent_id,metadata,created_at")
-          .eq("user_id", auth.user.id)
-          .order("created_at", { ascending: true }),
+      const { data, error } = await supabase
+        .from("moscat_support_messages")
+        .select("id,user_id,sender_role,body,status,parent_id,metadata,created_at")
+        .eq("user_id", auth.user.id)
+        .order("created_at", { ascending: true });
 
-        supabase.from("moscat_support_auto_replies")
-          .select("id,slot,label,body")
-          .eq("is_active", true)
-          .order("slot")
-      ]);
+      if (error) throw error;
 
-      if (m.error) throw m.error;
-      if (r.error) throw r.error;
-
-      const rows = m.data || [];
+      const rows = data || [];
       setMessages(rows);
-      setQuickReplies(r.data || []);
 
       const paths = rows.flatMap(row =>
-        attachmentList(row).map(file => file.path).filter(Boolean)
+        getAttachments(row).map(file => file.path).filter(Boolean)
       );
 
-      const nextSigned = {};
-      for (const path of paths) {
-        const { data, error } = await supabase.storage
+      const uniquePaths = [...new Set(paths)];
+      const signedUrls = {};
+
+      for (const path of uniquePaths) {
+        const { data: signedData } = await supabase.storage
           .from(BUCKET)
           .createSignedUrl(path, 60 * 60);
 
-        if (!error && data?.signedUrl) {
-          nextSigned[path] = data.signedUrl;
+        if (signedData?.signedUrl) {
+          signedUrls[path] = signedData.signedUrl;
         }
       }
 
-      setSigned(nextSigned);
+      setSigned(signedUrls);
       setNotice("");
     } catch (error) {
-      setNotice(error.message || "Support is temporarily unavailable.");
+      setNotice(error.message || "Unable to load support messages.");
     }
   }, []);
 
@@ -81,62 +136,69 @@ export default function Support() {
     load();
 
     let channel;
-    let alive = true;
+    let active = true;
 
     (async () => {
-      const { data: auth } = await supabase.auth.getUser();
-      if (!alive || !auth?.user) return;
+      const { data } = await supabase.auth.getUser();
+      if (!active || !data?.user) return;
 
-      channel = supabase.channel("moscat-customer-support-" + auth.user.id)
-        .on("postgres_changes", {
-          event: "*",
-          schema: "public",
-          table: "moscat_support_messages",
-          filter: "user_id=eq." + auth.user.id
-        }, load)
-        .on("postgres_changes", {
-          event: "*",
-          schema: "public",
-          table: "moscat_support_auto_replies"
-        }, load)
+      channel = supabase
+        .channel("moscat-support-customer-" + data.user.id)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "moscat_support_messages",
+            filter: "user_id=eq." + data.user.id
+          },
+          () => load()
+        )
         .subscribe();
     })();
 
     return () => {
-      alive = false;
+      active = false;
       if (channel) supabase.removeChannel(channel);
     };
   }, [load]);
+
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, chatOpen]);
 
   function chooseFiles(event) {
     const selected = Array.from(event.target.files || []);
     event.target.value = "";
 
-    const valid = [];
+    const accepted = [];
+
     for (const file of selected) {
-      if (!file.type.startsWith("image/")) {
-        setNotice(file.name + " is not an image.");
+      const allowed =
+        file.type.startsWith("image/") ||
+        file.type === "application/pdf" ||
+        file.type === "text/plain";
+
+      if (!allowed) {
+        setNotice(`${file.name}: use an image, PDF or text file.`);
         continue;
       }
+
       if (file.size > MAX_SIZE) {
-        setNotice(file.name + " is larger than 5 MB.");
+        setNotice(`${file.name}: maximum attachment size is 8 MB.`);
         continue;
       }
-      valid.push(file);
+
+      accepted.push(file);
     }
 
-    setFiles(previous => {
-      const combined = [...previous, ...valid];
-      if (combined.length > MAX_FILES) {
-        setNotice("You can attach up to five images per message.");
-      }
-      return combined.slice(0, MAX_FILES);
-    });
+    setFiles(previous => [...previous, ...accepted].slice(0, MAX_FILES));
   }
 
-  async function send(text = draft) {
+  async function sendMessage(text = draft) {
     const body = String(text || "").trim();
-    if ((!body && !files.length) || busy || !userId) return;
+
+    if ((!body && !files.length) || busy || !user?.id) return;
 
     setBusy(true);
     setNotice("");
@@ -146,12 +208,12 @@ export default function Support() {
 
       for (const file of files) {
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-        const path = `${userId}/${crypto.randomUUID()}-${safeName}`;
+        const path = `${user.id}/${crypto.randomUUID()}-${safeName}`;
 
         const { error } = await supabase.storage
           .from(BUCKET)
           .upload(path, file, {
-            contentType: file.type,
+            contentType: file.type || "application/octet-stream",
             cacheControl: "3600",
             upsert: false
           });
@@ -166,25 +228,71 @@ export default function Support() {
         });
       }
 
-      const { error } = await supabase
+      const { data: inserted, error } = await supabase
         .from("moscat_support_messages")
         .insert({
-          user_id: userId,
+          user_id: user.id,
           sender_role: "user",
-          body: body || "Please see the attached image(s).",
+          body: body || "Please review my attached file.",
           status: "open",
           metadata: { attachments: uploaded }
-        });
+        })
+        .select("id")
+        .single();
 
       if (error) throw error;
 
       setDraft("");
       setFiles([]);
+      setChatOpen(true);
+
+      /*
+       * Trigger the deployed MOSCAT support AI after the user's message
+       * has been saved. The message remains saved if the AI call fails.
+       */
+      const { error: aiError } = await supabase.functions.invoke(
+        "moscat-support-chat",
+        {
+          body: {
+            action: "reply",
+            message_id: inserted.id
+          }
+        }
+      );
+
+      if (aiError) {
+        setNotice(
+          "Your message was saved. The support assistant could not respond automatically; please refresh or request a human agent."
+        );
+      }
+
+      await load();
+    } catch (error) {
+      setNotice(error.message || "Your message could not be sent.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function requestHuman() {
+    if (busy) return;
+
+    setBusy(true);
+    setNotice("");
+
+    try {
+      const { error } = await supabase.functions.invoke(
+        "moscat-support-chat",
+        { body: { action: "escalate" } }
+      );
+
+      if (error) throw error;
+
       await load();
     } catch (error) {
       setNotice(
         error.message ||
-        "Your message could not be sent. Please try again."
+        "We could not escalate your conversation. Please try again."
       );
     } finally {
       setBusy(false);
@@ -193,138 +301,284 @@ export default function Support() {
 
   const whatsapp =
     "https://wa.me/2349030108446?text=" +
-    encodeURIComponent("Hello MOSCAT Support, I need assistance with my account.");
+    encodeURIComponent("Hello MOSCAT Support, I need assistance.");
 
   const email =
     "mailto:support@moscat.com.ng?subject=" +
     encodeURIComponent("MOSCAT Support Request");
 
+  const filteredFaqs = FAQS.filter(item =>
+    `${item.q} ${item.a}`.toLowerCase().includes(search.toLowerCase())
+  );
+
+  let lastDay = "";
+
   return (
     <main className="mos-support-inbox">
-      <header className="msi-header">
-        <Link to="/dashboard" aria-label="Back to dashboard">
-          <ArrowLeft />
+      <header className="msi-topbar">
+        <Link to="/dashboard" className="msi-back" aria-label="Back">
+          <ArrowLeft size={20} />
         </Link>
-        <div>
-          <small>MOSCAT CUSTOMER CARE</small>
-          <h1>Website Support</h1>
-          <p>Send a message or attach screenshots to explain an issue.</p>
-        </div>
-        <span className="msi-live"><i /> LIVE</span>
-      </header>
 
-      <section className="msi-chat-card">
-        <div className="msi-chat-title">
-          <span><Headphones /></span>
+        <div className="msi-brand">
+          <span className="msi-brand-logo">M</span>
           <div>
-            <b>MOSCAT Support Team</b>
-            <small>Messages and attachments are saved in your inbox.</small>
+            <b>MOSCAT SUPPORT</b>
+            <small>Help centre and customer care</small>
           </div>
         </div>
 
-        <div className="msi-messages">
-          {!messages.length && (
-            <div className="msi-empty">
-              Welcome to MOSCAT Support. Send us a message if you need help.
+        <span className="msi-secure">
+          <ShieldCheck size={15} /> SECURE
+        </span>
+      </header>
+
+      {!chatOpen ? (
+        <>
+          <section className="msi-hero">
+            <div className="msi-hero-glow" />
+            <span className="msi-eyebrow">MOSCAT CUSTOMER CARE</span>
+            <h1>How can we help<br />you today?</h1>
+            <p>
+              Get help with your wallet, OTP orders, bills and other MOSCAT
+              services.
+            </p>
+
+            <div className="msi-agent-row">
+              <div className="msi-avatar-stack">
+                <span><Bot size={17} /></span>
+                <span><Headphones size={17} /></span>
+              </div>
+              <div>
+                <b>MOSCAT AI + Support Team</b>
+                <small>AI assistance first · Human escalation available</small>
+              </div>
+              <span className="msi-online-dot" />
+            </div>
+          </section>
+
+          <button
+            className="msi-send-card"
+            type="button"
+            onClick={() => setChatOpen(true)}
+          >
+            <span className="msi-send-icon"><MessageCircle size={23} /></span>
+            <span>
+              <b>Send message</b>
+              <small>Start a conversation with MOSCAT Support</small>
+            </span>
+            <span className="msi-send-arrow">→</span>
+          </button>
+
+          <section className="msi-contact-grid">
+            <a href={whatsapp} target="_blank" rel="noreferrer">
+              <MessageCircle size={19} />
+              <span><b>WhatsApp</b><small>Chat with support</small></span>
+            </a>
+            <a href={email}>
+              <Paperclip size={19} />
+              <span><b>Email</b><small>Send us an email</small></span>
+            </a>
+          </section>
+
+          <section className="msi-help-section">
+            <div className="msi-section-heading">
+              <div>
+                <span>HELP CENTRE</span>
+                <h2>Frequently asked questions</h2>
+              </div>
+              <button type="button" onClick={() => setShowFaq(v => !v)}>
+                {showFaq ? "Hide" : "View all"}
+              </button>
+            </div>
+
+            <label className="msi-search">
+              <Search size={17} />
+              <input
+                value={search}
+                onChange={event => {
+                  setSearch(event.target.value);
+                  setShowFaq(true);
+                }}
+                placeholder="Search for help..."
+              />
+            </label>
+
+            {showFaq && (
+              <div className="msi-faq-list">
+                {filteredFaqs.map(item => (
+                  <details key={item.q}>
+                    <summary>{item.q}</summary>
+                    <p>{item.a}</p>
+                  </details>
+                ))}
+                {!filteredFaqs.length && (
+                  <p className="msi-muted">No matching help articles.</p>
+                )}
+              </div>
+            )}
+          </section>
+
+          <section className="msi-help-note">
+            <Sparkles size={18} />
+            <span>
+              <b>Need more help?</b>
+              <small>Send a message and MOSCAT AI will assist you first.</small>
+            </span>
+          </section>
+        </>
+      ) : (
+        <section className="msi-chat-screen">
+          <div className="msi-chat-head">
+            <button
+              type="button"
+              className="msi-chat-back"
+              onClick={() => setChatOpen(false)}
+            >
+              <ArrowLeft size={18} />
+            </button>
+
+            <span className="msi-chat-avatar"><Bot size={22} /></span>
+            <div>
+              <b>MOSCAT AI Assistant</b>
+              <small><i /> Support assistant</small>
+            </div>
+            <button type="button" className="msi-chat-refresh" onClick={load}>
+              ↻
+            </button>
+          </div>
+
+          <div className="msi-chat-status">
+            {escalated ? (
+              <>
+                <Headphones size={15} />
+                Your conversation has been escalated to human support.
+              </>
+            ) : (
+              <>
+                <Zap size={15} />
+                MOSCAT AI is ready to help. Ask your question below.
+              </>
+            )}
+          </div>
+
+          <div className="msi-chat-messages">
+            {!messages.length && (
+              <div className="msi-ai-welcome">
+                <span><Bot size={24} /></span>
+                <b>Hello! Welcome to MOSCAT Support.</b>
+                <p>
+                  Tell me what you need help with. I can assist with wallet
+                  deposits, OTP orders, bills and other MOSCAT services.
+                </p>
+              </div>
+            )}
+
+            {messages.map(message => {
+              const day = formatDay(message.created_at);
+              const showDay = day !== lastDay;
+              lastDay = day;
+
+              const mine = message.sender_role === "user";
+              const ai = message.sender_role === "ai";
+
+              return (
+                <React.Fragment key={message.id}>
+                  {showDay && <div className="msi-day-divider">{day}</div>}
+
+                  <article className={`msi-bubble ${mine ? "mine" : "theirs"}`}>
+                    <small>
+                      {mine ? "You" : ai ? "MOSCAT AI" : "MOSCAT Support"}
+                    </small>
+                    <p>{message.body}</p>
+
+                    {getAttachments(message).length > 0 && (
+                      <div className="msi-attachment-grid">
+                        {getAttachments(message).map(file => (
+                          <a
+                            key={file.path}
+                            href={signed[file.path] || undefined}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="msi-attachment"
+                          >
+                            {signed[file.path] &&
+                            file.mime_type?.startsWith("image/") ? (
+                              <img src={signed[file.path]} alt={file.name} />
+                            ) : (
+                              <span className="msi-file-link">
+                                <Paperclip size={17} />
+                                {file.name || "Attachment"}
+                              </span>
+                            )}
+                            <small>{file.name || "Attachment"}</small>
+                          </a>
+                        ))}
+                      </div>
+                    )}
+
+                    <time>{formatTime(message.created_at)}</time>
+                  </article>
+                </React.Fragment>
+              );
+            })}
+
+            <div ref={bottom} />
+          </div>
+
+          {escalated && (
+            <div className="msi-escalated-banner">
+              <CheckCircle2 size={17} />
+              <span>
+                <b>Human support requested</b>
+                <small>Your messages are now in the admin support queue.</small>
+              </span>
             </div>
           )}
 
-          {messages.map(message => (
-            <article
-              key={message.id}
-              className={
-                "msi-message " +
-                (message.sender_role === "user" ? "mine" : "theirs")
-              }
+          {!escalated && messages.length > 0 && (
+            <button
+              type="button"
+              className="msi-human-button"
+              onClick={requestHuman}
+              disabled={busy}
             >
-              <small>
-                {message.sender_role === "user" ? "You" : "MOSCAT Support"}
-              </small>
+              <Headphones size={17} />
+              {busy ? "Requesting support…" : "I need help from a human"}
+            </button>
+          )}
 
-              <p>{message.body}</p>
-
-              {attachmentList(message).length > 0 && (
-                <div className="msi-attachment-grid">
-                  {attachmentList(message).map(file => (
-                    <a
-                      key={file.path}
-                      href={signed[file.path] || undefined}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="msi-attachment"
-                    >
-                      {signed[file.path] ? (
-                        <img src={signed[file.path]} alt={file.name || "Support attachment"} />
-                      ) : (
-                        <span><Paperclip /> Loading image…</span>
-                      )}
-                      <small>{file.name || "Attached image"}</small>
-                    </a>
-                  ))}
+          {files.length > 0 && (
+            <div className="msi-file-preview">
+              {files.map((file, index) => (
+                <div className="msi-file-chip" key={file.name + index}>
+                  <Paperclip size={15} />
+                  <span>{file.name}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFiles(old => old.filter((_, i) => i !== index))
+                    }
+                    aria-label={`Remove ${file.name}`}
+                  >
+                    <X size={14} />
+                  </button>
                 </div>
-              )}
-
-              <time>{new Date(message.created_at).toLocaleString()}</time>
-            </article>
-          ))}
-        </div>
-
-        {quickReplies.length > 0 && (
-          <div className="msi-quick">
-            <small>QUICK HELP</small>
-            <div>
-              {quickReplies.slice(0, 5).map(reply => (
-                <button
-                  key={reply.id}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => send(reply.body)}
-                >
-                  {reply.label}
-                </button>
               ))}
             </div>
-          </div>
-        )}
+          )}
 
-        {files.length > 0 && (
-          <div className="msi-file-preview">
-            {files.map((file, index) => (
-              <div className="msi-file-chip" key={file.name + index}>
-                <img src={URL.createObjectURL(file)} alt={file.name} />
-                <span>{file.name}</span>
-                <button
-                  type="button"
-                  onClick={() => setFiles(old => old.filter((_, i) => i !== index))}
-                  aria-label={"Remove " + file.name}
-                >
-                  <X size={15} />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <form
-          className="msi-compose"
-          onSubmit={event => {
-            event.preventDefault();
-            send();
-          }}
-        >
-          <textarea
-            value={draft}
-            onChange={event => setDraft(event.target.value)}
-            placeholder="Describe the issue you are experiencing…"
-            rows={3}
-            maxLength={5000}
-          />
-
-          <div className="msi-compose-actions">
+          <form
+            className="msi-compose"
+            onSubmit={event => {
+              event.preventDefault();
+              sendMessage();
+            }}
+          >
             <input
               ref={picker}
               type="file"
-              accept="image/*"
+              accept="image/*,.pdf,.txt"
               multiple
               hidden
               onChange={chooseFiles}
@@ -335,49 +589,44 @@ export default function Support() {
               className="msi-attach-button"
               onClick={() => picker.current?.click()}
               disabled={busy || files.length >= MAX_FILES}
+              aria-label="Attach file"
             >
-              <ImagePlus size={17} />
-              Add images ({files.length}/{MAX_FILES})
+              <ImagePlus size={19} />
             </button>
+
+            <textarea
+              value={draft}
+              onChange={event => setDraft(event.target.value)}
+              placeholder="Write your message..."
+              rows={1}
+              maxLength={5000}
+            />
 
             <button
               type="submit"
+              className="msi-send-button"
               disabled={busy || (!draft.trim() && !files.length)}
+              aria-label="Send message"
             >
-              <Send size={17} />
-              {busy ? "Sending…" : "Send message"}
+              <Send size={18} />
             </button>
-          </div>
-        </form>
+          </form>
+        </section>
+      )}
 
-        {notice && <p className="msi-notice" role="status">{notice}</p>}
-
-        <button type="button" className="msi-refresh" onClick={load}>
-          <RefreshCw size={15} /> Refresh messages
-        </button>
-      </section>
-
-      <section className="msi-contact">
-        <h2>Other ways to contact us</h2>
-        <a href={whatsapp} target="_blank" rel="noreferrer">
-          <MessageCircle />
-          <span><b>WhatsApp support</b><small>+234 903 010 8446</small></span>
-        </a>
-        <a href="tel:+2349022143559">
-          <Phone />
-          <span><b>Call support</b><small>+234 902 214 3559</small></span>
-        </a>
-        <a href={email}>
-          <Mail />
-          <span><b>Email support</b><small>support@moscat.com.ng</small></span>
-        </a>
-      </section>
+      {notice && <div className="msi-notice" role="status">{notice}</div>}
 
       <nav className="msi-bottom-nav">
-        <Link to="/dashboard">Home</Link>
-        <Link to="/dashboard/transactions">History</Link>
-        <Link to="/services">Services</Link>
-        <Link to="/dashboard/profile">Settings</Link>
+        <Link to="/dashboard"><span>⌂</span>Home</Link>
+        <button type="button" onClick={() => setChatOpen(true)}>
+          <Ticket size={17} />Tickets
+        </button>
+        <button type="button" onClick={() => {
+          setChatOpen(false);
+          setShowFaq(true);
+        }}>
+          <CircleHelp size={17} />Help
+        </button>
       </nav>
     </main>
   );
