@@ -1,3 +1,4 @@
+
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
 import {
@@ -617,6 +618,7 @@ export default function BillServicePanel({ service }) {
             background: network.color,
             color: network.text,
           }}
+          aria-pressed={Number(form.network) === network.id}
           onClick={() => {
             update("network", network.id);
             update("plan", "");
@@ -661,6 +663,7 @@ export default function BillServicePanel({ service }) {
     </label>
   );
 
+  // Compact two-column plan cards for Data and Cable.
   const renderPlanCards = () => (
     <div className="mb-plan-list">
       {catalog.map((item, index) => {
@@ -668,28 +671,56 @@ export default function BillServicePanel({ service }) {
         const active = String(form.plan) === value;
         const price = sellingPrice(item);
 
+        const type = String(
+          item?.type ??
+          item?.plan_type ??
+          item?.category ??
+          item?.package_type ??
+          item?.variation_type ??
+          (service === "cable-tv" ? "SUBSCRIPTION" : "DATA")
+        ).replace(/[_-]+/g, " ").toUpperCase();
+
+        const validity =
+          item?.validity ??
+          item?.duration ??
+          item?.validity_period ??
+          item?.days ??
+          "";
+
         return (
           <button
             type="button"
             key={`${value}-${index}`}
             className={`mb-plan-card ${active ? "active" : ""}`}
             onClick={() => update("plan", value)}
+            aria-pressed={active}
           >
-            <span className="mb-plan-info">
-              <strong>{getLabel(item)}</strong>
+            <span className="mb-plan-card-top">
+              <span className="mb-plan-info">
+                <strong>{getLabel(item)}</strong>
 
-              {item?.validity && (
-                <small>{item.validity}</small>
-              )}
+                {validity && (
+                  <small className="mb-plan-validity">
+                    {typeof validity === "number"
+                      ? `${validity} days`
+                      : validity}
+                  </small>
+                )}
+              </span>
 
-              {item?.description && (
-                <small>{item.description}</small>
-              )}
+              <span className="mb-plan-tag">{type}</span>
             </span>
 
-            <span className="mb-plan-price">
-              {price ? money(price) : "Price unavailable"}
-              {active && <Check size={16} />}
+            <span className="mb-plan-card-bottom">
+              <span className="mb-plan-price">
+                {price ? money(price) : "Price unavailable"}
+              </span>
+
+              {active && (
+                <span className="mb-plan-selected">
+                  <Check size={14} />
+                </span>
+              )}
             </span>
           </button>
         );
@@ -941,23 +972,42 @@ export default function BillServicePanel({ service }) {
 
       {service === "cable-tv" && (
         <>
-          <label className="mb-field">
+          <div className="mb-field">
             <span>TV provider</span>
 
-            <select
-              value={form.cable_name}
-              onChange={(event) => {
-                update("cable_name", event.target.value);
-                update("plan", "");
-              }}
-            >
-              {CABLES.map((cable) => (
-                <option key={cable} value={cable}>
-                  {cable}
-                </option>
-              ))}
-            </select>
-          </label>
+            <div className="mb-network-grid">
+              {CABLES.map((cable, index) => {
+                const colors = [
+                  ["#facc15", "#171717"],
+                  ["#2563eb", "#ffffff"],
+                  ["#dc2626", "#ffffff"],
+                  ["#7c3aed", "#ffffff"],
+                ][index];
+
+                const active = form.cable_name === cable;
+
+                return (
+                  <button
+                    type="button"
+                    key={cable}
+                    className={`mb-network ${active ? "active" : ""}`}
+                    style={{
+                      background: colors[0],
+                      color: colors[1],
+                    }}
+                    aria-pressed={active}
+                    onClick={() => {
+                      update("cable_name", cable);
+                      update("plan", "");
+                    }}
+                  >
+                    {cable}
+                    {active && <Check size={16} />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           <label className="mb-field">
             <span>Smartcard / IUC number</span>
