@@ -1,3 +1,4 @@
+
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -9,7 +10,6 @@ import {
 } from "lucide-react";
 import InnerPage from "../components/InnerPage";
 import { otpCatalog, otpRows, otpName } from "../lib/otpApi";
-import { fleexa, getProviderRows } from "../lib/providerApi";
 import { otpOrderAction, newOtpRequestKey } from "../lib/otpOrders";
 import "./NumberRentals.css";
 
@@ -76,23 +76,34 @@ export default function NumberRentals() {
 
     async function loadPlatforms() {
       setLoading(true);
+      setNotice("");
 
       try {
-        const data = await fleexa.usApps();
+        const data = await otpCatalog(
+          "server_1",
+          "number-rentals"
+        );
 
         if (!active) return;
 
-        const rows = getProviderRows(data);
+        const rows = otpRows(
+          data.apps || data.services || data.platforms
+        );
+
         setPlatforms(rows);
         setPlatformPage(1);
 
         if (!rows.length) {
-          setNotice("No rental platforms are currently available.");
+          setNotice(
+            data.catalog_warnings?.join(" ") ||
+            "Fleexa has no rental platforms available right now."
+          );
         }
       } catch (error) {
         if (active) {
           setNotice(
-            error?.message || "Platforms could not be loaded."
+            error?.message ||
+            "Rental platforms could not be loaded."
           );
         }
       } finally {
@@ -150,6 +161,8 @@ export default function NumberRentals() {
   }
 
   async function loadAreas() {
+    if (!platform) return;
+
     setLoading(true);
     setNotice("");
     setAreas([]);
@@ -159,7 +172,8 @@ export default function NumberRentals() {
     try {
       const result = await otpCatalog(
         "server_1",
-        "number-rentals"
+        "number-rentals",
+        { app_name: platform }
       );
 
       const rows = otpRows(result.areas);
@@ -169,7 +183,19 @@ export default function NumberRentals() {
       if (!rows.length) {
         setNotice(
           result.catalog_warnings?.join(" ") ||
-          "No rental areas are currently available."
+          "No live rental areas are available right now."
+        );
+      } else if (
+        !rows.some(item =>
+          Number(item.selling_price_ngn) > 0 ||
+          (Array.isArray(item.duration_prices) &&
+            item.duration_prices.some(
+              duration => Number(duration.selling_price_ngn) > 0
+            ))
+        )
+      ) {
+        setNotice(
+          "Fleexa returned rental areas but no valid live prices. Please refresh later."
         );
       }
     } catch (error) {
@@ -185,7 +211,7 @@ export default function NumberRentals() {
   async function choosePlatform(item) {
     const name = otpName(item);
 
-    if (!name) {
+    if (!name || name === "Service") {
       setNotice("This platform does not have a valid name.");
       return;
     }
@@ -213,17 +239,24 @@ export default function NumberRentals() {
   }
 
   async function purchase() {
-    if (!platform || !area || !selectedDuration || buying) return;
+    if (!platform || !area || !selectedDuration || buying) {
+      return;
+    }
 
-    const price = Number(selectedDuration.selling_price_ngn);
+    const price = Number(
+      selectedDuration.selling_price_ngn
+    );
 
     if (!Number.isFinite(price) || price <= 0) {
-      setNotice("A valid price is not available for this duration.");
+      setNotice(
+        "A valid live price is not available for this duration."
+      );
       return;
     }
 
     const areaCode =
       area.area_code ??
+      area.areaCode ??
       area.code ??
       area.id;
 
@@ -232,7 +265,9 @@ export default function NumberRentals() {
       areaCode === undefined ||
       areaCode === ""
     ) {
-      setNotice("The selected rental area does not have a valid area code.");
+      setNotice(
+        "The selected rental area does not have a valid area code."
+      );
       return;
     }
 
@@ -257,15 +292,18 @@ export default function NumberRentals() {
             openChat: true
           }
         });
-      } else {
-        setNotice(
-          result.message ||
-          "Your rental request was submitted. Check MY NUMBERS for its status."
-        );
+
+        return;
       }
+
+      setNotice(
+        result.message ||
+        "Your rental request was submitted. Check MY NUMBERS."
+      );
     } catch (error) {
       setNotice(
-        error?.message || "Rental purchase failed. Please try again."
+        error?.message ||
+        "Rental purchase failed. Please refresh and try again."
       );
     } finally {
       setBuying(false);
@@ -353,12 +391,16 @@ export default function NumberRentals() {
             <input
               className="nr-search"
               value={search}
-              onChange={event => updateSearch(event.target.value)}
+              onChange={event =>
+                updateSearch(event.target.value)
+              }
               placeholder="Search WhatsApp, Telegram, TikTok..."
             />
 
             {loading ? (
-              <p className="nr-muted">Loading platforms...</p>
+              <p className="nr-muted">
+                Loading live platforms...
+              </p>
             ) : (
               <>
                 <div className="nr-platform-list">
@@ -377,7 +419,9 @@ export default function NumberRentals() {
                 </div>
 
                 {!visiblePlatforms.length && (
-                  <p className="nr-muted">No platforms found.</p>
+                  <p className="nr-muted">
+                    No live platforms found.
+                  </p>
                 )}
 
                 <Pagination
@@ -428,34 +472,55 @@ export default function NumberRentals() {
                 </p>
               ) : (
                 <>
-                  {paginatedAreas.map((item, index) => (
-                    <button
-                      type="button"
-                      key={item.id || item.area_code || index}
-                      className={
-                        "nr-list-row nr-area " +
-                        (area === item ? "selected" : "")
-                      }
-                      onClick={() => chooseArea(item)}
-                    >
-                      <span>
-                        <b>{otpName(item)}</b>
-                        <small>
-                          United States · {platform} · Rental area
-                        </small>
-                      </span>
+                  {paginatedAreas.map((item, index) => {
+                    const monthlyPrice = Number(
+                      item.selling_price_ngn
+                    );
 
-                      <strong>
-                        {item.selling_price_ngn != null
-                          ? money(item.selling_price_ngn) + " / month"
-                          : "Price unavailable"}
-                      </strong>
-                    </button>
-                  ))}
+                    const hasMonthlyPrice =
+                      Number.isFinite(monthlyPrice) &&
+                      monthlyPrice > 0;
+
+                    const hasDurationPrice =
+                      Array.isArray(item.duration_prices) &&
+                      item.duration_prices.some(
+                        row => Number(row.selling_price_ngn) > 0
+                      );
+
+                    return (
+                      <button
+                        type="button"
+                        key={item.id || item.area_code || index}
+                        className={
+                          "nr-list-row nr-area " +
+                          (area === item ? "selected" : "")
+                        }
+                        disabled={
+                          !hasMonthlyPrice && !hasDurationPrice
+                        }
+                        onClick={() => chooseArea(item)}
+                      >
+                        <span>
+                          <b>{otpName(item)}</b>
+                          <small>
+                            United States · {platform} · Rental area
+                          </small>
+                        </span>
+
+                        <strong>
+                          {hasMonthlyPrice
+                            ? money(monthlyPrice) + " / month"
+                            : hasDurationPrice
+                              ? "View duration prices"
+                              : "Price unavailable"}
+                        </strong>
+                      </button>
+                    );
+                  })}
 
                   {!areas.length && (
                     <p className="nr-muted">
-                      No rental areas or live prices are available right now.
+                      No rental areas are currently available.
                     </p>
                   )}
 
@@ -491,7 +556,9 @@ export default function NumberRentals() {
                       ) === months
                     );
 
-                    const price = Number(row?.selling_price_ngn);
+                    const price = Number(
+                      row?.selling_price_ngn
+                    );
 
                     const valid =
                       Boolean(row) &&
@@ -526,7 +593,7 @@ export default function NumberRentals() {
                 </div>
 
                 <p className="nr-muted nr-small">
-                  Only durations with a live price are available for purchase.
+                  Only durations with a live provider price can be purchased.
                 </p>
               </section>
             )}
@@ -577,7 +644,7 @@ export default function NumberRentals() {
                 </button>
 
                 <p className="nr-muted nr-small">
-                  Your wallet is charged only after the server validates the live price.
+                  MOSCAT validates the current provider price and wallet balance before purchase.
                 </p>
               </section>
             )}
