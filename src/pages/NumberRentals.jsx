@@ -22,6 +22,41 @@ const money = value =>
     maximumFractionDigits: 2
   });
 
+const numericPrice = value => {
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : 0;
+  }
+
+  const parsed = Number(
+    String(value ?? "")
+      .replace(/,/g, "")
+      .replace(/[^0-9.-]/g, "")
+  );
+
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+const durationMonths = item => {
+  const value =
+    item?.months ??
+    item?.time ??
+    item?.duration ??
+    item?.id ??
+    item?.name ??
+    item?.label;
+
+  const match = String(value ?? "").match(/\d+/);
+  return match ? Number(match[0]) : 0;
+};
+
+const areaCode = item =>
+  item?.area_code ??
+  item?.areaCode ??
+  item?.code ??
+  item?.id ??
+  item?.name ??
+  null;
+
 function Pagination({ page, total, onChange }) {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -150,9 +185,8 @@ export default function NumberRentals() {
     ? area.duration_prices
     : [];
 
-  const selectedDuration = durationRows.find(item =>
-    Number(item.months ?? item.time ?? item.duration) ===
-    Number(duration)
+  const selectedDuration = durationRows.find(
+    item => durationMonths(item) === Number(duration)
   );
 
   function updateSearch(value) {
@@ -160,8 +194,10 @@ export default function NumberRentals() {
     setPlatformPage(1);
   }
 
-  async function loadAreas() {
-    if (!platform) return;
+  // Pass the platform directly. Do not depend on React state
+  // having updated immediately after setPlatform().
+  async function loadAreas(platformName = platform) {
+    if (!platformName) return;
 
     setLoading(true);
     setNotice("");
@@ -173,7 +209,7 @@ export default function NumberRentals() {
       const result = await otpCatalog(
         "server_1",
         "number-rentals",
-        { app_name: platform }
+        { app_name: platformName }
       );
 
       const rows = otpRows(result.areas);
@@ -183,20 +219,34 @@ export default function NumberRentals() {
       if (!rows.length) {
         setNotice(
           result.catalog_warnings?.join(" ") ||
-          "No live rental areas are available right now."
+          "Fleexa returned no available rental areas. Please refresh later."
         );
-      } else if (
-        !rows.some(item =>
-          Number(item.selling_price_ngn) > 0 ||
-          (Array.isArray(item.duration_prices) &&
-            item.duration_prices.some(
-              duration => Number(duration.selling_price_ngn) > 0
-            ))
-        )
-      ) {
-        setNotice(
-          "Fleexa returned rental areas but no valid live prices. Please refresh later."
-        );
+      } else {
+        const hasAnyPrice = rows.some(item => {
+          const monthly = numericPrice(
+            item.selling_price_ngn
+          );
+
+          const durationPrices = Array.isArray(
+            item.duration_prices
+          )
+            ? item.duration_prices
+            : [];
+
+          return (
+            monthly > 0 ||
+            durationPrices.some(
+              row =>
+                numericPrice(row.selling_price_ngn) > 0
+            )
+          );
+        });
+
+        if (!hasAnyPrice) {
+          setNotice(
+            "Fleexa returned rental areas, but no valid live prices were found. Refresh later or contact support if this continues."
+          );
+        }
       }
     } catch (error) {
       setNotice(
@@ -224,12 +274,12 @@ export default function NumberRentals() {
     setNotice("");
     setStep("listings");
 
-    await loadAreas();
+    await loadAreas(name);
   }
 
   async function refresh() {
     if (!platform || loading) return;
-    await loadAreas();
+    await loadAreas(platform);
   }
 
   function chooseArea(item) {
@@ -243,30 +293,26 @@ export default function NumberRentals() {
       return;
     }
 
-    const price = Number(
+    const price = numericPrice(
       selectedDuration.selling_price_ngn
     );
 
     if (!Number.isFinite(price) || price <= 0) {
       setNotice(
-        "A valid live price is not available for this duration."
+        "A valid live price is not available for this duration. Refresh the rental prices."
       );
       return;
     }
 
-    const areaCode =
-      area.area_code ??
-      area.areaCode ??
-      area.code ??
-      area.id;
+    const selectedAreaCode = areaCode(area);
 
     if (
-      areaCode === null ||
-      areaCode === undefined ||
-      areaCode === ""
+      selectedAreaCode === null ||
+      selectedAreaCode === undefined ||
+      selectedAreaCode === ""
     ) {
       setNotice(
-        "The selected rental area does not have a valid area code."
+        "The selected rental area does not have a valid provider area code."
       );
       return;
     }
@@ -282,7 +328,7 @@ export default function NumberRentals() {
         app_name: platform,
         service_name: platform,
         duration_months: Number(duration),
-        area_code: String(areaCode)
+        area_code: String(selectedAreaCode)
       });
 
       if (result.order_id) {
@@ -298,12 +344,12 @@ export default function NumberRentals() {
 
       setNotice(
         result.message ||
-        "Your rental request was submitted. Check MY NUMBERS."
+        "Your rental request was submitted. Check MY NUMBERS for its status."
       );
     } catch (error) {
       setNotice(
         error?.message ||
-        "Rental purchase failed. Please refresh and try again."
+        "Rental purchase failed. Refresh the live prices and try again."
       );
     } finally {
       setBuying(false);
@@ -473,7 +519,7 @@ export default function NumberRentals() {
               ) : (
                 <>
                   {paginatedAreas.map((item, index) => {
-                    const monthlyPrice = Number(
+                    const monthlyPrice = numericPrice(
                       item.selling_price_ngn
                     );
 
@@ -481,16 +527,27 @@ export default function NumberRentals() {
                       Number.isFinite(monthlyPrice) &&
                       monthlyPrice > 0;
 
+                    const itemDurations = Array.isArray(
+                      item.duration_prices
+                    )
+                      ? item.duration_prices
+                      : [];
+
                     const hasDurationPrice =
-                      Array.isArray(item.duration_prices) &&
-                      item.duration_prices.some(
-                        row => Number(row.selling_price_ngn) > 0
+                      itemDurations.some(
+                        row =>
+                          numericPrice(row.selling_price_ngn) > 0
                       );
 
                     return (
                       <button
                         type="button"
-                        key={item.id || item.area_code || index}
+                        key={
+                          item.id ||
+                          item.area_code ||
+                          item.areaCode ||
+                          index
+                        }
                         className={
                           "nr-list-row nr-area " +
                           (area === item ? "selected" : "")
@@ -548,15 +605,11 @@ export default function NumberRentals() {
 
                 <div className="nr-duration-grid">
                   {DURATIONS.map(months => {
-                    const row = durationRows.find(item =>
-                      Number(
-                        item.months ??
-                        item.time ??
-                        item.duration
-                      ) === months
+                    const row = durationRows.find(
+                      item => durationMonths(item) === months
                     );
 
-                    const price = Number(
+                    const price = numericPrice(
                       row?.selling_price_ngn
                     );
 
