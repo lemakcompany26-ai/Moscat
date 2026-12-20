@@ -3589,3 +3589,65 @@ button{font:inherit}
   flex:1 1 28%;
  }
 }
+
+.mos-service-blocked {
+  min-height: 65vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 20px;
+  text-align: center;
+  color: #f5f3ff;
+  background: #100b20;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 20px;
+  margin: 20px;
+}
+
+.mos-service-blocked-icon {
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  border-radius: 20px;
+  background: rgba(255,255,255,.07);
+  font-size: 27px;
+  margin-bottom: 16px;
+}
+
+.mos-service-blocked p {
+  max-width: 360px;
+  color: #aaa3bd;
+  line-height: 1.6;
+}
+
+.mos-service-blocked a {
+  color: #c4a5ff;
+  margin-top: 12px;
+  font-weight: 700;
+}
+
+.mc-service-tile.service-disabled,
+.mb-action-card.service-disabled {
+  opacity: .28 !important;
+  filter: grayscale(1) brightness(.48) !important;
+  pointer-events: none !important;
+  cursor: not-allowed !important;
+  position: relative;
+}
+
+.mc-service-tile.service-disabled::after,
+.mb-action-card.service-disabled::after {
+  content: "DISABLED";
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  padding: 4px 7px;
+  color: #fff;
+  background: #342d40;
+  border-radius: 6px;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .5px;
+}
