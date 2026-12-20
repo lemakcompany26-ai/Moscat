@@ -64,3 +64,35 @@
  .mb-activity-card{gap:8px;padding:10px}
  .mb-activity-card>strong{font-size:11px}
 }
+
+/* Disabled MOSCAT service cards */
+.mb-action-card.mos-service-disabled {
+  position: relative;
+  filter: grayscale(1);
+  opacity: 0.42;
+  cursor: not-allowed;
+  pointer-events: none;
+  background: #17151d !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  color: #88838f !important;
+  box-shadow: none !important;
+}
+
+.mb-action-card.mos-service-disabled > span {
+  background: #292631 !important;
+  color: #77717e !important;
+}
+
+.mb-action-card.mos-service-disabled .mb-action-arrow {
+  color: #8b8491;
+}
+
+.mb-service-locked-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 7px;
+  color: #aaa3b0;
+  font-size: 11px;
+  font-weight: 700;
+}
