@@ -101,7 +101,7 @@
   color: #fff;
 }
 
-/* Network selection cards */
+/* Network and provider selection */
 .mb-network-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -133,7 +133,7 @@
   box-shadow: 0 0 0 3px rgba(167, 123, 255, .2);
 }
 
-/* Plan cards */
+/* Plan listings */
 .mb-section-title {
   margin-top: 5px;
   color: #fff;
@@ -150,14 +150,14 @@
 .mb-plan-card {
   display: flex;
   min-width: 0;
-  min-height: 105px;
+  min-height: 88px;
   flex-direction: column;
   align-items: stretch;
   justify-content: space-between;
-  gap: 12px;
-  padding: 14px;
+  gap: 9px;
+  padding: 11px;
   border: 1px solid #3b3153;
-  border-radius: 16px;
+  border-radius: 14px;
   background: linear-gradient(145deg, #211b37, #19142b);
   color: #fff;
   text-align: left;
@@ -165,15 +165,32 @@
   transition: border-color .2s ease, transform .2s ease, background .2s ease;
 }
 
-.mb-plan-card:hover {
-  border-color: #9870ed;
-  transform: translateY(-2px);
+.mb-plan-card-top,
+.mb-plan-card-bottom {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 7px;
 }
 
-.mb-plan-card.active {
-  border: 1.5px solid #a77bff;
-  background: linear-gradient(145deg, #38265b, #241a3d);
-  box-shadow: 0 0 0 3px rgba(167, 123, 255, .1);
+.mb-plan-card-bottom {
+  align-items: center;
+}
+
+.mb-plan-tag {
+  flex: 0 0 auto;
+  max-width: 48%;
+  padding: 3px 6px;
+  border: 1px solid rgba(167, 123, 255, .28);
+  border-radius: 6px;
+  background: rgba(132, 85, 225, .14);
+  color: #cbb5ff;
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: .35px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .mb-plan-info {
@@ -196,6 +213,11 @@
   line-height: 1.5;
 }
 
+.mb-plan-info .mb-plan-validity {
+  color: #aaa0c2;
+  font-size: 10px;
+}
+
 .mb-plan-price {
   display: flex;
   align-items: center;
@@ -204,6 +226,29 @@
   color: #d5bdff;
   font-size: 13px;
   font-weight: 850;
+}
+
+.mb-plan-selected {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #8b5cf6;
+  color: #fff;
+}
+
+.mb-plan-card:hover {
+  border-color: #9870ed;
+  transform: translateY(-2px);
+}
+
+.mb-plan-card.active {
+  border: 1.5px solid #a77bff;
+  background: linear-gradient(145deg, #38265b, #241a3d);
+  box-shadow: 0 0 0 3px rgba(167, 123, 255, .1);
 }
 
 /* Alerts and loading */
@@ -249,7 +294,7 @@
 }
 
 .mb-spin {
-  animation: mb-spin  .8s linear infinite;
+  animation: mb-spin .8s linear infinite;
 }
 
 @keyframes mb-spin {
@@ -526,7 +571,13 @@
   }
 
   .mb-plan-list {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .mb-plan-card {
+    min-height: 82px;
+    padding: 9px;
   }
 
   .mb-network {
