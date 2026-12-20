@@ -627,3 +627,17 @@
   opacity: .45;
   cursor: not-allowed;
 }
+.ma-customer-avatar {
+  display: block;
+  object-fit: cover;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.ma-customer-avatar.large {
+  width: 76px;
+  height: 76px;
+  border: 2px solid #a34cff;
+  border-radius: 50%;
+  box-shadow: 0 0 14px #a34cff66;
+}
