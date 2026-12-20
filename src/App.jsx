@@ -27,6 +27,12 @@ import VirtualCards from "./pages/VirtualCards";
 import Bills from "./pages/Bills";
 import BillServicePage from "./pages/BillServicePage";
 
+import ApiDocs from "./pages/ApiDocs";
+import DeveloperKeys from "./pages/DeveloperKeys";
+import Reseller from "./pages/Reseller";
+import ChildPanel from "./pages/ChildPanel";
+import TravelEsim from "./pages/TravelEsim";
+
 import Privacy from "./pages/Privacy";
 import Terms from "./pages/Terms";
 import NotFound from "./pages/NotFound";
@@ -62,6 +68,15 @@ export default function App() {
       <Route path="/terms" element={<Terms />} />
       <Route path="/support" element={<Support />} />
 
+      <Route path="/api-docs" element={<ApiDocs />} />
+      <Route path="/developer" element={<ApiDocs />} />
+      <Route path="/services/developer-api" element={<ApiDocs />} />
+      <Route path="/reseller" element={<Reseller />} />
+      <Route path="/services/reseller-panels" element={<Reseller />} />
+      <Route path="/child-panel" element={<ChildPanel />} />
+      <Route path="/services/child-panel" element={<ChildPanel />} />
+      <Route path="/services/travel-esims" element={<TravelEsim />} />
+
       <Route path="/dashboard" element={<Private><Dashboard /></Private>} />
       <Route path="/dashboard/wallet" element={<Private><Wallet /></Private>} />
       <Route path="/dashboard/transactions" element={<Private><Transactions /></Private>} />
@@ -70,42 +85,43 @@ export default function App() {
       <Route path="/dashboard/notifications" element={<Private><Notifications /></Private>} />
       <Route path="/dashboard/support" element={<Private><Support /></Private>} />
       <Route path="/dashboard/otp-orders" element={<Private><OtpOrders /></Private>} />
+      <Route path="/dashboard/api-keys" element={<Private><DeveloperKeys /></Private>} />
 
       <Route path="/services/sms-otp" element={
         <Private><ServiceAccessRoute service="sms-otp"><SmsOtp /></ServiceAccessRoute></Private>
-      }/>
+      } />
       <Route path="/services/number-rentals" element={
         <Private><ServiceAccessRoute service="number-rentals"><NumberRentals /></ServiceAccessRoute></Private>
-      }/>
+      } />
       <Route path="/services/email-otp" element={
         <Private><ServiceAccessRoute service="email-otp"><EmailOtp /></ServiceAccessRoute></Private>
-      }/>
+      } />
       <Route path="/services/residential-proxies" element={
         <Private><ServiceAccessRoute service="residential-proxies"><Proxies /></ServiceAccessRoute></Private>
-      }/>
+      } />
       <Route path="/services/virtual-usd-cards" element={
         <Private><ServiceAccessRoute service="virtual-usd-cards"><VirtualCards /></ServiceAccessRoute></Private>
-      }/>
+      } />
 
       <Route path="/services/bills" element={<Private><Bills /></Private>} />
       <Route path="/services/airtime" element={
         <Private><ServiceAccessRoute service="airtime"><BillServicePage /></ServiceAccessRoute></Private>
-      }/>
+      } />
       <Route path="/services/data-bundles" element={
         <Private><ServiceAccessRoute service="data-bundles"><BillServicePage /></ServiceAccessRoute></Private>
-      }/>
+      } />
       <Route path="/services/electricity" element={
         <Private><ServiceAccessRoute service="electricity"><BillServicePage /></ServiceAccessRoute></Private>
-      }/>
+      } />
       <Route path="/services/cable-tv" element={
         <Private><ServiceAccessRoute service="cable-tv"><BillServicePage /></ServiceAccessRoute></Private>
-      }/>
+      } />
       <Route path="/services/betting-funding" element={
         <Private><ServiceAccessRoute service="betting-funding"><BillServicePage /></ServiceAccessRoute></Private>
-      }/>
+      } />
       <Route path="/services/education-pins" element={
         <Private><ServiceAccessRoute service="education-pins"><BillServicePage /></ServiceAccessRoute></Private>
-      }/>
+      } />
 
       <Route path="/admin/login" element={<AdminLogin />} />
       <Route path="/admin" element={<Admin><AdminDashboard /></Admin>} />
