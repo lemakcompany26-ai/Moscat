@@ -52,8 +52,7 @@ const FALLBACKS = [
     name: "MSport",
     min_amount: 100,
     max_amount: 1000000,
-    fallback: true,
-    provisional: true
+    fallback: true
   }
 ];
 
@@ -144,8 +143,6 @@ export default function BettingFundingPanel() {
   const [notice, setNotice] = useState("");
   const [receipt, setReceipt] = useState(null);
 
-  // Keep the same reference if a network interruption makes the
-  // first purchase response uncertain. This prevents duplicate charging.
   const requestIdRef = useRef(null);
 
   const call = useCallback(async (action, payload = {}) => {
@@ -158,8 +155,6 @@ export default function BettingFundingPanel() {
       });
 
     if (invokeError) {
-      // Supabase can return an HTTP error for a confirmed failed
-      // transaction. Preserve its provider receipt if one was returned.
       let body = data || null;
 
       try {
@@ -167,7 +162,7 @@ export default function BettingFundingPanel() {
           body = await invokeError.context.json();
         }
       } catch {
-        // Keep the original invoke error below.
+        // Preserve the original error.
       }
 
       if (body?.status === "failed") {
@@ -225,12 +220,29 @@ export default function BettingFundingPanel() {
       liveRows.forEach(item => {
         combined.set(codeOf(item).toLowerCase(), {
           ...item,
-          fallback: false,
-          provisional: false
+          fallback: false
         });
       });
 
-      const result = [...combined.values()];
+      // Deduplicate platforms by their display name.
+      // Bigisub may return a different code from our fallback.
+      const byBrand = new Map();
+
+      [...combined.values()].forEach(item => {
+        const brand = nameOf(item)
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, "");
+
+        if (!brand) return;
+
+        const existing = byBrand.get(brand);
+
+        if (!existing || (existing.fallback && !item.fallback)) {
+          byBrand.set(brand, item);
+        }
+      });
+
+      const result = [...byBrand.values()];
 
       result.sort((a, b) => {
         const rank = item => {
@@ -305,6 +317,8 @@ export default function BettingFundingPanel() {
     setNotice("");
     setVerified(null);
     setAmount("");
+    setReceipt(null);
+    requestIdRef.current = null;
 
     try {
       const response = await call("betting_validate", {
@@ -314,8 +328,23 @@ export default function BettingFundingPanel() {
 
       const details = response?.data || response;
 
+      // A successful provider response is sufficient to unlock
+      // the amount field. Customer name is optional.
+      if (
+        response?.success === false ||
+        details?.valid === false ||
+        details?.is_valid === false
+      ) {
+        throw new Error(
+          response?.message ||
+          details?.message ||
+          "Bigisub could not verify this betting account."
+        );
+      }
+
       const customerName =
         details?.customer_name ||
+        details?.account_name ||
         details?.name ||
         details?.customer?.name ||
         (
@@ -323,35 +352,29 @@ export default function BettingFundingPanel() {
             ? details.customer
             : null
         ) ||
-        response?.customer_name;
-
-      if (
-        details?.valid === false ||
-        details?.is_valid === false ||
-        !customerName
-      ) {
-        throw new Error(
-          response?.message ||
-          "Bigisub did not confirm this betting account."
-        );
-      }
+        response?.customer_name ||
+        customerId.trim();
 
       setVerified({
         ...details,
         customer_name: customerName,
+
         validation_reference:
           details?.validation_reference ||
           response?.validation_reference ||
           null,
+
         requires_validation_ref:
           details?.requires_validation_ref ??
           response?.requires_validation_ref ??
           false,
+
         min_amount:
           details?.min_amount ??
           response?.min_amount ??
           chosen.min_amount ??
           100,
+
         max_amount:
           details?.max_amount ??
           response?.max_amount ??
@@ -359,7 +382,9 @@ export default function BettingFundingPanel() {
           1000000
       });
 
-      setNotice("Account verified. Confirm the name before funding.");
+      setNotice(
+        "Customer validated successfully. Enter your funding amount below."
+      );
     } catch (err) {
       setError(err.message || "Account verification failed.");
     } finally {
@@ -414,6 +439,7 @@ export default function BettingFundingPanel() {
       });
 
       const details = response?.data || response;
+
       const status = normalStatus(
         response?.status ??
         details?.status ??
@@ -427,29 +453,35 @@ export default function BettingFundingPanel() {
         platform: nameOf(chosen),
         customer: verified.customer_name,
         customerId: customerId.trim(),
+
         amount: Number(
           response?.amount ??
           actualReceipt?.amount_debited ??
           actualReceipt?.amount ??
           value
         ),
+
         reference:
           response?.reference ||
           actualReceipt?.reference ||
           response?.provider_reference ||
           "Awaiting provider reference",
+
         providerReference:
           response?.provider_reference ||
           actualReceipt?.provider_reference ||
           "Awaiting provider reference",
+
         balance:
           response?.balance_after ??
           response?.balance ??
           actualReceipt?.balance_after ??
           null,
+
         date:
           actualReceipt?.created_at ||
           new Date().toISOString(),
+
         message:
           response?.message ||
           (
@@ -468,15 +500,16 @@ export default function BettingFundingPanel() {
         requestIdRef.current = null;
       } else if (status === "pending") {
         setNotice(
-          "Your transaction is pending. Your reserved funds are being reconciled. Do not submit again."
+          "Your transaction is pending. Do not submit it again."
         );
       } else if (status === "failed") {
-        setNotice("The provider rejected the request. Check your wallet refund.");
+        setNotice(
+          "The provider rejected the request. Check your wallet refund."
+        );
         requestIdRef.current = null;
       } else {
-        // An unrecognised response must never be shown as successful.
         setNotice(
-          "The provider response needs confirmation. Keep this reference and do not retry."
+          "The provider response needs confirmation. Do not retry yet."
         );
       }
     } catch (err) {
@@ -485,8 +518,8 @@ export default function BettingFundingPanel() {
         "The request could not be completed."
       );
 
-      // Retain request ID after an uncertain response so a retry
-      // uses the same idempotency reference.
+      // Keep the same request ID if the response is uncertain.
+      // This helps prevent a duplicate purchase on retry.
       if (!err.uncertain) {
         requestIdRef.current = null;
       }
@@ -553,7 +586,9 @@ export default function BettingFundingPanel() {
           <span className="mb-betting-eyebrow">
             MOSCAT BETTING FUNDING
           </span>
+
           <h2>Betting account funding</h2>
+
           <p>
             Select your platform, verify your account and fund it
             with your Moscat wallet.
@@ -576,10 +611,12 @@ export default function BettingFundingPanel() {
 
       <div className="mb-betting-step-title">
         <span>01</span>
+
         <div>
           <b>Select betting platform</b>
           <small>Choose one of the available platforms</small>
         </div>
+
         <button
           type="button"
           onClick={loadPlatforms}
@@ -614,7 +651,10 @@ export default function BettingFundingPanel() {
               >
                 <span
                   className="mb-betting-brand"
-                  style={{ background, color: foreground }}
+                  style={{
+                    background,
+                    color: foreground
+                  }}
                 >
                   {initials(nameOf(item))}
                 </span>
@@ -650,14 +690,18 @@ export default function BettingFundingPanel() {
 
           <div className="mb-betting-step-title">
             <span>02</span>
+
             <div>
               <b>Verify betting account</b>
-              <small>Enter the customer ID registered with the platform</small>
+              <small>
+                Enter the customer ID registered with the platform
+              </small>
             </div>
           </div>
 
           <label className="mb-field">
             <span>Customer ID</span>
+
             <input
               value={customerId}
               onChange={event => {
@@ -666,6 +710,7 @@ export default function BettingFundingPanel() {
                 setAmount("");
                 setReceipt(null);
                 setError("");
+                setNotice("");
                 requestIdRef.current = null;
               }}
               placeholder="Enter betting customer ID"
@@ -677,11 +722,18 @@ export default function BettingFundingPanel() {
             type="button"
             className="mb-secondary-btn"
             onClick={verifyAccount}
-            disabled={verifying || !customerId.trim() || paying}
+            disabled={
+              verifying ||
+              !customerId.trim() ||
+              paying
+            }
           >
             {verifying ? (
               <>
-                <Loader2 size={17} className="mb-betting-spin" />
+                <Loader2
+                  size={17}
+                  className="mb-betting-spin"
+                />
                 Verifying account…
               </>
             ) : (
@@ -695,9 +747,11 @@ export default function BettingFundingPanel() {
           {verified && (
             <div className="mb-betting-verified">
               <CircleCheck size={21} />
+
               <div>
                 <small>ACCOUNT VERIFIED</small>
                 <b>{verified.customer_name}</b>
+
                 <span>
                   {nameOf(chosen)} · {customerId}
                 </span>
@@ -709,16 +763,20 @@ export default function BettingFundingPanel() {
             <>
               <div className="mb-betting-step-title">
                 <span>03</span>
+
                 <div>
                   <b>Enter funding amount</b>
+
                   <small>
-                    Minimum {money(limits.min)} · Maximum {money(limits.max)}
+                    Minimum {money(limits.min)} ·
+                    Maximum {money(limits.max)}
                   </small>
                 </div>
               </div>
 
               <label className="mb-field">
                 <span>Amount (₦)</span>
+
                 <input
                   type="number"
                   inputMode="decimal"
@@ -756,7 +814,10 @@ export default function BettingFundingPanel() {
               >
                 {paying ? (
                   <>
-                    <Loader2 size={18} className="mb-betting-spin" />
+                    <Loader2
+                      size={18}
+                      className="mb-betting-spin"
+                    />
                     Sending request to provider…
                   </>
                 ) : (
@@ -810,32 +871,39 @@ export default function BettingFundingPanel() {
                 <dt>Platform</dt>
                 <dd>{receipt.platform}</dd>
               </div>
+
               <div>
                 <dt>Account name</dt>
                 <dd>{receipt.customer}</dd>
               </div>
+
               <div>
                 <dt>Customer ID</dt>
                 <dd>{receipt.customerId}</dd>
               </div>
+
               <div>
                 <dt>Reference</dt>
                 <dd>{receipt.reference}</dd>
               </div>
+
               <div>
                 <dt>Provider reference</dt>
                 <dd>{receipt.providerReference}</dd>
               </div>
+
               <div>
                 <dt>Status</dt>
                 <dd>{receipt.status.toUpperCase()}</dd>
               </div>
+
               <div>
                 <dt>Date</dt>
                 <dd>
                   {new Date(receipt.date).toLocaleString("en-NG")}
                 </dd>
               </div>
+
               {receipt.balance !== null && (
                 <div>
                   <dt>Wallet balance</dt>
