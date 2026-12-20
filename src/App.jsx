@@ -33,6 +33,7 @@ import Reseller from "./pages/Reseller";
 import ChildPanel from "./pages/ChildPanel";
 import TravelEsim from "./pages/TravelEsim";
 
+import Cookies from "./pages/Cookies";
 import Privacy from "./pages/Privacy";
 import Terms from "./pages/Terms";
 import NotFound from "./pages/NotFound";
@@ -63,8 +64,9 @@ export default function App() {
       <Route path="/register" element={<Register />} />
       <Route path="/complete-profile" element={<ProfileCompletion />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
-
-      <Route path="/privacy" element={<Privacy />} />
+      
+      <Route path="/cookies" element={<Cookies />} />
+<Route path="/privacy" element={<Privacy />} />
       <Route path="/terms" element={<Terms />} />
       <Route path="/support" element={<Support />} />
 
