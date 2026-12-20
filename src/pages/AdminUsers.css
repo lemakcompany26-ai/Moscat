@@ -595,3 +595,35 @@
     width: 100%;
   }
 }
+
+.ma-customer-global-warning {
+  color: #ff9eaa !important;
+}
+
+.ma-customer-service-help {
+  margin-top: 18px;
+  padding: 15px;
+  border: 1px solid #3a304b;
+  border-radius: 12px;
+  background: #17131f;
+}
+
+.ma-customer-service-help b {
+  color: #d2baff;
+  font-size: 11px;
+}
+
+.ma-customer-service-help p {
+  color: #9991a5;
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+.ma-customer-service-help button {
+  margin-top: 8px;
+}
+
+.ma-customer-toggle:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
