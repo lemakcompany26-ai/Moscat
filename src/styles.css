@@ -3651,3 +3651,77 @@ button{font:inherit}
   font-weight: 800;
   letter-spacing: .5px;
 }
+
+/* MOSCAT legal document pages */
+.mos-legal-document {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 24px;
+  color: #f5f1fc;
+}
+
+.mos-legal-meta {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-bottom: 20px;
+  color: #b99aff;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 1.2px;
+}
+
+.mos-legal-document > h2 {
+  margin: 0 0 12px;
+  color: #fff;
+  font-size: clamp(22px, 3vw, 29px);
+}
+
+.mos-legal-document > p,
+.mos-legal-document section p {
+  color: #aaa4b4;
+  font-size: 12px;
+  line-height: 1.85;
+}
+
+.mos-legal-document section {
+  padding: 15px 0;
+  border-top: 1px solid #ffffff12;
+}
+
+.mos-legal-document section h3 {
+  margin: 0 0 8px;
+  color: #d2baff;
+  font-size: 14px;
+}
+
+.mos-legal-document section p {
+  margin: 0;
+}
+
+.mos-legal-document a {
+  color: #c3a6ff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.mos-legal-document .mos-legal-disclaimer {
+  margin-top: 20px;
+  padding: 13px;
+  border: 1px solid #755a9b55;
+  border-radius: 11px;
+  background: #a783ff0c;
+  color: #c1b2d9;
+  font-size: 10px;
+}
+
+@media (max-width: 600px) {
+  .mos-legal-document {
+    padding: 16px;
+  }
+
+  .mos-legal-meta {
+    flex-direction: column;
+  }
+}
