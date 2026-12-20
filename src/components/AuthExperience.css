@@ -1,0 +1,340 @@
+
+.mos-auth {
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: 28px 20px 42px;
+  color: #fff;
+  background:
+    radial-gradient(ellipse at 8% 5%, #42108075, transparent 34%),
+    radial-gradient(ellipse at 96% 92%, #5414b875, transparent 35%),
+    #07030f;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-x: hidden;
+}
+
+.moscat-auth-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin: 8px auto 30px;
+  color: #fff;
+  text-decoration: none;
+}
+.moscat-auth-logo svg { width: 52px; height: 52px; }
+.moscat-auth-logo span { display: flex; flex-direction: column; }
+.moscat-auth-logo b {
+  font-size: 25px;
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: 1.2px;
+}
+.moscat-auth-logo small {
+  margin-top: 5px;
+  color: #c8b5ee;
+  font-size: 10px;
+  letter-spacing: .6px;
+}
+.moscat-auth-logo.admin b { color: #ffc64b; }
+
+.mos-auth-card {
+  width: min(100%, 440px);
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 27px 24px 25px;
+  border: 1px solid #7735d966;
+  border-radius: 25px;
+  background:
+    radial-gradient(ellipse at 50% 0%, #40156d55, transparent 55%),
+    linear-gradient(145deg, #10091e, #0a0612 75%);
+  box-shadow: 0 22px 65px #0008, 0 0 35px #7118c51c;
+}
+
+.mos-auth-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  margin: 0 0 22px;
+}
+.mos-auth-welcome > div:last-child { width: 100%; }
+.mos-auth-welcome small {
+  display: block;
+  color: #b99be9;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 2px;
+}
+.mos-auth-welcome h1 {
+  margin: 7px 0 0;
+  color: #fff;
+  font-size: clamp(23px, 6vw, 29px);
+  line-height: 1.2;
+  letter-spacing: -.7px;
+}
+.moscat-avatar-ring {
+  position: relative;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  border: 2px solid #a34cff;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #241044, #10051d);
+  box-shadow: 0 0 12px #a63cff, 0 0 28px #7924d966;
+}
+.moscat-avatar-ring img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  background: #211034;
+}
+.moscat-avatar-ring.is-admin {
+  border-color: #ffbd39;
+  box-shadow: 0 0 13px #ffbd39, 0 0 28px #ffbd3944;
+}
+.moscat-avatar-crown {
+  position: absolute;
+  top: -17px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #ffc64b;
+  font-size: 23px;
+  text-shadow: 0 2px 8px #ffbd3988;
+}
+
+.auth-intro {
+  margin: 0 0 22px;
+  color: #b8aec8;
+  font-size: 13px;
+  line-height: 1.65;
+  text-align: center;
+}
+.auth-intro b { color: #fff; }
+
+.mos-auth-card label {
+  display: block;
+  margin: 15px 0;
+  color: #eee8fa;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .7px;
+}
+.mos-auth-card label small {
+  color: #aaa0bd;
+  font-weight: 600;
+}
+.mos-auth-card label > input,
+.mos-password,
+.promo-input-wrap {
+  width: 100%;
+  min-height: 52px;
+  box-sizing: border-box;
+  margin-top: 8px;
+  border: 1px solid #6730a6;
+  border-radius: 14px;
+  background: #0a0612;
+  color: #fff;
+  transition: border-color .2s, box-shadow .2s;
+}
+.mos-auth-card label > input {
+  padding: 0 14px;
+  outline: none;
+  font-size: 14px;
+}
+.mos-auth-card input::placeholder { color: #92869f; }
+.mos-auth-card input:focus,
+.mos-password:focus-within,
+.promo-input-wrap:focus-within {
+  border-color: #c06aff;
+  box-shadow: 0 0 0 2px #9b42f433, 0 0 18px #8b30d522;
+}
+
+.auth-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.auth-label-row a,
+.mos-auth-links a {
+  color: #d66aff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.mos-password {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  color: #c58aff;
+}
+.mos-password input {
+  flex: 1;
+  min-width: 0;
+  height: 50px;
+  padding: 0;
+  border: 0 !important;
+  outline: 0 !important;
+  background: transparent !important;
+  color: #fff !important;
+  box-shadow: none !important;
+  font-size: 14px;
+}
+.mos-password button {
+  display: grid;
+  place-items: center;
+  padding: 7px;
+  border: 0;
+  background: transparent;
+  color: #c4b5d8;
+}
+
+.mos-primary-btn {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid #bd67ff;
+  border-radius: 13px;
+  background: linear-gradient(105deg, #9a22ef, #7025e9);
+  box-shadow: 0 9px 25px #8d25ed44;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 850;
+  cursor: pointer;
+}
+.mos-primary-btn:disabled { opacity: .55; cursor: not-allowed; }
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 22px 0;
+  color: #b19acb;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #56316f;
+}
+.auth-google-btn,
+.auth-biometric-btn {
+  width: 100%;
+  min-height: 49px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border: 1px solid #63368f;
+  border-radius: 13px;
+  background: #10091c;
+  color: #f5efff;
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.auth-biometric-btn { margin-top: 10px; color: #d2a3ff; }
+.google-g {
+  font-size: 22px;
+  font-weight: 950;
+  color: #4285f4;
+  text-shadow: 1px 1px #34a853, -1px -1px #ea4335;
+}
+
+.mos-password-checks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  margin: 12px 2px 17px;
+}
+.mos-password-checks span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #9c91aa;
+  font-size: 10px;
+}
+.mos-password-checks span.passed { color: #4de69a; }
+
+.promo-input-wrap {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+}
+.promo-input-wrap input {
+  flex: 1;
+  min-width: 0;
+  height: 50px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #fff;
+}
+.promo-valid { color: #4de69a; }
+.promo-invalid { color: #ff8397; }
+.promo-checking { color: #cbb6e5; }
+
+.otp-code-input {
+  text-align: center !important;
+  font-size: 23px !important;
+  font-weight: 900 !important;
+  letter-spacing: 9px;
+}
+.auth-text-btn {
+  display: block;
+  margin: 12px auto;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  color: #d18aff;
+  font-weight: 800;
+}
+.mos-auth-links {
+  display: flex;
+  justify-content: center;
+  margin: 22px 0 0;
+  color: #c1b6cf;
+  font-size: 12px;
+}
+.mos-auth .mos-back {
+  display: block;
+  margin-top: 22px;
+  color: #b39acb;
+  font-size: 11px;
+  text-align: center;
+  text-decoration: none;
+}
+.mos-message {
+  padding: 12px 14px;
+  border: 1px solid #7142a0;
+  border-radius: 12px;
+  background: #1c102b;
+  color: #e5d1ff;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.mos-message.success {
+  border-color: #26895d;
+  background: #082b20;
+  color: #8af0bd;
+}
+
+@media (max-width: 480px) {
+  .mos-auth { padding: 18px 15px 30px; }
+  .moscat-auth-logo { margin: 7px auto 20px; }
+  .mos-auth-card { padding: 23px 19px; border-radius: 22px; }
+}
