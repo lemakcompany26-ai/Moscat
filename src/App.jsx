@@ -38,18 +38,14 @@ import AdminTransactions from "./pages/AdminTransactions";
 import AdminServices from "./pages/AdminServices";
 import AdminSettings from "./pages/AdminSettings";
 import AdminManualDeposits from "./pages/AdminManualDeposits";
+import AdminReviews from "./pages/AdminReviews";
 
 import AdminRoute from "./components/AdminRoute";
 import ProtectedRoute from "./components/ProtectedRoute";
 import ServiceAccessRoute from "./components/ServiceAccessRoute";
 
-const Private = ({ children }) => (
-  <ProtectedRoute>{children}</ProtectedRoute>
-);
-
-const Admin = ({ children }) => (
-  <AdminRoute>{children}</AdminRoute>
-);
+const Private = ({ children }) => <ProtectedRoute>{children}</ProtectedRoute>;
+const Admin = ({ children }) => <AdminRoute>{children}</AdminRoute>;
 
 export default function App() {
   return (
@@ -66,196 +62,59 @@ export default function App() {
       <Route path="/terms" element={<Terms />} />
       <Route path="/support" element={<Support />} />
 
-      <Route
-        path="/dashboard"
-        element={<Private><Dashboard /></Private>}
-      />
-      <Route
-        path="/dashboard/wallet"
-        element={<Private><Wallet /></Private>}
-      />
-      <Route
-        path="/dashboard/transactions"
-        element={<Private><Transactions /></Private>}
-      />
-      <Route
-        path="/dashboard/profile"
-        element={<Private><Profile /></Private>}
-      />
-      <Route
-        path="/dashboard/referrals"
-        element={<Private><Referrals /></Private>}
-      />
-      <Route
-        path="/dashboard/notifications"
-        element={<Private><Notifications /></Private>}
-      />
-      <Route
-        path="/dashboard/support"
-        element={<Private><Support /></Private>}
-      />
-      <Route
-        path="/dashboard/otp-orders"
-        element={<Private><OtpOrders /></Private>}
-      />
+      <Route path="/dashboard" element={<Private><Dashboard /></Private>} />
+      <Route path="/dashboard/wallet" element={<Private><Wallet /></Private>} />
+      <Route path="/dashboard/transactions" element={<Private><Transactions /></Private>} />
+      <Route path="/dashboard/profile" element={<Private><Profile /></Private>} />
+      <Route path="/dashboard/referrals" element={<Private><Referrals /></Private>} />
+      <Route path="/dashboard/notifications" element={<Private><Notifications /></Private>} />
+      <Route path="/dashboard/support" element={<Private><Support /></Private>} />
+      <Route path="/dashboard/otp-orders" element={<Private><OtpOrders /></Private>} />
 
-      <Route
-        path="/services/sms-otp"
-        element={
-          <Private>
-            <ServiceAccessRoute service="sms-otp">
-              <SmsOtp />
-            </ServiceAccessRoute>
-          </Private>
-        }
-      />
+      <Route path="/services/sms-otp" element={
+        <Private><ServiceAccessRoute service="sms-otp"><SmsOtp /></ServiceAccessRoute></Private>
+      }/>
+      <Route path="/services/number-rentals" element={
+        <Private><ServiceAccessRoute service="number-rentals"><NumberRentals /></ServiceAccessRoute></Private>
+      }/>
+      <Route path="/services/email-otp" element={
+        <Private><ServiceAccessRoute service="email-otp"><EmailOtp /></ServiceAccessRoute></Private>
+      }/>
+      <Route path="/services/residential-proxies" element={
+        <Private><ServiceAccessRoute service="residential-proxies"><Proxies /></ServiceAccessRoute></Private>
+      }/>
+      <Route path="/services/virtual-usd-cards" element={
+        <Private><ServiceAccessRoute service="virtual-usd-cards"><VirtualCards /></ServiceAccessRoute></Private>
+      }/>
 
-      <Route
-        path="/services/number-rentals"
-        element={
-          <Private>
-            <ServiceAccessRoute service="number-rentals">
-              <NumberRentals />
-            </ServiceAccessRoute>
-          </Private>
-        }
-      />
-
-      <Route
-        path="/services/email-otp"
-        element={
-          <Private>
-            <ServiceAccessRoute service="email-otp">
-              <EmailOtp />
-            </ServiceAccessRoute>
-          </Private>
-        }
-      />
-
-      <Route
-        path="/services/residential-proxies"
-        element={
-          <Private>
-            <ServiceAccessRoute service="residential-proxies">
-              <Proxies />
-            </ServiceAccessRoute>
-          </Private>
-        }
-      />
-
-      <Route
-        path="/services/virtual-usd-cards"
-        element={
-          <Private>
-            <ServiceAccessRoute service="virtual-usd-cards">
-              <VirtualCards />
-            </ServiceAccessRoute>
-          </Private>
-        }
-      />
-
-      {/* Bills hub stays accessible. Each product is checked separately below. */}
-      <Route
-        path="/services/bills"
-        element={
-          <Private>
-            <Bills />
-          </Private>
-        }
-      />
-
-      <Route
-        path="/services/airtime"
-        element={
-          <Private>
-            <ServiceAccessRoute service="airtime">
-              <BillServicePage />
-            </ServiceAccessRoute>
-          </Private>
-        }
-      />
-
-      <Route
-        path="/services/data-bundles"
-        element={
-          <Private>
-            <ServiceAccessRoute service="data-bundles">
-              <BillServicePage />
-            </ServiceAccessRoute>
-          </Private>
-        }
-      />
-
-      <Route
-        path="/services/electricity"
-        element={
-          <Private>
-            <ServiceAccessRoute service="electricity">
-              <BillServicePage />
-            </ServiceAccessRoute>
-          </Private>
-        }
-      />
-
-      <Route
-        path="/services/cable-tv"
-        element={
-          <Private>
-            <ServiceAccessRoute service="cable-tv">
-              <BillServicePage />
-            </ServiceAccessRoute>
-          </Private>
-        }
-      />
-
-      <Route
-        path="/services/betting-funding"
-        element={
-          <Private>
-            <ServiceAccessRoute service="betting-funding">
-              <BillServicePage />
-            </ServiceAccessRoute>
-          </Private>
-        }
-      />
-
-      <Route
-        path="/services/education-pins"
-        element={
-          <Private>
-            <ServiceAccessRoute service="education-pins">
-              <BillServicePage />
-            </ServiceAccessRoute>
-          </Private>
-        }
-      />
+      <Route path="/services/bills" element={<Private><Bills /></Private>} />
+      <Route path="/services/airtime" element={
+        <Private><ServiceAccessRoute service="airtime"><BillServicePage /></ServiceAccessRoute></Private>
+      }/>
+      <Route path="/services/data-bundles" element={
+        <Private><ServiceAccessRoute service="data-bundles"><BillServicePage /></ServiceAccessRoute></Private>
+      }/>
+      <Route path="/services/electricity" element={
+        <Private><ServiceAccessRoute service="electricity"><BillServicePage /></ServiceAccessRoute></Private>
+      }/>
+      <Route path="/services/cable-tv" element={
+        <Private><ServiceAccessRoute service="cable-tv"><BillServicePage /></ServiceAccessRoute></Private>
+      }/>
+      <Route path="/services/betting-funding" element={
+        <Private><ServiceAccessRoute service="betting-funding"><BillServicePage /></ServiceAccessRoute></Private>
+      }/>
+      <Route path="/services/education-pins" element={
+        <Private><ServiceAccessRoute service="education-pins"><BillServicePage /></ServiceAccessRoute></Private>
+      }/>
 
       <Route path="/admin/login" element={<AdminLogin />} />
-
-      <Route
-        path="/admin"
-        element={<Admin><AdminDashboard /></Admin>}
-      />
-      <Route
-        path="/admin/users"
-        element={<Admin><AdminUsers /></Admin>}
-      />
-      <Route
-        path="/admin/transactions"
-        element={<Admin><AdminTransactions /></Admin>}
-      />
-      <Route
-        path="/admin/services"
-        element={<Admin><AdminServices /></Admin>}
-      />
-      <Route
-        path="/admin/settings"
-        element={<Admin><AdminSettings /></Admin>}
-      />
-      <Route
-        path="/admin/manual-deposits"
-        element={<Admin><AdminManualDeposits /></Admin>}
-      />
+      <Route path="/admin" element={<Admin><AdminDashboard /></Admin>} />
+      <Route path="/admin/users" element={<Admin><AdminUsers /></Admin>} />
+      <Route path="/admin/transactions" element={<Admin><AdminTransactions /></Admin>} />
+      <Route path="/admin/services" element={<Admin><AdminServices /></Admin>} />
+      <Route path="/admin/settings" element={<Admin><AdminSettings /></Admin>} />
+      <Route path="/admin/manual-deposits" element={<Admin><AdminManualDeposits /></Admin>} />
+      <Route path="/admin/reviews" element={<Admin><AdminReviews /></Admin>} />
 
       <Route path="*" element={<NotFound />} />
     </Routes>
