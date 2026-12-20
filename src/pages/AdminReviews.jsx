@@ -1,11 +1,13 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { supabase } from "../lib/supabase";
 import {
   ArrowLeft, RefreshCw, Plus, Check, X, Trash2,
-  ShieldCheck, Star, Pencil, Save
+  ShieldCheck, Star, Pencil, Save, MessageSquare,
+  Clock3, BadgeCheck
 } from "lucide-react";
+import { supabase } from "../lib/supabase";
+import "./AdminReviews.css";
 
 const categories = [
   "SMS OTP", "Email OTP", "API", "Child Panel", "Virtual Card",
@@ -18,7 +20,7 @@ const blank = {
   service_category: "SMS OTP",
   rating: 5,
   content: "",
-  status: "approved",
+  status: "pending",
   is_verified: false
 };
 
@@ -32,18 +34,22 @@ export default function AdminReviews() {
   const [form, setForm] = useState(blank);
 
   const request = async body => {
-    const { data, error } = await supabase.functions.invoke("moscat-reviews", {
-      method: "PATCH",
-      body
-    });
+    const { data, error } = await supabase.functions.invoke(
+      "moscat-reviews",
+      { method: "PATCH", body }
+    );
+
     if (error) throw error;
-    if (!data?.success) throw new Error(data?.message || "Review operation failed.");
+    if (!data?.success) {
+      throw new Error(data?.message || "Review operation failed.");
+    }
     return data;
   };
 
   const load = useCallback(async () => {
     setLoading(true);
     setMessage("");
+
     try {
       const data = await request({
         action: "list",
@@ -57,7 +63,9 @@ export default function AdminReviews() {
     }
   }, [status]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   function startCreate() {
     setEditing(null);
@@ -83,6 +91,7 @@ export default function AdminReviews() {
     event.preventDefault();
     setSaving(true);
     setMessage("");
+
     try {
       const body = {
         action: editing ? "update" : "create",
@@ -90,8 +99,13 @@ export default function AdminReviews() {
         ...form,
         rating: Number(form.rating)
       };
+
       await request(body);
-      setMessage(editing ? "Review updated successfully." : "Review created successfully.");
+      setMessage(
+        editing
+          ? "Review updated successfully."
+          : "Review created successfully."
+      );
       setEditing(null);
       setForm(blank);
       await load();
@@ -105,7 +119,11 @@ export default function AdminReviews() {
   async function changeReview(review, patch) {
     setMessage("");
     try {
-      await request({ action: "update", id: review.id, ...patch });
+      await request({
+        action: "update",
+        id: review.id,
+        ...patch
+      });
       setMessage("Review updated.");
       await load();
     } catch (error) {
@@ -115,8 +133,12 @@ export default function AdminReviews() {
 
   async function removeReview(review) {
     if (!window.confirm("Permanently delete this review?")) return;
+
     try {
-      await request({ action: "delete", id: review.id });
+      await request({
+        action: "delete",
+        id: review.id
+      });
       setMessage("Review deleted.");
       await load();
     } catch (error) {
@@ -124,88 +146,229 @@ export default function AdminReviews() {
     }
   }
 
-  const count = key => reviews.filter(r => r.status === key).length;
+  const count = key =>
+    reviews.filter(review => review.status === key).length;
+
+  const initials = value =>
+    String(value || "M")
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map(part => part[0]?.toUpperCase() || "")
+      .join("");
 
   return (
-    <div style={styles.page}>
-      <header style={styles.header}>
+    <div className="mar-page">
+      <header className="mar-header">
         <div>
-          <Link to="/admin" style={styles.back}><ArrowLeft size={16}/> Admin dashboard</Link>
-          <h1 style={styles.heading}>Customer reviews</h1>
-          <p style={styles.muted}>Create, moderate and publish MOSCAT customer feedback.</p>
+          <Link to="/admin" className="mar-back">
+            <ArrowLeft size={15} /> Admin dashboard
+          </Link>
+          <span className="mar-eyebrow">CUSTOMER EXPERIENCE</span>
+          <h1>Reviews & feedback</h1>
+          <p>
+            Manage customer feedback, verification and public
+            review visibility.
+          </p>
         </div>
-        <button style={styles.secondary} onClick={load} disabled={loading}>
-          <RefreshCw size={15}/> Refresh
+
+        <button
+          type="button"
+          className="mar-button mar-button-ghost"
+          onClick={load}
+          disabled={loading}
+        >
+          <RefreshCw size={15} />
+          {loading ? "Refreshing…" : "Refresh"}
         </button>
       </header>
 
-      {message && <div style={styles.notice} role="status">{message}</div>}
+      {message && (
+        <div className="mar-notice" role="status">
+          {message}
+        </div>
+      )}
 
-      <section style={styles.stats}>
-        <div style={styles.stat}><small>ALL LOADED</small><b>{reviews.length}</b></div>
-        <div style={styles.stat}><small>PENDING</small><b>{count("pending")}</b></div>
-        <div style={styles.stat}><small>APPROVED</small><b>{count("approved")}</b></div>
-        <div style={styles.stat}><small>REJECTED</small><b>{count("rejected")}</b></div>
+      <section className="mar-stats">
+        <article>
+          <span><MessageSquare size={17} /></span>
+          <small>ALL LOADED</small>
+          <strong>{reviews.length}</strong>
+        </article>
+        <article>
+          <span><Clock3 size={17} /></span>
+          <small>PENDING</small>
+          <strong>{count("pending")}</strong>
+        </article>
+        <article>
+          <span><BadgeCheck size={17} /></span>
+          <small>APPROVED</small>
+          <strong>{count("approved")}</strong>
+        </article>
+        <article>
+          <span><X size={17} /></span>
+          <small>REJECTED</small>
+          <strong>{count("rejected")}</strong>
+        </article>
       </section>
 
-      <section style={styles.panel}>
-        <div style={styles.panelHead}>
+      <section className="mar-panel">
+        <div className="mar-panel-heading">
           <div>
-            <span style={styles.eyebrow}>{editing ? "EDIT REVIEW" : "ADD CUSTOMER REVIEW"}</span>
-            <h2 style={styles.subheading}>{editing ? "Update review" : "Create a review"}</h2>
+            <span>{editing ? "EDIT CUSTOMER REVIEW" : "NEW CUSTOMER REVIEW"}</span>
+            <h2>{editing ? "Update review" : "Create a review"}</h2>
+            <p>
+              Only publish genuine feedback that MOSCAT is authorised
+              to display.
+            </p>
           </div>
-          {editing && <button style={styles.secondary} onClick={startCreate}>Cancel edit</button>}
+
+          {editing && (
+            <button
+              type="button"
+              className="mar-button mar-button-ghost"
+              onClick={startCreate}
+            >
+              Cancel edit
+            </button>
+          )}
         </div>
 
-        <form onSubmit={save} style={styles.form}>
-          <label style={styles.field}>Customer name
-            <input required minLength={2} maxLength={80} value={form.author_name}
-              onChange={e => setForm({ ...form, author_name: e.target.value })}/>
+        <form className="mar-form" onSubmit={save}>
+          <label>
+            Customer name
+            <input
+              required
+              minLength={2}
+              maxLength={80}
+              value={form.author_name}
+              onChange={event => setForm({
+                ...form,
+                author_name: event.target.value
+              })}
+            />
           </label>
-          <label style={styles.field}>Customer role (optional)
-            <input maxLength={80} value={form.author_role}
-              onChange={e => setForm({ ...form, author_role: e.target.value })}/>
+
+          <label>
+            Customer role
+            <input
+              maxLength={80}
+              placeholder="Optional"
+              value={form.author_role}
+              onChange={event => setForm({
+                ...form,
+                author_role: event.target.value
+              })}
+            />
           </label>
-          <label style={styles.field}>Service
-            <select value={form.service_category}
-              onChange={e => setForm({ ...form, service_category: e.target.value })}>
-              {categories.map(c => <option key={c}>{c}</option>)}
+
+          <label>
+            Service
+            <select
+              value={form.service_category}
+              onChange={event => setForm({
+                ...form,
+                service_category: event.target.value
+              })}
+            >
+              {categories.map(category => (
+                <option key={category}>{category}</option>
+              ))}
             </select>
           </label>
-          <label style={styles.field}>Rating
-            <select value={form.rating}
-              onChange={e => setForm({ ...form, rating: Number(e.target.value) })}>
-              {[5,4,3,2,1].map(n => <option value={n} key={n}>{n} stars</option>)}
+
+          <label>
+            Rating
+            <select
+              value={form.rating}
+              onChange={event => setForm({
+                ...form,
+                rating: Number(event.target.value)
+              })}
+            >
+              {[5, 4, 3, 2, 1].map(number => (
+                <option value={number} key={number}>
+                  {number} stars
+                </option>
+              ))}
             </select>
           </label>
-          <label style={styles.field}>Publication status
-            <select value={form.status}
-              onChange={e => setForm({ ...form, status: e.target.value })}>
+
+          <label>
+            Publication status
+            <select
+              value={form.status}
+              onChange={event => setForm({
+                ...form,
+                status: event.target.value
+              })}
+            >
               <option value="pending">Pending</option>
               <option value="approved">Approved — publish</option>
               <option value="rejected">Rejected</option>
             </select>
           </label>
-          <label style={{ ...styles.field, justifyContent: "center" }}>
-            <span>Verified customer badge</span>
-            <input type="checkbox" checked={form.is_verified}
-              onChange={e => setForm({ ...form, is_verified: e.target.checked })}/>
+
+          <label className="mar-check-field">
+            <input
+              type="checkbox"
+              checked={form.is_verified}
+              onChange={event => setForm({
+                ...form,
+                is_verified: event.target.checked
+              })}
+            />
+            <span>
+              <b>Verified customer</b>
+              <small>Use only when verification is supported.</small>
+            </span>
           </label>
-          <label style={{ ...styles.field, gridColumn: "1 / -1" }}>Review content
-            <textarea required minLength={15} maxLength={1200} rows={4}
+
+          <label className="mar-full">
+            Review content
+            <textarea
+              required
+              minLength={15}
+              maxLength={1200}
+              rows={5}
               value={form.content}
-              onChange={e => setForm({ ...form, content: e.target.value })}/>
+              onChange={event => setForm({
+                ...form,
+                content: event.target.value
+              })}
+            />
           </label>
-          <button type="submit" style={styles.primary} disabled={saving}>
-            {saving ? "Saving…" : <><Save size={16}/> {editing ? "Save changes" : "Create review"}</>}
-          </button>
+
+          <div className="mar-form-actions mar-full">
+            <button
+              type="submit"
+              className="mar-button mar-button-primary"
+              disabled={saving}
+            >
+              <Save size={16} />
+              {saving
+                ? "Saving…"
+                : editing
+                  ? "Save changes"
+                  : "Create review"}
+            </button>
+          </div>
         </form>
       </section>
 
-      <section style={styles.panel}>
-        <div style={styles.panelHead}>
-          <div><span style={styles.eyebrow}>REVIEW MODERATION</span><h2 style={styles.subheading}>Submitted reviews</h2></div>
-          <select style={styles.filter} value={status} onChange={e => setStatus(e.target.value)}>
+      <section className="mar-panel">
+        <div className="mar-panel-heading mar-list-heading">
+          <div>
+            <span>MODERATION CENTRE</span>
+            <h2>Submitted reviews</h2>
+            <p>Approve, reject, edit or remove submitted feedback.</p>
+          </div>
+
+          <select
+            className="mar-filter"
+            value={status}
+            onChange={event => setStatus(event.target.value)}
+          >
             <option value="all">All reviews</option>
             <option value="pending">Pending</option>
             <option value="approved">Approved</option>
@@ -213,75 +376,119 @@ export default function AdminReviews() {
           </select>
         </div>
 
-        {loading ? <p style={styles.muted}>Loading reviews…</p> :
-          reviews.length === 0 ? <p style={styles.muted}>No reviews found in this category.</p> :
-          <div style={{ overflowX: "auto" }}>
-            <table style={styles.table}>
-              <thead><tr>
-                <th>Customer / review</th><th>Service</th><th>Rating</th>
-                <th>Status</th><th>Verified</th><th>Actions</th>
-              </tr></thead>
-              <tbody>
-                {reviews.map(review => (
-                  <tr key={review.id}>
-                    <td style={{ minWidth: 240 }}>
-                      <b>{review.author_name}</b>
-                      <small style={styles.rowSmall}>{review.author_role || "MOSCAT customer"}</small>
-                      <p style={styles.reviewText}>{review.content}</p>
-                    </td>
-                    <td>{review.service_category}</td>
-                    <td><span style={styles.rating}><Star size={14} fill="currentColor"/> {review.rating}/5</span></td>
-                    <td><span style={styles.status(review.status)}>{review.status}</span></td>
-                    <td>
-                      <button style={styles.tiny} onClick={() => changeReview(review, { is_verified: !review.is_verified })}>
-                        {review.is_verified ? <ShieldCheck size={16}/> : "Not verified"}
-                      </button>
-                    </td>
-                    <td>
-                      <div style={styles.actions}>
-                        {review.status !== "approved" && <button title="Approve and publish" style={styles.iconButton} onClick={() => changeReview(review, { status: "approved" })}><Check size={16}/></button>}
-                        {review.status !== "rejected" && <button title="Reject" style={styles.iconButton} onClick={() => changeReview(review, { status: "rejected" })}><X size={16}/></button>}
-                        <button title="Edit" style={styles.iconButton} onClick={() => startEdit(review)}><Pencil size={16}/></button>
-                        <button title="Delete" style={styles.deleteButton} onClick={() => removeReview(review)}><Trash2 size={16}/></button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        {loading ? (
+          <div className="mar-empty">Loading reviews…</div>
+        ) : reviews.length === 0 ? (
+          <div className="mar-empty">
+            No reviews found in this category.
           </div>
-        }
+        ) : (
+          <div className="mar-review-list">
+            {reviews.map(review => (
+              <article className="mar-review" key={review.id}>
+                <div className="mar-review-avatar">
+                  {initials(review.author_name)}
+                </div>
+
+                <div className="mar-review-main">
+                  <div className="mar-review-top">
+                    <div>
+                      <h3>{review.author_name}</h3>
+                      <small>
+                        {review.author_role || "MOSCAT customer"}
+                      </small>
+                    </div>
+
+                    <span className={"mar-status " + review.status}>
+                      {review.status}
+                    </span>
+                  </div>
+
+                  <p className="mar-review-content">
+                    {review.content}
+                  </p>
+
+                  <div className="mar-review-meta">
+                    <span>{review.service_category}</span>
+                    <span className="mar-rating">
+                      <Star size={13} fill="currentColor" />
+                      {review.rating}/5
+                    </span>
+                    <span>
+                      {review.created_at
+                        ? new Date(review.created_at).toLocaleDateString()
+                        : "Date unavailable"}
+                    </span>
+                    {review.is_verified && (
+                      <span className="mar-verified">
+                        <ShieldCheck size={13} /> Verified
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="mar-review-actions">
+                    {review.status !== "approved" && (
+                      <button
+                        type="button"
+                        className="mar-action approve"
+                        onClick={() => changeReview(
+                          review,
+                          { status: "approved" }
+                        )}
+                      >
+                        <Check size={14} /> Approve
+                      </button>
+                    )}
+
+                    {review.status !== "rejected" && (
+                      <button
+                        type="button"
+                        className="mar-action reject"
+                        onClick={() => changeReview(
+                          review,
+                          { status: "rejected" }
+                        )}
+                      >
+                        <X size={14} /> Reject
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      className="mar-action edit"
+                      onClick={() => startEdit(review)}
+                    >
+                      <Pencil size={14} /> Edit
+                    </button>
+
+                    <button
+                      type="button"
+                      className="mar-action delete"
+                      onClick={() => removeReview(review)}
+                    >
+                      <Trash2 size={14} /> Delete
+                    </button>
+
+                    <button
+                      type="button"
+                      className="mar-action verify"
+                      onClick={() => changeReview(
+                        review,
+                        { is_verified: !review.is_verified }
+                      )}
+                    >
+                      <ShieldCheck size={14} />
+                      {review.is_verified
+                        ? "Remove verified"
+                        : "Mark verified"}
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );
 }
-
-const styles = {
-  page: { minHeight: "100vh", padding: "28px", background: "#f4f6fb", color: "#172746", fontFamily: "Inter,Arial,sans-serif" },
-  header: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 15, marginBottom: 25 },
-  back: { display: "inline-flex", alignItems: "center", gap: 7, color: "#526078", textDecoration: "none", fontSize: 12 },
-  heading: { margin: "12px 0 5px", fontSize: 28 },
-  muted: { color: "#718098", fontSize: 13, lineHeight: 1.6 },
-  notice: { padding: 13, marginBottom: 17, borderRadius: 9, background: "#e9f8f0", color: "#13784e", fontSize: 13 },
-  stats: { display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 12, marginBottom: 18 },
-  stat: { padding: 17, border: "1px solid #e5eaf2", borderRadius: 12, background: "white", display: "grid", gap: 8 },
-  panel: { padding: 22, marginBottom: 20, border: "1px solid #e5eaf2", borderRadius: 14, background: "white" },
-  panelHead: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 18 },
-  eyebrow: { color: "#2457d6", fontSize: 10, fontWeight: 800, letterSpacing: 1 },
-  subheading: { margin: "7px 0 0", fontSize: 19 },
-  form: { display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 13 },
-  field: { display: "grid", gap: 7, color: "#526078", fontSize: 12 },
-  primary: { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, width: "fit-content", padding: "12px 17px", border: 0, borderRadius: 9, background: "#2457d6", color: "white", fontWeight: 700, cursor: "pointer" },
-  secondary: { display: "inline-flex", alignItems: "center", gap: 7, padding: "10px 13px", border: "1px solid #dce3ef", borderRadius: 8, background: "white", color: "#34435d", cursor: "pointer" },
-  filter: { padding: 10, border: "1px solid #dce3ef", borderRadius: 8, background: "white" },
-  table: { width: "100%", borderCollapse: "collapse", textAlign: "left", fontSize: 12 },
-  rowSmall: { display: "block", marginTop: 4, color: "#8793a6", fontSize: 10 },
-  reviewText: { maxWidth: 360, color: "#64728a", lineHeight: 1.6, whiteSpace: "normal" },
-  rating: { display: "inline-flex", alignItems: "center", gap: 4, color: "#d39117", fontWeight: 700 },
-  status: value => ({ display: "inline-block", padding: "5px 8px", borderRadius: 20, background: value === "approved" ? "#e8f8ef" : value === "rejected" ? "#fff0f0" : "#fff7e5", color: value === "approved" ? "#13834f" : value === "rejected" ? "#bd3636" : "#98630b", fontSize: 10, fontWeight: 800 }),
-  actions: { display: "flex", flexWrap: "wrap", gap: 5 },
-  iconButton: { display: "grid", placeItems: "center", padding: 8, border: "1px solid #dce3ef", borderRadius: 7, background: "white", color: "#2457d6", cursor: "pointer" },
-  deleteButton: { display: "grid", placeItems: "center", padding: 8, border: "1px solid #f3cccc", borderRadius: 7, background: "#fff7f7", color: "#c13b3b", cursor: "pointer" },
-  tiny: { display: "inline-flex", alignItems: "center", gap: 4, border: 0, background: "transparent", color: "#168456", cursor: "pointer" }
-};
-
