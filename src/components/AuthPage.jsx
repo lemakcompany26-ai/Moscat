@@ -20,7 +20,6 @@ function destinationFor(user,requested){
  const isAdmin=
   user?.app_metadata?.role==="admin"||
   user?.email?.toLowerCase()===ADMIN_EMAIL;
-
  if(isAdmin)return "/admin";
  if(requested==="/admin")return "/dashboard";
  return requested||"/dashboard";
@@ -29,7 +28,6 @@ function destinationFor(user,requested){
 export default function AuthPage({type="login"}){
  const nav=useNavigate();
  const location=useLocation();
-
  const requested=location.state?.from||"/dashboard";
  const register=type==="register";
  const forgot=type==="forgot";
@@ -40,7 +38,6 @@ export default function AuthPage({type="login"}){
  const [show,setShow]=useState(false);
  const [promo,setPromo]=useState("");
  const [promoState,setPromoState]=useState("");
-
  const [form,setForm]=useState({
   fullName:"",username:"",email:"",
   password:"",confirm:"",token:""
@@ -49,33 +46,23 @@ export default function AuthPage({type="login"}){
  const email=form.email.trim().toLowerCase();
  const password=form.password;
  const validPassword=
-  rules.every(([,fn])=>fn(password))&&
-  password===form.confirm;
+  rules.every(([,fn])=>fn(password))&&password===form.confirm;
 
- const change=e=>setForm(p=>({
-  ...p,[e.target.name]:e.target.value
- }));
+ const change=e=>setForm(p=>({...p,[e.target.name]:e.target.value}));
 
  async function validatePromo(){
-  if(!promo.trim()){
-   setPromoState("");
-   return true;
-  }
-
+  if(!promo.trim()){setPromoState("");return true;}
   setPromoState("checking");
-
   try{
    const {data,error}=await supabase.functions.invoke(
     "validate-promo-code",
     {body:{code:promo.trim().toUpperCase()}}
    );
-
    const valid=!error&&(
     data?.valid===true||
     data?.is_valid===true||
     data?.result?.is_valid===true
    );
-
    setPromoState(valid?"valid":"invalid");
    return valid;
   }catch{
@@ -88,20 +75,15 @@ export default function AuthPage({type="login"}){
   e.preventDefault();
   setBusy(true);
   setMessage("");
-
   try{
    if(!email)throw Error("Enter your email address.");
 
    if(register){
-    if(!form.fullName.trim())
-     throw Error("Enter your full name.");
-
+    if(!form.fullName.trim())throw Error("Enter your full name.");
     if(form.username.trim().length<3)
      throw Error("Username must contain at least 3 characters.");
-
     if(!validPassword)
      throw Error("Complete the password checks and confirm your password.");
-
     if(promo.trim()&&!await validatePromo())
      throw Error("The promo code is invalid or inactive.");
 
@@ -122,9 +104,7 @@ export default function AuthPage({type="login"}){
       emailRedirectTo:window.location.origin+"/login"
      }
     });
-
     if(error)throw error;
-
     setStep("verify-register");
     setMessage("Enter the 6-digit verification code sent to your email.");
 
@@ -132,9 +112,7 @@ export default function AuthPage({type="login"}){
     const {error}=await supabase.auth.resetPasswordForEmail(email,{
      redirectTo:window.location.origin+"/login?mode=recovery"
     });
-
     if(error)throw error;
-
     setStep("verify-recovery");
     setMessage("Enter the password recovery code sent to your email.");
 
@@ -142,23 +120,13 @@ export default function AuthPage({type="login"}){
     const {data,error}=await supabase.auth.signInWithPassword({
      email,password
     });
-
     if(error)throw error;
-
     const target=destinationFor(data.user,requested);
-
-    if(email===ADMIN_EMAIL&&
-       data.user?.app_metadata?.role!=="admin"){
+    if(email===ADMIN_EMAIL&&data.user?.app_metadata?.role!=="admin"){
      await supabase.auth.signOut();
-     throw Error(
-      "This email does not currently have the administrator role in Supabase. Contact the platform administrator."
-     );
+     throw Error("This email does not currently have the administrator role in Supabase.");
     }
-
-    nav(target,{
-     replace:true,
-     state:{welcome:true}
-    });
+    nav(target,{replace:true,state:{welcome:true}});
    }
   }catch(err){
    setMessage(err.message||"Unable to continue.");
@@ -171,20 +139,14 @@ export default function AuthPage({type="login"}){
   e.preventDefault();
   setBusy(true);
   setMessage("");
-
   try{
    const token=form.token.replace(/\D/g,"").slice(0,6);
-   if(token.length!==6)
-    throw Error("Enter the complete 6-digit code.");
-
+   if(token.length!==6)throw Error("Enter the complete 6-digit code.");
    const recovery=step==="verify-recovery";
-
    const {data,error}=await supabase.auth.verifyOtp({
     email,token,type:recovery?"recovery":"signup"
    });
-
    if(error)throw error;
-
    if(recovery){
     setStep("new-password");
     setForm(p=>({...p,token:"",password:"",confirm:""}));
@@ -203,14 +165,12 @@ export default function AuthPage({type="login"}){
  async function resend(){
   setBusy(true);
   setMessage("");
-
   try{
    const result=step==="verify-recovery"
     ?await supabase.auth.resetPasswordForEmail(email,{
       redirectTo:window.location.origin+"/login?mode=recovery"
      })
     :await supabase.auth.resend({type:"signup",email});
-
    if(result.error)throw result.error;
    setMessage("A new verification code has been requested.");
   }catch(err){
@@ -224,14 +184,11 @@ export default function AuthPage({type="login"}){
   e.preventDefault();
   setBusy(true);
   setMessage("");
-
   try{
    if(!validPassword)
     throw Error("Complete all password checks and confirm your password.");
-
    const {error}=await supabase.auth.updateUser({password});
    if(error)throw error;
-
    await supabase.auth.signOut();
    nav("/login",{replace:true});
   }catch(err){
@@ -244,21 +201,25 @@ export default function AuthPage({type="login"}){
  async function google(){
   setBusy(true);
   setMessage("");
-
   try{
-   const redirectPath = (
-  requested === "/admin" ||
-  email === ADMIN_EMAIL
-) ? "/admin" : "/dashboard";
+   // Preserve the referral code while Google OAuth redirects away and back.
+   const referralCode=
+    new URLSearchParams(window.location.search)
+     .get("ref")?.trim().toUpperCase()||"";
+   if(referralCode){
+    window.sessionStorage.setItem(
+     "moscat_pending_referral_code",referralCode
+    );
+   }
 
    const {error}=await supabase.auth.signInWithOAuth({
- provider:"google",
- options:{
-  redirectTo:window.location.origin+"/complete-profile",
-  queryParams:{prompt:"select_account"}
- }
-});
-if(error)throw error;
+    provider:"google",
+    options:{
+     redirectTo:window.location.origin+"/complete-profile",
+     queryParams:{prompt:"select_account"}
+    }
+   });
+   if(error)throw error;
   }catch(err){
    setMessage(err.message||"Google sign-in failed.");
    setBusy(false);
@@ -268,18 +229,15 @@ if(error)throw error;
  async function biometric(){
   setBusy(true);
   setMessage("");
-
   try{
    if(!supabase.auth.signInWithPasskey)
     throw Error("Passkey sign-in is not available in this Supabase client.");
-
-   const {data,error}=await supabase.auth.signInWithPasskey();
+   const {error}=await supabase.auth.signInWithPasskey();
    if(error)throw error;
-
    const {data:{user}}=await supabase.auth.getUser();
-   const target=destinationFor(user,requested);
-
-   nav(target,{replace:true,state:{welcome:true}});
+   nav(destinationFor(user,requested),{
+    replace:true,state:{welcome:true}
+   });
   }catch(err){
    setMessage(err.message||"Passkey sign-in failed.");
   }finally{
@@ -288,7 +246,6 @@ if(error)throw error;
  }
 
  const verifying=step.startsWith("verify");
-
  const heading=verifying?"Verify your email":
   step==="new-password"?"Create a new password":
   register?"Create your account":
@@ -297,10 +254,8 @@ if(error)throw error;
  return(
   <main className="mos-auth">
    <Link to="/" className="mos-brand">
-    <span className="mos-brand-mark">M</span>
-    <b>MOSCAT</b>
+    <span className="mos-brand-mark">M</span><b>MOSCAT</b>
    </Link>
-
    <section className="mos-auth-card">
     <div className="mos-auth-welcome">
      <div className="mos-auth-avatar">
@@ -336,7 +291,6 @@ if(error)throw error;
          onChange={change} autoComplete="name"
          placeholder="Your full name" required/>
        </label>
-
        <label>USERNAME
         <input name="username" value={form.username}
          onChange={change} minLength={3}
@@ -354,7 +308,6 @@ if(error)throw error;
        <span className="auth-label-row">
         PASSWORD {!register&&<Link to="/forgot-password">FORGOT?</Link>}
        </span>
-
        <div className="mos-password">
         <Lock size={18}/>
         <input name="password" value={password}
@@ -413,9 +366,7 @@ if(error)throw error;
       </button>
 
       {!forgot&&<>
-       <div className="auth-divider">
-        <span>OR CONTINUE WITH</span>
-       </div>
+       <div className="auth-divider"><span>OR CONTINUE WITH</span></div>
        <button type="button" className="auth-google-btn"
         onClick={google} disabled={busy}>
         <b className="google-g">G</b>Continue with Google
@@ -444,9 +395,7 @@ if(error)throw error;
        {busy?"Verifying…":"Verify Code"}
       </button>
       <button type="button" className="auth-text-btn"
-       onClick={resend} disabled={busy}>
-       Resend code
-      </button>
+       onClick={resend} disabled={busy}>Resend code</button>
      </form>
     )}
 
@@ -463,13 +412,11 @@ if(error)throw error;
         </button>
        </div>
       </label>
-
       <label>CONFIRM NEW PASSWORD
        <input name="confirm" value={form.confirm}
         onChange={change} type="password"
         placeholder="Confirm new password" required/>
       </label>
-
       <div className="mos-password-checks">
        {rules.map(([id,fn,label])=>(
         <span key={id} className={fn(password)?"passed":""}>
@@ -480,7 +427,6 @@ if(error)throw error;
         <CheckCircle2 size={14}/>Passwords match
        </span>
       </div>
-
       <button className="mos-primary-btn" disabled={busy}>
        {busy?"Updating…":"Update Password"}
       </button>
@@ -496,7 +442,6 @@ if(error)throw error;
        <span>Don't have an account? <Link to="/register">Sign up</Link></span>}
      </div>
     )}
-
     <Link to="/" className="mos-back">← Back to MOSCAT</Link>
    </section>
   </main>
