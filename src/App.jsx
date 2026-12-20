@@ -43,6 +43,7 @@ import AdminManualDeposits from "./pages/AdminManualDeposits";
 
 import AdminRoute from "./components/AdminRoute";
 import ProtectedRoute from "./components/ProtectedRoute";
+import ServiceAccessRoute from "./components/ServiceAccessRoute";
 
 const Private=({children})=><ProtectedRoute>{children}</ProtectedRoute>;
 const Admin=({children})=><AdminRoute>{children}</AdminRoute>;
@@ -67,24 +68,47 @@ export default function App(){
   <Route path="/dashboard/notifications" element={<Private><Notifications/></Private>}/>
   <Route path="/dashboard/support" element={<Private><Support/></Private>}/>
 
-  <Route path="/services/sms-otp" element={<Private><SmsOtp/></Private>}/>
-  <Route path="/dashboard/otp-orders" element={<Private><OtpOrders/></Private>}/>
-  <Route path="/services/number-rentals" element={<Private><NumberRentals/></Private>}/>
-  <Route path="/services/email-otp" element={<Private><EmailOtp/></Private>}/>
-  <Route path="/services/residential-proxies" element={<Private><Proxies/></Private>}/>
-  <Route path="/services/virtual-usd-cards" element={<Private><VirtualCards/></Private>}/>
-  <Route path="/services/bills" element={<Private><Bills/></Private>}/>
-
-  <Route path="/services/airtime" element={<Private><BillServicePage/></Private>}/>
-  <Route path="/services/data-bundles" element={<Private><BillServicePage/></Private>}/>
-  <Route path="/services/electricity" element={<Private><BillServicePage/></Private>}/>
-  <Route path="/services/cable-tv" element={<Private><BillServicePage/></Private>}/>
-  <Route path="/services/betting-funding" element={<Private><BillServicePage/></Private>}/>
-  <Route path="/services/education-pins" element={<Private><BillServicePage/></Private>}/>
-  <Route path="/services/:slug" element={<Private><ServicePage/></Private>}/>
-  <Route path="/developer" element={<ApiDocs/>}/>
-  <Route path="/reseller" element={<Private><Reseller/></Private>}/>
   
+  <Route path="/services/sms-otp" element={
+    <Private><ServiceAccessRoute service="sms-otp"><SmsOtp /></ServiceAccessRoute></Private>
+  } />
+  <Route path="/dashboard/otp-orders" element={<Private><OtpOrders /></Private>} />
+
+  <Route path="/services/number-rentals" element={
+    <Private><ServiceAccessRoute service="number-rentals"><NumberRentals /></ServiceAccessRoute></Private>
+  } />
+  <Route path="/services/email-otp" element={
+    <Private><ServiceAccessRoute service="email-otp"><EmailOtp /></ServiceAccessRoute></Private>
+  } />
+  <Route path="/services/residential-proxies" element={
+    <Private><ServiceAccessRoute service="residential-proxies"><Proxies /></ServiceAccessRoute></Private>
+  } />
+  <Route path="/services/virtual-usd-cards" element={
+    <Private><ServiceAccessRoute service="virtual-usd-cards"><VirtualCards /></ServiceAccessRoute></Private>
+  } />
+  <Route path="/services/bills" element={
+    <Private><ServiceAccessRoute service="bills"><Bills /></ServiceAccessRoute></Private>
+  } />
+
+  <Route path="/services/airtime" element={
+    <Private><ServiceAccessRoute service="airtime"><BillServicePage /></ServiceAccessRoute></Private>
+  } />
+  <Route path="/services/data-bundles" element={
+    <Private><ServiceAccessRoute service="data-bundles"><BillServicePage /></ServiceAccessRoute></Private>
+  } />
+  <Route path="/services/electricity" element={
+    <Private><ServiceAccessRoute service="electricity"><BillServicePage /></ServiceAccessRoute></Private>
+  } />
+  <Route path="/services/cable-tv" element={
+    <Private><ServiceAccessRoute service="cable-tv"><BillServicePage /></ServiceAccessRoute></Private>
+  } />
+  <Route path="/services/betting-funding" element={
+    <Private><ServiceAccessRoute service="betting-funding"><BillServicePage /></ServiceAccessRoute></Private>
+  } />
+  <Route path="/services/education-pins" element={
+    <Private><ServiceAccessRoute service="education-pins"><BillServicePage /></ServiceAccessRoute></Private>
+  } />
+
   <Route
  path="/admin/login"
  element={<AdminLogin/>}
