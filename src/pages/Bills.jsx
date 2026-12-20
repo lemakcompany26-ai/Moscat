@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import InnerPage from "../components/InnerPage";
+import { useServiceAccess } from "../hooks/useServiceAccess";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -19,7 +20,8 @@ import {
   CheckCircle2,
   XCircle,
   Clock,
-  Users
+  Users,
+  Lock
 } from "lucide-react";
 import "./Bills.css";
 
@@ -29,56 +31,64 @@ const actions = [
     desc: "Recharge any Nigerian network",
     icon: Smartphone,
     to: "/services/airtime",
-    tone: "mtn"
+    tone: "mtn",
+    service: "airtime"
   },
   {
     name: "Data",
     desc: "Buy affordable data bundles",
     icon: Wifi,
     to: "/services/data-bundles",
-    tone: "glo"
+    tone: "glo",
+    service: "data-bundles"
   },
   {
     name: "Cable TV",
     desc: "Renew your TV subscription",
     icon: Tv,
     to: "/services/cable-tv",
-    tone: "dstv"
+    tone: "dstv",
+    service: "cable-tv"
   },
   {
     name: "Electricity",
     desc: "Pay your electricity bill",
     icon: Lightbulb,
     to: "/services/electricity",
-    tone: "power"
+    tone: "power",
+    service: "electricity"
   },
   {
     name: "Betting",
     desc: "Fund your betting account",
     icon: Ticket,
     to: "/services/betting-funding",
-    tone: "bet"
+    tone: "bet",
+    service: "betting-funding"
   },
   {
     name: "Education PINs",
     desc: "Examination and school PINs",
     icon: GraduationCap,
     to: "/services/education-pins",
-    tone: "edu"
+    tone: "edu",
+    service: "education-pins"
   },
   {
     name: "Print Airtime",
     desc: "Airtime voucher service",
     icon: Printer,
     to: "/services/airtime",
-    tone: "print"
+    tone: "print",
+    service: "airtime"
   },
   {
     name: "Social Boost",
     desc: "Explore social services",
     icon: Users,
     to: "/services",
-    tone: "social"
+    tone: "social",
+    service: null
   }
 ];
 
@@ -131,6 +141,12 @@ export default function Bills() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const {
+    isEnabled,
+    loading: accessLoading,
+    refresh: refreshServiceAccess
+  } = useServiceAccess();
+
   async function load() {
     setLoading(true);
     setError("");
@@ -148,18 +164,14 @@ export default function Bills() {
       const [walletResult, orderResult] = await Promise.all([
         supabase
           .from("wallet_transactions")
-          .select(
-            "id,type,amount,description,status,created_at,reference"
-          )
+          .select("id,type,amount,description,status,created_at,reference")
           .eq("user_id", user.id)
           .order("created_at", { ascending: false })
           .limit(30),
 
         supabase
           .from("moscat_orders_summary")
-          .select(
-            "id,service,price,currency,created_at,status,reference,source"
-          )
+          .select("id,service,price,currency,created_at,status,reference,source")
           .eq("user_id", user.id)
           .order("created_at", { ascending: false })
           .limit(30)
@@ -226,9 +238,7 @@ export default function Bills() {
     const receipt = [
       "MOSCAT PAYMENT RECEIPT",
       "-------------------------",
-      `Service: ${
-        x.service || x.description || "Wallet transaction"
-      }`,
+      `Service: ${x.service || x.description || "Wallet transaction"}`,
       `Amount: ${money(x.value)}`,
       `Status: ${x.status || "Pending"}`,
       `Reference: ${x.reference || "—"}`,
@@ -253,6 +263,59 @@ export default function Bills() {
         window.alert("Could not share this receipt.");
       }
     }
+  }
+
+  function renderAction(action) {
+    const Icon = action.icon;
+
+    // Cards with a service slug are locked whenever access cannot
+    // be verified or the service is disabled globally/personally.
+    const disabled = action.service
+      ? accessLoading || !isEnabled(action.service)
+      : false;
+
+    const content = (
+      <>
+        <span>
+          <Icon size={21} />
+        </span>
+
+        <b>{action.name}</b>
+        <small>{action.desc}</small>
+
+        {disabled ? (
+          <Lock size={15} className="mb-action-arrow" />
+        ) : (
+          <ArrowRight size={15} className="mb-action-arrow" />
+        )}
+      </>
+    );
+
+    if (disabled) {
+      return (
+        <div
+          key={action.name}
+          className={`mb-action-card ${action.tone} mos-service-disabled`}
+          aria-disabled="true"
+          title="This service is currently unavailable"
+        >
+          {content}
+          <small className="mb-service-locked-label">
+            <Lock size={12} /> {accessLoading ? "Checking access…" : "Service unavailable"}
+          </small>
+        </div>
+      );
+    }
+
+    return (
+      <Link
+        to={action.to}
+        key={action.name}
+        className={`mb-action-card ${action.tone}`}
+      >
+        {content}
+      </Link>
+    );
   }
 
   return (
@@ -311,29 +374,7 @@ export default function Bills() {
       </div>
 
       <div className="mb-action-grid">
-        {actions.map(action => {
-          const Icon = action.icon;
-
-          return (
-            <Link
-              to={action.to}
-              key={action.name}
-              className={`mb-action-card ${action.tone}`}
-            >
-              <span>
-                <Icon size={21} />
-              </span>
-
-              <b>{action.name}</b>
-              <small>{action.desc}</small>
-
-              <ArrowRight
-                size={15}
-                className="mb-action-arrow"
-              />
-            </Link>
-          );
-        })}
+        {actions.map(renderAction)}
       </div>
 
       <div className="mb-hub-heading mb-recent-heading">
@@ -345,9 +386,12 @@ export default function Bills() {
         <div className="mb-hub-links">
           <button
             type="button"
-            onClick={load}
+            onClick={() => {
+              load();
+              refreshServiceAccess();
+            }}
             disabled={loading}
-            aria-label="Refresh transactions"
+            aria-label="Refresh transactions and service access"
           >
             <RefreshCw size={14} />
           </button>
@@ -358,19 +402,12 @@ export default function Bills() {
         </div>
       </div>
 
-      {error && (
-        <div className="mb-hub-empty">
-          {error}
-        </div>
-      )}
+      {error && <div className="mb-hub-empty">{error}</div>}
 
       {loading && (
         <div className="mb-recent-list">
           {[1, 2, 3].map(i => (
-            <div
-              className="mb-activity-skeleton"
-              key={i}
-            />
+            <div className="mb-activity-skeleton" key={i} />
           ))}
         </div>
       )}
@@ -414,9 +451,7 @@ export default function Bills() {
                 key={`${x.kind}-${x.id}`}
               >
                 <span
-                  className={`mb-activity-icon ${
-                    credit ? "credit" : ""
-                  }`}
+                  className={`mb-activity-icon ${credit ? "credit" : ""}`}
                 >
                   <Icon size={18} />
                 </span>
@@ -427,18 +462,12 @@ export default function Bills() {
                   <small>
                     {date(x.created_at)}
                     {" · "}
-                    {x.kind === "wallet"
-                      ? "Wallet"
-                      : "Service order"}
+                    {x.kind === "wallet" ? "Wallet" : "Service order"}
                   </small>
 
                   <span
                     className={`mb-activity-status ${
-                      ok
-                        ? "ok"
-                        : bad
-                          ? "bad"
-                          : "pending"
+                      ok ? "ok" : bad ? "bad" : "pending"
                     }`}
                   >
                     {ok ? (
