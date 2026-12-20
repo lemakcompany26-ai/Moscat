@@ -7,6 +7,7 @@ import "./AdminDashboardNew.css";
 const money = value => "₦" + Number(value || 0).toLocaleString("en-NG", {
   minimumFractionDigits: 2, maximumFractionDigits: 2
 });
+
 const date = value => value ? new Date(value).toLocaleString("en-NG", {
   day: "2-digit", month: "short", year: "numeric",
   hour: "2-digit", minute: "2-digit"
@@ -18,6 +19,7 @@ const navigation = [
   ["Transactions", "/admin/transactions", "⇄"],
   ["Services & Pricing", "/admin/services", "▦"],
   ["Manual Deposits", "/admin/manual-deposits", "₦"],
+  ["Support Inbox", "/admin/support", "✉"],
   ["Reviews", "/admin/reviews", "★"],
   ["Settings", "/admin/settings", "⚙"]
 ];
@@ -31,116 +33,269 @@ export default function AdminDashboard() {
   const [activity, setActivity] = useState([]);
   const [promos, setPromos] = useState([]);
   const [reviewCount, setReviewCount] = useState(0);
+  const [supportCount, setSupportCount] = useState(0);
+
   const [stats, setStats] = useState({
-    customers: 0, walletBalance: 0, successfulCredits: 0,
-    transactions: 0, bills: 0, otpOrders: 0, pendingDeposits: 0
+    customers: 0,
+    walletBalance: 0,
+    successfulCredits: 0,
+    transactions: 0,
+    bills: 0,
+    otpOrders: 0,
+    pendingDeposits: 0
   });
+
   const [form, setForm] = useState({
-    code: "", description: "", limit: "", expiry: "",
-    bonus: "0", minimum: "0"
+    code: "",
+    description: "",
+    limit: "",
+    expiry: "",
+    bonus: "0",
+    minimum: "0"
   });
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
     setMessage("");
+
     try {
       const results = await Promise.all([
         supabase.auth.getUser(),
-        supabase.from("profiles").select("id", { count: "exact", head: true }),
-        supabase.from("wallets").select("balance"),
+
+        supabase.from("profiles")
+          .select("id", { count: "exact", head: true }),
+
+        supabase.from("wallets")
+          .select("balance"),
+
         supabase.from("wallet_transactions")
           .select("id,user_id,type,amount,status,reference,created_at")
-          .order("created_at", { ascending: false }).limit(100),
-        supabase.from("bill_orders").select("id")
-          .order("created_at", { ascending: false }).limit(100),
-        supabase.from("otp_orders").select("id")
-          .order("created_at", { ascending: false }).limit(100),
+          .order("created_at", { ascending: false })
+          .limit(100),
+
+        supabase.from("bill_orders")
+          .select("id")
+          .order("created_at", { ascending: false })
+          .limit(100),
+
+        supabase.from("otp_orders")
+          .select("id")
+          .order("created_at", { ascending: false })
+          .limit(100),
+
         supabase.from("manual_wallet_deposits")
-          .select("id", { count: "exact", head: true }).eq("status", "pending"),
-        supabase.from("promo_codes").select("*")
-          .order("created_at", { ascending: false }).limit(15),
-        supabase.from("reviews").select("id", { count: "exact", head: true }).eq("status", "pending")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "pending"),
+
+        supabase.from("promo_codes")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(15),
+
+        supabase.from("reviews")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "pending"),
+
+        supabase.from("moscat_support_messages")
+          .select("id", { count: "exact", head: true })
+          .eq("sender_role", "user")
+          .eq("status", "escalated_to_admin")
       ]);
 
-      const [auth, customers, wallets, tx, bills, otp, deposits, promoRows, reviews] = results;
+      const [
+        auth,
+        customers,
+        wallets,
+        tx,
+        bills,
+        otp,
+        deposits,
+        promoRows,
+        reviews,
+        support
+      ] = results;
+
       if (auth.error) throw auth.error;
+
       setAdmin(auth.data?.user || null);
 
       const failed = results.slice(1).find(x => x.error);
-      if (failed) setMessage("Some dashboard information could not load: " + failed.error.message);
+
+      if (failed) {
+        setMessage(
+          "Some dashboard information could not load: " +
+          failed.error.message
+        );
+      }
 
       const transactions = tx.data || [];
       const walletRows = wallets.data || [];
       const promoData = promoRows.data || [];
 
       setReviewCount(reviews.count || 0);
+      setSupportCount(support.count || 0);
+
       setStats({
         customers: customers.count || 0,
-        walletBalance: walletRows.reduce((n, x) => n + Number(x.balance || 0), 0),
-        successfulCredits: transactions.filter(x => x.type === "credit" && x.status === "successful")
-          .reduce((n, x) => n + Number(x.amount || 0), 0),
+
+        walletBalance: walletRows.reduce(
+          (n, x) => n + Number(x.balance || 0), 0
+        ),
+
+        successfulCredits: transactions
+          .filter(x =>
+            x.type === "credit" &&
+            x.status === "successful"
+          )
+          .reduce(
+            (n, x) => n + Number(x.amount || 0), 0
+          ),
+
         transactions: transactions.length,
         bills: bills.data?.length || 0,
         otpOrders: otp.data?.length || 0,
         pendingDeposits: deposits.count || 0
       });
 
-      const ids = [...new Set(transactions.map(x => x.user_id).filter(Boolean))];
+      const ids = [
+        ...new Set(
+          transactions.map(x => x.user_id).filter(Boolean)
+        )
+      ];
+
       let profiles = [];
+
       if (ids.length) {
-        const result = await supabase.from("profiles")
-          .select("id,full_name,username").in("id", ids);
+        const result = await supabase
+          .from("profiles")
+          .select("id,full_name,username")
+          .in("id", ids);
+
         if (!result.error) profiles = result.data || [];
       }
-      const map = Object.fromEntries(profiles.map(x => [x.id, x]));
-      setActivity(transactions.slice(0, 10).map(x => ({
-        ...x,
-        customer: map[x.user_id]?.full_name || map[x.user_id]?.username || "MOSCAT customer"
-      })));
+
+      const map = Object.fromEntries(
+        profiles.map(x => [x.id, x])
+      );
+
+      setActivity(
+        transactions.slice(0, 10).map(x => ({
+          ...x,
+          customer:
+            map[x.user_id]?.full_name ||
+            map[x.user_id]?.username ||
+            "MOSCAT customer"
+        }))
+      );
+
       setPromos(promoData);
+
     } catch (error) {
-      setMessage(error.message || "Unable to load the admin dashboard.");
+      setMessage(
+        error.message || "Unable to load the admin dashboard."
+      );
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { loadDashboard(); }, [loadDashboard]);
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
+
+  // Refresh the support counter when new support messages arrive.
+  useEffect(() => {
+    const channel = supabase
+      .channel("moscat-admin-dashboard-support-count")
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "moscat_support_messages"
+        },
+        () => {
+          loadDashboard();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [loadDashboard]);
 
   async function createPromo(event) {
     event.preventDefault();
-    if (!admin?.id) return setMessage("Your administrator session could not be verified.");
+
+    if (!admin?.id) {
+      return setMessage(
+        "Your administrator session could not be verified."
+      );
+    }
+
     const code = form.code.trim().toUpperCase();
+
     if (!code) return setMessage("Enter a promo code.");
+
     setSaving(true);
     setMessage("");
+
     try {
-      const { error } = await supabase.from("promo_codes").insert({
-        code,
-        description: form.description.trim() || null,
-        is_active: true,
-        max_redemptions: form.limit ? Number(form.limit) : null,
-        expires_at: form.expiry ? new Date(form.expiry).toISOString() : null,
-        signup_bonus_amount: Number(form.bonus || 0),
-        minimum_funding_amount: Number(form.minimum || 0),
-        created_by: admin.id
-      });
+      const { error } = await supabase
+        .from("promo_codes")
+        .insert({
+          code,
+          description: form.description.trim() || null,
+          is_active: true,
+          max_redemptions: form.limit
+            ? Number(form.limit)
+            : null,
+          expires_at: form.expiry
+            ? new Date(form.expiry).toISOString()
+            : null,
+          signup_bonus_amount: Number(form.bonus || 0),
+          minimum_funding_amount: Number(form.minimum || 0),
+          created_by: admin.id
+        });
+
       if (error) throw error;
-      setForm({ code: "", description: "", limit: "", expiry: "", bonus: "0", minimum: "0" });
+
+      setForm({
+        code: "",
+        description: "",
+        limit: "",
+        expiry: "",
+        bonus: "0",
+        minimum: "0"
+      });
+
       setMessage("Promo campaign created successfully.");
       await loadDashboard();
+
     } catch (error) {
-      setMessage(error.message || "Could not create the promo campaign.");
+      setMessage(
+        error.message || "Could not create the promo campaign."
+      );
     } finally {
       setSaving(false);
     }
   }
 
   async function togglePromo(promo) {
-    const { error } = await supabase.from("promo_codes")
-      .update({ is_active: !promo.is_active }).eq("id", promo.id);
+    const { error } = await supabase
+      .from("promo_codes")
+      .update({ is_active: !promo.is_active })
+      .eq("id", promo.id);
+
     if (error) return setMessage(error.message);
-    setMessage(promo.is_active ? "Promo campaign deactivated." : "Promo campaign activated.");
+
+    setMessage(
+      promo.is_active
+        ? "Promo campaign deactivated."
+        : "Promo campaign activated."
+    );
+
     await loadDashboard();
   }
 
@@ -154,154 +309,551 @@ export default function AdminDashboard() {
       <aside className="ma-new-sidebar">
         <Link to="/admin" className="ma-new-brand">
           <span className="ma-new-logo">M</span>
-          <span>MOSCAT<small>FINANCIAL CONTROL</small></span>
+          <span>
+            MOSCAT
+            <small>FINANCIAL CONTROL</small>
+          </span>
         </Link>
+
         <div className="ma-new-nav-label">WORKSPACE</div>
+
         <nav className="ma-new-nav">
           {navigation.map(([label, path, symbol]) => (
-            <Link key={path} to={path}
-              className={"ma-new-nav-link " + (location.pathname === path ? "active" : "")}>
-              <span>{symbol}</span>{label}
-              {path === "/admin/manual-deposits" && stats.pendingDeposits > 0 && <em>{stats.pendingDeposits}</em>}
-              {path === "/admin/reviews" && reviewCount > 0 && <em>{reviewCount}</em>}
+            <Link
+              key={path}
+              to={path}
+              className={
+                "ma-new-nav-link " +
+                (
+                  location.pathname === path
+                    ? "active"
+                    : ""
+                )
+              }
+            >
+              <span>{symbol}</span>
+              {label}
+
+              {path === "/admin/manual-deposits" &&
+                stats.pendingDeposits > 0 && (
+                  <em>{stats.pendingDeposits}</em>
+                )}
+
+              {path === "/admin/reviews" &&
+                reviewCount > 0 && (
+                  <em>{reviewCount}</em>
+                )}
+
+              {path === "/admin/support" &&
+                supportCount > 0 && (
+                  <em>{supportCount}</em>
+                )}
             </Link>
           ))}
         </nav>
+
         <div className="ma-new-sidebar-bottom">
-          <div className="ma-new-avatar">{(admin?.email || "A").charAt(0).toUpperCase()}</div>
-          <div className="ma-new-admin-info"><b>Administrator</b><small>{admin?.email || "Admin account"}</small></div>
-          <button type="button" title="Sign out" onClick={signOutAdmin}>↗</button>
+          <div className="ma-new-avatar">
+            {(admin?.email || "A").charAt(0).toUpperCase()}
+          </div>
+
+          <div className="ma-new-admin-info">
+            <b>Administrator</b>
+            <small>{admin?.email || "Admin account"}</small>
+          </div>
+
+          <button
+            type="button"
+            title="Sign out"
+            onClick={signOutAdmin}
+          >
+            ↗
+          </button>
         </div>
       </aside>
 
       <main className="ma-new-main">
         <header className="ma-new-header">
-          <div><span>CONTROL CENTRE / OVERVIEW</span><h1>Dashboard</h1><p>Manage your MOSCAT financial operations.</p></div>
+          <div>
+            <span>CONTROL CENTRE / OVERVIEW</span>
+            <h1>Dashboard</h1>
+            <p>Manage your MOSCAT financial operations.</p>
+          </div>
+
           <div className="ma-new-header-actions">
-            <span className="ma-new-live"><i/> ADMIN WORKSPACE</span>
-            <button type="button" onClick={loadDashboard} disabled={loading}>{loading ? "Refreshing…" : "↻ Refresh"}</button>
+            <span className="ma-new-live">
+              <i /> ADMIN WORKSPACE
+            </span>
+
+            <button
+              type="button"
+              onClick={loadDashboard}
+              disabled={loading}
+            >
+              {loading ? "Refreshing…" : "↻ Refresh"}
+            </button>
           </div>
         </header>
 
         <nav className="ma-new-mobile-nav">
-          {navigation.map(([label, path]) => <Link key={path} to={path}>{label}</Link>)}
+          {navigation.map(([label, path]) => (
+            <Link key={path} to={path}>
+              {label}
+              {path === "/admin/support" && supportCount > 0
+                ? ` (${supportCount})`
+                : ""}
+            </Link>
+          ))}
         </nav>
 
         <section className="ma-new-welcome">
           <div>
-            <span>BUSINESS OVERVIEW</span><h2>Welcome back, Admin.</h2>
-            <p>Monitor customer activity, payments, services and platform performance from one secure workspace.</p>
+            <span>BUSINESS OVERVIEW</span>
+            <h2>Welcome back, Admin.</h2>
+
+            <p>
+              Monitor customer activity, payments, services and
+              platform performance from one secure workspace.
+            </p>
+
             <div className="ma-new-welcome-buttons">
-              <Link to="/admin/manual-deposits">Review deposits {stats.pendingDeposits ? `(${stats.pendingDeposits})` : "→"}</Link>
-              <Link to="/admin/transactions">View transactions →</Link>
-              <Link to="/admin/reviews">Manage reviews →</Link>
+              <Link to="/admin/manual-deposits">
+                Review deposits{" "}
+                {stats.pendingDeposits
+                  ? `(${stats.pendingDeposits})`
+                  : "→"}
+              </Link>
+
+              <Link to="/admin/transactions">
+                View transactions →
+              </Link>
+
+              <Link to="/admin/reviews">
+                Manage reviews →
+              </Link>
+
+              <Link to="/admin/support">
+                Support Inbox
+                {supportCount > 0
+                  ? ` (${supportCount} waiting)`
+                  : " →"}
+              </Link>
             </div>
           </div>
+
           <div className="ma-new-date">
-            <b>{new Date().toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</b>
+            <b>
+              {new Date().toLocaleDateString("en-NG", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                year: "numeric"
+              })}
+            </b>
             <small>Administrator workspace</small>
           </div>
         </section>
 
-        {message && <div className="ma-new-notice" role="status">{message}</div>}
+        {message && (
+          <div className="ma-new-notice" role="status">
+            {message}
+          </div>
+        )}
 
         <section className="ma-new-stats">
           {[
-            ["REGISTERED CUSTOMERS", loading ? "—" : stats.customers.toLocaleString(), "Customer profiles", "/admin/users", "Manage customers →"],
-            ["WALLET LIABILITY", loading ? "—" : money(stats.walletBalance), "Combined customer wallet balances", null, "NGN · Current balances"],
-            ["SUCCESSFUL CREDITS", loading ? "—" : money(stats.successfulCredits), "Successful credits in latest 100 records", "/admin/transactions", "Open ledger →"],
-            ["PENDING MANUAL DEPOSITS", loading ? "—" : stats.pendingDeposits, "Awaiting administrator review", "/admin/manual-deposits", "Review deposits →"],
-            ["WALLET TRANSACTIONS", loading ? "—" : stats.transactions, "Latest 100 ledger records loaded", "/admin/transactions", "View activity →"],
-            ["BILL ORDERS", loading ? "—" : stats.bills, "Latest 100 bill orders loaded", "/admin/transactions", "View orders →"],
-            ["OTP ORDERS", loading ? "—" : stats.otpOrders, "Latest 100 OTP orders loaded", "/admin/transactions", "View orders →"],
-            ["PENDING REVIEWS", loading ? "—" : reviewCount, "Awaiting review approval", "/admin/reviews", "Moderate reviews →"]
+            [
+              "REGISTERED CUSTOMERS",
+              loading ? "—" : stats.customers.toLocaleString(),
+              "Customer profiles",
+              "/admin/users",
+              "Manage customers →"
+            ],
+            [
+              "WALLET LIABILITY",
+              loading ? "—" : money(stats.walletBalance),
+              "Combined customer wallet balances",
+              null,
+              "NGN · Current balances"
+            ],
+            [
+              "SUCCESSFUL CREDITS",
+              loading ? "—" : money(stats.successfulCredits),
+              "Successful credits in latest 100 records",
+              "/admin/transactions",
+              "Open ledger →"
+            ],
+            [
+              "PENDING MANUAL DEPOSITS",
+              loading ? "—" : stats.pendingDeposits,
+              "Awaiting administrator review",
+              "/admin/manual-deposits",
+              "Review deposits →"
+            ],
+            [
+              "WALLET TRANSACTIONS",
+              loading ? "—" : stats.transactions,
+              "Latest 100 ledger records loaded",
+              "/admin/transactions",
+              "View activity →"
+            ],
+            [
+              "BILL ORDERS",
+              loading ? "—" : stats.bills,
+              "Latest 100 bill orders loaded",
+              "/admin/transactions",
+              "View orders →"
+            ],
+            [
+              "OTP ORDERS",
+              loading ? "—" : stats.otpOrders,
+              "Latest 100 OTP orders loaded",
+              "/admin/transactions",
+              "View orders →"
+            ],
+            [
+              "PENDING REVIEWS",
+              loading ? "—" : reviewCount,
+              "Awaiting review approval",
+              "/admin/reviews",
+              "Moderate reviews →"
+            ]
           ].map(([label, value, desc, path, action]) => (
             <article className="ma-new-stat" key={label}>
-              <div><span>{label}</span><i>✦</i></div>
-              <strong>{value}</strong><small>{desc}</small>
-              {path ? <Link to={path}>{action}</Link> : <small className="ma-new-muted">{action}</small>}
+              <div>
+                <span>{label}</span>
+                <i>✦</i>
+              </div>
+
+              <strong>{value}</strong>
+              <small>{desc}</small>
+
+              {path ? (
+                <Link to={path}>{action}</Link>
+              ) : (
+                <small className="ma-new-muted">{action}</small>
+              )}
             </article>
           ))}
+        </section>
+
+        {/* Dedicated support inbox dashboard card */}
+        <section className="ma-new-panel ma-new-support-panel">
+          <div className="ma-new-panel-heading">
+            <div>
+              <span>CUSTOMER CARE</span>
+              <h3>MOSCAT Support Inbox</h3>
+            </div>
+
+            <Link to="/admin/support">
+              Open support inbox →
+            </Link>
+          </div>
+
+          <div className="ma-new-support-summary">
+            <div>
+              <strong>{loading ? "—" : supportCount}</strong>
+              <span>Messages waiting for human support</span>
+            </div>
+
+            <p>
+              Review conversations escalated by MOSCAT AI,
+              respond to customers and close resolved support requests.
+            </p>
+
+            <Link to="/admin/support">
+              <span>✉</span>
+              Manage customer support
+              <b>→</b>
+            </Link>
+          </div>
         </section>
 
         <section className="ma-new-content-grid">
           <div className="ma-new-panel">
             <div className="ma-new-panel-heading">
-              <div><span>FINANCIAL ACTIVITY</span><h3>Recent wallet transactions</h3></div>
-              <Link to="/admin/transactions">Full ledger →</Link>
+              <div>
+                <span>FINANCIAL ACTIVITY</span>
+                <h3>Recent wallet transactions</h3>
+              </div>
+
+              <Link to="/admin/transactions">
+                Full ledger →
+              </Link>
             </div>
-            {loading ? <p className="ma-new-empty">Loading transactions…</p> :
-              !activity.length ? <p className="ma-new-empty">No wallet transactions recorded yet.</p> :
+
+            {loading ? (
+              <p className="ma-new-empty">
+                Loading transactions…
+              </p>
+            ) : !activity.length ? (
+              <p className="ma-new-empty">
+                No wallet transactions recorded yet.
+              </p>
+            ) : (
               <div className="ma-new-table-wrap">
                 <table className="ma-new-table">
-                  <thead><tr><th>CUSTOMER</th><th>TYPE</th><th>AMOUNT</th><th>STATUS</th><th>DATE</th></tr></thead>
-                  <tbody>{activity.map(item => (
-                    <tr key={item.id}>
-                      <td><b>{item.customer}</b><small>{item.reference || "No reference"}</small></td>
-                      <td>{item.type || "—"}</td>
-                      <td className="ma-new-amount">{money(item.amount)}</td>
-                      <td><span className={"ma-new-status " + String(item.status || "pending").toLowerCase()}>{item.status || "Pending"}</span></td>
-                      <td>{date(item.created_at)}</td>
+                  <thead>
+                    <tr>
+                      <th>CUSTOMER</th>
+                      <th>TYPE</th>
+                      <th>AMOUNT</th>
+                      <th>STATUS</th>
+                      <th>DATE</th>
                     </tr>
-                  ))}</tbody>
+                  </thead>
+
+                  <tbody>
+                    {activity.map(item => (
+                      <tr key={item.id}>
+                        <td>
+                          <b>{item.customer}</b>
+                          <small>
+                            {item.reference || "No reference"}
+                          </small>
+                        </td>
+
+                        <td>{item.type || "—"}</td>
+
+                        <td className="ma-new-amount">
+                          {money(item.amount)}
+                        </td>
+
+                        <td>
+                          <span
+                            className={
+                              "ma-new-status " +
+                              String(item.status || "pending").toLowerCase()
+                            }
+                          >
+                            {item.status || "Pending"}
+                          </span>
+                        </td>
+
+                        <td>{date(item.created_at)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
                 </table>
-              </div>}
+              </div>
+            )}
           </div>
 
           <div className="ma-new-panel">
-            <div className="ma-new-panel-heading"><div><span>OPERATIONS</span><h3>Quick management</h3></div></div>
+            <div className="ma-new-panel-heading">
+              <div>
+                <span>OPERATIONS</span>
+                <h3>Quick management</h3>
+              </div>
+            </div>
+
             {[
-              ["/admin/manual-deposits", "₦", "Manual deposits", "Review receipts and approve funding"],
-              ["/admin/users", "♙", "Customer management", "Review registered accounts"],
-              ["/admin/transactions", "⇄", "Financial records", "Inspect credits and debits"],
-              ["/admin/services", "▦", "Services & pricing", "Manage provider prices and margins"],
-              ["/admin/reviews", "★", "Customer reviews", "Create, approve, reject and verify reviews"],
-              ["/admin/settings", "⚙", "Platform settings", "Configure platform operations"]
+              [
+                "/admin/manual-deposits",
+                "₦",
+                "Manual deposits",
+                "Review receipts and approve funding"
+              ],
+              [
+                "/admin/users",
+                "♙",
+                "Customer management",
+                "Review registered accounts"
+              ],
+              [
+                "/admin/transactions",
+                "⇄",
+                "Financial records",
+                "Inspect credits and debits"
+              ],
+              [
+                "/admin/services",
+                "▦",
+                "Services & pricing",
+                "Manage provider prices and margins"
+              ],
+              [
+                "/admin/support",
+                "✉",
+                "Support Inbox",
+                supportCount
+                  ? `${supportCount} messages waiting for human support`
+                  : "View customer conversations and replies"
+              ],
+              [
+                "/admin/reviews",
+                "★",
+                "Customer reviews",
+                "Create, approve, reject and verify reviews"
+              ],
+              [
+                "/admin/settings",
+                "⚙",
+                "Platform settings",
+                "Configure platform operations"
+              ]
             ].map(([path, icon, title, desc]) => (
-              <Link to={path} className="ma-new-action" key={path}>
-                <i>{icon}</i><span><b>{title}</b><small>{desc}</small></span><strong>→</strong>
+              <Link
+                to={path}
+                className="ma-new-action"
+                key={path}
+              >
+                <i>{icon}</i>
+
+                <span>
+                  <b>{title}</b>
+                  <small>{desc}</small>
+                </span>
+
+                <strong>
+                  {path === "/admin/support" && supportCount > 0
+                    ? supportCount
+                    : "→"}
+                </strong>
               </Link>
             ))}
           </div>
         </section>
 
-        <section className="ma-new-panel ma-new-promo-panel" id="ma-new-promos">
+        <section
+          className="ma-new-panel ma-new-promo-panel"
+          id="ma-new-promos"
+        >
           <div className="ma-new-panel-heading">
-            <div><span>GROWTH & REWARDS</span><h3>Referral and promo campaigns</h3></div>
-            <small className="ma-new-muted">Campaign settings</small>
+            <div>
+              <span>GROWTH & REWARDS</span>
+              <h3>Referral and promo campaigns</h3>
+            </div>
+
+            <small className="ma-new-muted">
+              Campaign settings
+            </small>
           </div>
-          <form className="ma-new-promo-form" onSubmit={createPromo}>
-            <input required minLength="3" maxLength="32" placeholder="PROMO CODE"
-              value={form.code} onChange={e => setForm({ ...form, code: e.target.value.toUpperCase() })}/>
-            <input placeholder="Campaign description" value={form.description}
-              onChange={e => setForm({ ...form, description: e.target.value })}/>
-            <input type="number" min="1" placeholder="Maximum users" value={form.limit}
-              onChange={e => setForm({ ...form, limit: e.target.value })}/>
-            <input type="datetime-local" aria-label="Campaign expiry" value={form.expiry}
-              onChange={e => setForm({ ...form, expiry: e.target.value })}/>
-            <input type="number" min="0" step="0.01" placeholder="Signup bonus ₦" value={form.bonus}
-              onChange={e => setForm({ ...form, bonus: e.target.value })}/>
-            <input type="number" min="0" step="0.01" placeholder="Minimum funding ₦" value={form.minimum}
-              onChange={e => setForm({ ...form, minimum: e.target.value })}/>
-            <button type="submit" disabled={saving}>{saving ? "Saving campaign…" : "＋ Create campaign"}</button>
+
+          <form
+            className="ma-new-promo-form"
+            onSubmit={createPromo}
+          >
+            <input
+              required
+              minLength="3"
+              maxLength="32"
+              placeholder="PROMO CODE"
+              value={form.code}
+              onChange={e =>
+                setForm({
+                  ...form,
+                  code: e.target.value.toUpperCase()
+                })
+              }
+            />
+
+            <input
+              placeholder="Campaign description"
+              value={form.description}
+              onChange={e =>
+                setForm({
+                  ...form,
+                  description: e.target.value
+                })
+              }
+            />
+
+            <input
+              type="number"
+              min="1"
+              placeholder="Maximum users"
+              value={form.limit}
+              onChange={e =>
+                setForm({ ...form, limit: e.target.value })
+              }
+            />
+
+            <input
+              type="datetime-local"
+              aria-label="Campaign expiry"
+              value={form.expiry}
+              onChange={e =>
+                setForm({ ...form, expiry: e.target.value })
+              }
+            />
+
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="Signup bonus ₦"
+              value={form.bonus}
+              onChange={e =>
+                setForm({ ...form, bonus: e.target.value })
+              }
+            />
+
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="Minimum funding ₦"
+              value={form.minimum}
+              onChange={e =>
+                setForm({ ...form, minimum: e.target.value })
+              }
+            />
+
+            <button type="submit" disabled={saving}>
+              {saving
+                ? "Saving campaign…"
+                : "＋ Create campaign"}
+            </button>
           </form>
+
           <div className="ma-new-promo-list">
             {promos.map(promo => (
               <div className="ma-new-promo-row" key={promo.id}>
-                <div><b>{promo.code}</b><small>
-                  {promo.description || "MOSCAT promotion"} · {promo.redemption_count || 0}
-                  {promo.max_redemptions ? ` / ${promo.max_redemptions}` : ""} redemptions · {money(promo.signup_bonus_amount)} bonus
-                </small></div>
-                <span className={"ma-new-status " + (promo.is_active ? "successful" : "failed")}>{promo.is_active ? "ACTIVE" : "INACTIVE"}</span>
-                <button type="button" onClick={() => togglePromo(promo)}>{promo.is_active ? "Deactivate" : "Activate"}</button>
+                <div>
+                  <b>{promo.code}</b>
+                  <small>
+                    {promo.description || "MOSCAT promotion"}
+                    {" · "}
+                    {promo.redemption_count || 0}
+                    {promo.max_redemptions
+                      ? ` / ${promo.max_redemptions}`
+                      : ""}
+                    {" redemptions · "}
+                    {money(promo.signup_bonus_amount)}
+                    {" bonus"}
+                  </small>
+                </div>
+
+                <span
+                  className={
+                    "ma-new-status " +
+                    (promo.is_active ? "successful" : "failed")
+                  }
+                >
+                  {promo.is_active ? "ACTIVE" : "INACTIVE"}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => togglePromo(promo)}
+                >
+                  {promo.is_active ? "Deactivate" : "Activate"}
+                </button>
               </div>
             ))}
-            {!promos.length && !loading && <p className="ma-new-empty">No promo campaigns found.</p>}
+
+            {!promos.length && !loading && (
+              <p className="ma-new-empty">
+                No promo campaigns found.
+              </p>
+            )}
           </div>
         </section>
 
         <footer className="ma-new-footer">
-          <span>MOSCAT FINANCIAL TECHNOLOGY</span><span>ADMIN CONSOLE · SECURE ACCESS</span>
+          <span>MOSCAT FINANCIAL TECHNOLOGY</span>
+          <span>ADMIN CONSOLE · SECURE ACCESS</span>
         </footer>
       </main>
     </div>
