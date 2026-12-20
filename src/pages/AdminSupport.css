@@ -1,0 +1,610 @@
+.mas-page {
+  min-height: 100vh;
+  padding: 27px;
+  color: #f7f3ff;
+  background: #090710;
+  font-family: Inter, "DM Sans", sans-serif;
+}
+
+.mas-header,
+.mas-heading,
+.mas-stats,
+.mas-layout,
+.mas-thread-head,
+.mas-reply,
+.mas-footer {
+  display: flex;
+}
+
+.mas-header {
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 23px;
+}
+
+.mas-heading {
+  align-items: center;
+  gap: 13px;
+}
+
+.mas-heading > a {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #30263f;
+  border-radius: 12px;
+  background: #171121;
+  color: #fff;
+  text-decoration: none;
+}
+
+.mas-heading-icon,
+.mas-user-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  border-radius: 14px;
+  background: #a783ff20;
+  color: #c6aaff;
+}
+
+.mas-heading > div > span {
+  color: #b99aff;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 1.8px;
+}
+
+.mas-heading h1 {
+  margin: 5px 0;
+  font-size: 25px;
+}
+
+.mas-heading p {
+  margin: 0;
+  color: #93899f;
+  font-size: 11px;
+}
+
+.mas-refresh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border: 1px solid #423453;
+  border-radius: 10px;
+  background: #1a1424;
+  color: #d9c9f4;
+  cursor: pointer;
+}
+
+.mas-refresh:disabled {
+  opacity: .5;
+}
+
+.mas-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.mas-stats > div {
+  display: grid;
+  gap: 9px;
+  padding: 16px;
+  border: 1px solid #30263f;
+  border-radius: 14px;
+  background: #130f1b;
+}
+
+.mas-stats small {
+  color: #9c91ac;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.mas-stats b {
+  font-size: 24px;
+}
+
+.mas-notice {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid #60477f;
+  border-radius: 10px;
+  background: #21162f;
+  color: #d7c4fa;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.mas-layout {
+  align-items: stretch;
+  gap: 14px;
+  min-height: 650px;
+}
+
+.mas-list-panel,
+.mas-thread-panel {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #30263f;
+  border-radius: 17px;
+  background: #110d18;
+}
+
+.mas-list-panel {
+  width: 350px;
+  flex: 0 0 350px;
+}
+
+.mas-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 17px;
+  border-bottom: 1px solid #2e253a;
+}
+
+.mas-list-heading > div {
+  display: grid;
+  gap: 5px;
+}
+
+.mas-list-heading > div > span {
+  color: #b99aff;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 1.5px;
+}
+
+.mas-list-heading b {
+  font-size: 13px;
+}
+
+.mas-total {
+  display: grid;
+  place-items: center;
+  min-width: 27px;
+  height: 27px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: #a783ff20;
+  color: #d5c3ff;
+  font-size: 11px;
+  font-weight: 850;
+}
+
+.mas-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px;
+  padding: 0 11px;
+  border: 1px solid #30263f;
+  border-radius: 10px;
+  background: #0b0811;
+  color: #a98ae4;
+}
+
+.mas-search input {
+  width: 100%;
+  height: 39px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 10px;
+}
+
+.mas-filters {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 0 12px 12px;
+}
+
+.mas-filters button {
+  flex: 0 0 auto;
+  padding: 8px 10px;
+  border: 1px solid #392e49;
+  border-radius: 18px;
+  background: #1a1423;
+  color: #aaa0b9;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.mas-filters button.active {
+  border-color: #9b72e8;
+  background: #8c5ed0;
+  color: #fff;
+}
+
+.mas-conversation-list {
+  max-height: 530px;
+  overflow-y: auto;
+}
+
+.mas-conversation {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 13px;
+  border: 0;
+  border-top: 1px solid #282130;
+  background: transparent;
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mas-conversation:hover,
+.mas-conversation.selected {
+  background: #21182e;
+}
+
+.mas-user-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+}
+
+.mas-user-icon.large {
+  width: 42px;
+  height: 42px;
+}
+
+.mas-conversation-copy {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.mas-conversation-copy b {
+  font-size: 10px;
+}
+
+.mas-conversation-copy small {
+  overflow: hidden;
+  color: #9b91a8;
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mas-conversation-copy time {
+  color: #71697b;
+  font-size: 8px;
+}
+
+.mas-conversation-state {
+  color: #756b81;
+}
+
+.mas-conversation-state .resolved {
+  color: #6bd59d;
+}
+
+.mas-escalated-dot {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #f0b84b;
+  box-shadow: 0 0 10px #f0b84b66;
+}
+
+.mas-empty-list {
+  padding: 30px 15px;
+  color: #93899f;
+  font-size: 11px;
+  text-align: center;
+}
+
+.mas-thread-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.mas-thread-empty {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  flex: 1;
+  padding: 30px;
+  text-align: center;
+}
+
+.mas-thread-empty > span {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  margin-bottom: 13px;
+  border-radius: 20px;
+  background: #a783ff20;
+  color: #c6aaff;
+}
+
+.mas-thread-empty b {
+  font-size: 14px;
+}
+
+.mas-thread-empty p {
+  color: #968ba4;
+  font-size: 11px;
+}
+
+.mas-thread-head {
+  align-items: center;
+  gap: 11px;
+  padding: 15px;
+  border-bottom: 1px solid #30263f;
+  background: #171121;
+}
+
+.mas-thread-head > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.mas-thread-head b {
+  font-size: 12px;
+}
+
+.mas-thread-head small {
+  overflow-wrap: anywhere;
+  color: #9c91ac;
+  font-size: 9px;
+}
+
+.mas-status {
+  padding: 6px 8px;
+  border-radius: 15px;
+  font-size: 8px;
+  font-weight: 900;
+}
+
+.mas-status.open {
+  background: #332b18;
+  color: #e7c77c;
+}
+
+.mas-status.done {
+  background: #123325;
+  color: #77d8a5;
+}
+
+.mas-close-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid #386349;
+  border-radius: 9px;
+  background: #14271d;
+  color: #8ce0b1;
+  font-size: 9px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.mas-escalation-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border-bottom: 1px solid #614b25;
+  background: #282012;
+  color: #efc56f;
+  font-size: 10px;
+}
+
+.mas-thread-messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 360px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 17px;
+}
+
+.mas-message {
+  max-width: 83%;
+  padding: 12px 14px;
+  border: 1px solid #382d47;
+  border-radius: 14px;
+  background: #21192d;
+  overflow-wrap: anywhere;
+}
+
+.mas-message.customer {
+  align-self: flex-start;
+  border-bottom-left-radius: 4px;
+}
+
+.mas-message.admin {
+  align-self: flex-end;
+  border-color: #6c4a9e;
+  border-bottom-right-radius: 4px;
+  background: #392153;
+}
+
+.mas-message.assistant {
+  align-self: flex-start;
+  background: #191522;
+}
+
+.mas-message > small {
+  color: #c3a3ff;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: .8px;
+}
+
+.mas-message p {
+  margin: 7px 0;
+  color: #f3eff9;
+  font-size: 11px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.mas-message time {
+  display: block;
+  color: #9b91a8;
+  font-size: 8px;
+  text-align: right;
+}
+
+.mas-attachment {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 9px 0;
+  color: #d8c6fa;
+  text-decoration: none;
+  font-size: 9px;
+}
+
+.mas-attachment img {
+  width: 85px;
+  height: 70px;
+  object-fit: cover;
+  border: 1px solid #5c4774;
+  border-radius: 8px;
+}
+
+.mas-reply {
+  align-items: flex-end;
+  gap: 10px;
+  padding: 13px;
+  border-top: 1px solid #30263f;
+  background: #171121;
+}
+
+.mas-reply textarea {
+  min-width: 0;
+  min-height: 65px;
+  flex: 1;
+  resize: vertical;
+  padding: 12px;
+  border: 1px solid #443651;
+  border-radius: 11px;
+  outline: none;
+  background: #0b0811;
+  color: #fff;
+  font: inherit;
+  font-size: 11px;
+}
+
+.mas-reply button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: #8758d8;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mas-reply button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.mas-footer {
+  align-items: center;
+  gap: 7px;
+  padding: 17px 3px;
+  color: #71697d;
+  font-size: 8px;
+  letter-spacing: 1px;
+}
+
+@media (max-width: 850px) {
+  .mas-page {
+    padding: 17px 12px;
+  }
+
+  .mas-layout {
+    flex-direction: column;
+  }
+
+  .mas-list-panel {
+    width: 100%;
+    flex-basis: auto;
+  }
+
+  .mas-conversation-list {
+    max-height: 260px;
+  }
+
+  .mas-thread-panel {
+    min-height: 560px;
+  }
+
+  .mas-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .mas-heading-icon {
+    display: none;
+  }
+
+  .mas-heading h1 {
+    font-size: 20px;
+  }
+
+  .mas-heading p {
+    font-size: 9px;
+  }
+
+  .mas-refresh {
+    padding: 9px;
+    font-size: 9px;
+  }
+
+  .mas-thread-head {
+    flex-wrap: wrap;
+  }
+
+  .mas-thread-head > div {
+    flex-basis: 55%;
+  }
+
+  .mas-message {
+    max-width: 94%;
+  }
+
+  .mas-reply {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .mas-reply button {
+    justify-content: center;
+  }
+}
