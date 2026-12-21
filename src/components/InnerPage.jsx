@@ -1,15 +1,17 @@
+
 import React from "react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import {
   ArrowLeft,
-  BellRing,
   LayoutDashboard,
   Users,
+  ArrowLeftRight,
   Layers,
   Wallet,
   Settings,
   LogOut,
-  ExternalLink
+  ExternalLink,
+  BellRing
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import "./AdminWorkspace.css";
@@ -46,10 +48,10 @@ const adminNavigation = [
     icon: Settings
   },
   {
-  label: "Customer Notices",
-  path: "/admin/announcements",
-  icon: BellRing
-}
+    label: "Customer Notices",
+    path: "/admin/announcements",
+    icon: BellRing
+  }
 ];
 
 export default function InnerPage({
@@ -148,7 +150,9 @@ export default function InnerPage({
             <div className="ma-workspace-heading">
               <span>CONTROL CENTRE / ADMINISTRATION</span>
               <h1>{title || "Admin workspace"}</h1>
-              <p>{desc || subtitle || "Manage MOSCAT operations."}</p>
+              <p>
+                {desc || subtitle || "Manage MOSCAT operations."}
+              </p>
             </div>
 
             <div className="ma-workspace-top-actions">
@@ -156,6 +160,7 @@ export default function InnerPage({
                 <i />
                 SECURE WORKSPACE
               </span>
+
               <button
                 type="button"
                 onClick={back}
@@ -173,9 +178,11 @@ export default function InnerPage({
                 key={item.path}
                 to={item.path}
                 className={
-                  (item.path === "/admin"
-                    ? path === "/admin"
-                    : path === item.path)
+                  (
+                    item.path === "/admin"
+                      ? path === "/admin"
+                      : path === item.path
+                  )
                     ? "active"
                     : ""
                 }
@@ -212,6 +219,7 @@ export default function InnerPage({
 
         <div className="mos-page-heading">
           <h1>{title}</h1>
+
           {(desc || subtitle) && (
             <p>{desc || subtitle}</p>
           )}
@@ -227,17 +235,23 @@ export default function InnerPage({
           <LayoutDashboard size={21} />
           <small>HOME</small>
         </Link>
+
         <Link to="/dashboard/transactions">
           <ArrowLeftRight size={21} />
           <small>HISTORY</small>
         </Link>
+
         <Link to="/services" className="mc-nav-center">
-          <span><Wallet size={24} /></span>
+          <span>
+            <Wallet size={24} />
+          </span>
         </Link>
+
         <Link to="/dashboard/otp-orders">
           <Layers size={21} />
           <small>ORDERS</small>
         </Link>
+
         <Link to="/dashboard/profile">
           <Settings size={21} />
           <small>SETTINGS</small>
