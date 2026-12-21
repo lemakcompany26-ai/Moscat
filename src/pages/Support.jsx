@@ -104,10 +104,15 @@ export default function Support() {
 
   const humanReplyLatest = latestMessage?.sender_role === "admin";
 
-  const showAiTyping =
-    aiTyping &&
-    !escalated &&
-    !humanReplyLatest;
+const serverAiTyping = messages.some(
+  message => message.sender_role === "user" &&
+    message.metadata?.ai_typing === true
+);
+
+const showAiTyping =
+  (aiTyping || serverAiTyping) &&
+  !escalated &&
+  !humanReplyLatest;
 
   const load = useCallback(async () => {
     try {
