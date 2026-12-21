@@ -1,48 +1,68 @@
-import React,{useEffect,useState} from "react";
-import {Navigate} from "react-router-dom";
-import {supabase} from "../lib/supabase";
 
-export default function ProtectedRoute({children}){
- const [status,setStatus]=useState("loading");
+import React, { useEffect, useState } from "react";
+import { Navigate, useLocation } from "react-router-dom";
+import { supabase } from "../lib/supabase";
 
- useEffect(()=>{
-  let active=true;
-  let timer;
+export default function ProtectedRoute({ children }) {
+  const location = useLocation();
+  const [status, setStatus] = useState("loading");
 
-  const finish=(session)=>{
-   if(!active)return;
-   clearTimeout(timer);
-   setStatus(session?.user?"ready":"login");
-  };
+  useEffect(() => {
+    let active = true;
+    let timer;
 
-  const {data:{subscription}}=supabase.auth.onAuthStateChange(
-   (_event,session)=>finish(session)
-  );
+    const finish = session => {
+      if (!active) return;
+      clearTimeout(timer);
+      setStatus(session?.user ? "ready" : "login");
+    };
 
-  timer=setTimeout(()=>{
-   if(active)setStatus("login");
-  },10000);
+    timer = window.setTimeout(() => {
+      if (active) setStatus("login");
+    }, 12000);
 
-  supabase.auth.getSession()
-   .then(({data,error})=>{
-    if(active)finish(error?null:data?.session);
-   })
-   .catch(()=>finish(null));
+    supabase.auth.getSession()
+      .then(({ data, error }) => {
+        if (active) finish(error ? null : data?.session);
+      })
+      .catch(() => finish(null));
 
-  return ()=>{
-   active=false;
-   clearTimeout(timer);
-   subscription.unsubscribe();
-  };
- },[]);
+    const {
+      data: { subscription }
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      finish(session);
+    });
 
- if(status==="loading"){
-  return <main className="mos-loading">Restoring your MOSCAT session…</main>;
- }
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      subscription.unsubscribe();
+    };
+  }, []);
 
- if(status==="login"){
-  return <Navigate to="/login" replace state={{from:location.pathname}}/>;
- }
+  if (status === "loading") {
+    return (
+      <main style={{
+        minHeight: "100vh",
+        display: "grid",
+        placeItems: "center",
+        background: "#090611",
+        color: "#fff"
+      }}>
+        Restoring your MOSCAT session...
+      </main>
+    );
+  }
 
- return children;
+  if (status === "login") {
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{ from: location.pathname }}
+      />
+    );
+  }
+
+  return children;
 }
