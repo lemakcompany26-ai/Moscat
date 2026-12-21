@@ -129,6 +129,27 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
+  if (!user?.id) return;
+
+  const channel = supabase
+    .channel("moscat-dashboard-notifications-" + user.id)
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "moscat_notifications",
+        filter: "user_id=eq." + user.id
+      },
+      () => loadUnread(user.id)
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}, [user?.id, loadUnread]);
+  useEffect(() => {
     load();
     const { data: { subscription } } = supabase.auth.onAuthStateChange(event => {
       if (event === "SIGNED_OUT") {
