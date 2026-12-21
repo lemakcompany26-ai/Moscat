@@ -946,7 +946,7 @@ export default function Dashboard() {
         >
           <span>OPay / PalmPay</span>
           <i />
-          <strong>9022143559</strong>
+          <strong>9030108446</strong>
           <Copy size={17} />
           {copied && <small>Copied!</small>}
         </button>
