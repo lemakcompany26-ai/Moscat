@@ -46,6 +46,7 @@ import AdminSettings from "./pages/AdminSettings";
 import AdminManualDeposits from "./pages/AdminManualDeposits";
 import AdminReviews from "./pages/AdminReviews";
 import AdminSupport from "./pages/AdminSupport";
+import AdminAnnouncements from "./pages/AdminAnnouncements";
 
 import AdminRoute from "./components/AdminRoute";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -300,6 +301,11 @@ export default function App() {
         path="/admin/reviews"
         element={<Admin><AdminReviews /></Admin>}
       />
+      
+      <Route
+  path="/admin/announcements"
+  element={<Admin><AdminAnnouncements /></Admin>}
+/>
 
       <Route path="*" element={<NotFound />} />
     </Routes>
