@@ -1,0 +1,415 @@
+
+.moscat-card-slider {
+  width: 100%;
+  padding: 19px 15px;
+  box-sizing: border-box;
+  border: 1px solid rgba(151, 103, 255, .17);
+  border-radius: 23px;
+  background: linear-gradient(145deg, #171027, #100c1c);
+  color: #fff;
+  overflow: hidden;
+}
+
+.mcs-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.mcs-eyebrow,
+.mcs-selected-label {
+  color: #b79aff;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.mcs-heading h2 {
+  font-size: 19px;
+  margin: 6px 0;
+  font-weight: 800;
+}
+
+.mcs-heading p {
+  color: #aaa1bb;
+  font-size: 11px;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.mcs-live-indicator {
+  white-space: nowrap;
+  border-radius: 20px;
+  padding: 7px 9px;
+  background: #261b3d;
+  color: #d5c4ff;
+  font-size: 8px;
+  font-weight: 800;
+}
+
+.mcs-live-indicator i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: #8df1bd;
+}
+
+.mcs-slider-area {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mcs-card-stage {
+  width: 100%;
+  max-width: 390px;
+}
+
+.mcs-card-design {
+  position: relative;
+  height: 205px;
+  width: 100%;
+  padding: 19px;
+  box-sizing: border-box;
+  border-radius: 19px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: 0 15px 35px rgba(0, 0, 0, .35);
+  animation: mcsCardEnter .45s ease;
+}
+
+@keyframes mcsCardEnter {
+  from {
+    opacity: .5;
+    transform: translateX(12px) scale(.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.usd-card {
+  background:
+    radial-gradient(circle at 85% 10%, rgba(255,255,255,.18), transparent 32%),
+    linear-gradient(125deg, #33215d, #7847bd 55%, #24113f);
+  border: 1px solid rgba(218, 191, 255, .4);
+}
+
+.ngn-card {
+  background:
+    radial-gradient(circle at 85% 10%, rgba(255,255,255,.15), transparent 32%),
+    linear-gradient(125deg, #064a3d, #087d62 55%, #07362f);
+  border: 1px solid rgba(143, 255, 218, .3);
+}
+
+.mcs-card-top,
+.mcs-card-bottom {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mcs-brand-logo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 900;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+.mcs-logo-symbol {
+  width: 25px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: rgba(255,255,255,.2);
+  font-size: 16px;
+}
+
+.mcs-card-type {
+  font-size: 8px;
+  letter-spacing: 2px;
+  opacity: .8;
+}
+
+.mcs-card-middle {
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.mcs-card-currency {
+  font-size: 49px;
+  line-height: 1;
+  font-weight: 800;
+  color: rgba(255,255,255,.88);
+}
+
+.mcs-card-label {
+  font-size: 9px;
+  opacity: .75;
+}
+
+.mcs-card-middle h3 {
+  margin: 5px 0 0;
+  font-size: 14px;
+  letter-spacing: .5px;
+}
+
+.mcs-card-bottom {
+  z-index: 2;
+}
+
+.mcs-card-bottom div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.mcs-card-bottom span {
+  font-size: 8px;
+  opacity: .7;
+  letter-spacing: 1px;
+}
+
+.mcs-card-bottom strong {
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+.mcs-card-network {
+  font-size: 10px;
+  font-weight: 900;
+  font-style: italic;
+}
+
+.mcs-card-decoration {
+  position: absolute;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.mcs-decoration-one {
+  width: 190px;
+  height: 190px;
+  right: -65px;
+  top: 45px;
+}
+
+.mcs-decoration-two {
+  width: 135px;
+  height: 135px;
+  right: -36px;
+  top: 73px;
+}
+
+.mcs-arrow {
+  position: absolute;
+  z-index: 3;
+  top: 43%;
+  width: 29px;
+  height: 29px;
+  border: 1px solid rgba(255,255,255,.15);
+  border-radius: 50%;
+  background: rgba(20, 13, 34, .8);
+  color: #fff;
+  font-size: 22px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.mcs-prev {
+  left: 5px;
+}
+
+.mcs-next {
+  right: 5px;
+}
+
+.mcs-slide-dots {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 12px;
+}
+
+.mcs-slide-dots button {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: #51465f;
+  cursor: pointer;
+  transition: width .25s ease;
+}
+
+.mcs-slide-dots button.active {
+  width: 22px;
+  background: #b38aff;
+}
+
+.mcs-balance-preview {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 13px;
+  margin-top: 17px;
+  border-radius: 15px;
+  background: rgba(255,255,255,.055);
+  border: 1px solid rgba(255,255,255,.07);
+}
+
+.mcs-balance-icon {
+  width: 39px;
+  height: 39px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: rgba(164, 119, 255, .17);
+  color: #d0b5ff;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.mcs-balance-info {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.mcs-balance-info span {
+  color: #aaa0ba;
+  font-size: 8px;
+  letter-spacing: 1px;
+}
+
+.mcs-balance-info strong {
+  font-size: 15px;
+  letter-spacing: 1px;
+}
+
+.mcs-balance-info small {
+  color: #8f879d;
+  font-size: 9px;
+}
+
+.mcs-view-balance {
+  padding: 8px 9px;
+  border: 1px solid rgba(181, 145, 255, .3);
+  border-radius: 9px;
+  background: transparent;
+  color: #c9b2ff;
+  font-size: 9px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mcs-view-balance span {
+  margin-right: 4px;
+  font-size: 14px;
+}
+
+.mcs-card-description {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 19px;
+}
+
+.mcs-card-description h3 {
+  font-size: 14px;
+  margin: 5px 0;
+}
+
+.mcs-card-description p {
+  margin: 0;
+  max-width: 210px;
+  color: #aaa1bb;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.mcs-fee {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+
+.mcs-fee span {
+  color: #aaa1bb;
+  font-size: 8px;
+  letter-spacing: .8px;
+}
+
+.mcs-fee strong {
+  color: #9ee9c0;
+  font-size: 15px;
+}
+
+.mcs-create-button {
+  width: 100%;
+  margin-top: 18px;
+  padding: 14px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(100deg, #8654e8, #a16af4);
+  color: white;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(122, 74, 207, .22);
+}
+
+.mcs-create-button span {
+  float: right;
+  font-size: 17px;
+  line-height: 12px;
+}
+
+.mcs-slider-note {
+  margin: 10px 2px 0;
+  color: #8f879d;
+  font-size: 9px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+@media (max-width: 380px) {
+  .mcs-card-design {
+    height: 185px;
+    padding: 15px;
+  }
+
+  .mcs-card-middle h3 {
+    font-size: 12px;
+  }
+
+  .mcs-balance-preview {
+    gap: 7px;
+    padding: 10px;
+  }
+
+  .mcs-view-balance {
+    font-size: 8px;
+  }
+}
