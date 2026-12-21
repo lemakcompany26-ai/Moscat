@@ -44,7 +44,12 @@ const adminNavigation = [
     label: "Settings",
     path: "/admin/settings",
     icon: Settings
-  }
+  },
+  {
+  label: "Customer Notices",
+  path: "/admin/announcements",
+  icon: BellRing
+}
 ];
 
 export default function InnerPage({
