@@ -1,8 +1,9 @@
+
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  ArrowLeft, Bot, CheckCircle2, CircleHelp, Clock3, Headphones,
-  ImagePlus, MessageCircle, Paperclip, Phone, Search, Send,
+  ArrowLeft, Bot, CheckCircle2, CircleHelp, Headphones,
+  ImagePlus, MessageCircle, Paperclip, Search, Send,
   ShieldCheck, Sparkles, Ticket, X, Zap
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
@@ -64,6 +65,19 @@ function formatDay(value) {
   });
 }
 
+/* Safely render AI Markdown bold markers without injecting HTML. */
+function renderMessageBody(body) {
+  const parts = String(body || "").split(/(\*\*[\s\S]+?\*\*)/g);
+
+  return parts.map((part, index) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length >= 4) {
+      return <strong key={index}>{part.slice(2, -2)}</strong>;
+    }
+
+    return <React.Fragment key={index}>{part}</React.Fragment>;
+  });
+}
+
 export default function Support() {
   const [user, setUser] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -71,25 +85,36 @@ export default function Support() {
   const [files, setFiles] = useState([]);
   const [signed, setSigned] = useState({});
   const [busy, setBusy] = useState(false);
+  const [aiTyping, setAiTyping] = useState(false);
   const [notice, setNotice] = useState("");
   const [chatOpen, setChatOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [showFaq, setShowFaq] = useState(false);
+
   const picker = useRef(null);
   const bottom = useRef(null);
-
-  const latestStatus = messages.length
-    ? messages[messages.length - 1].status
-    : "open";
 
   const escalated = messages.some(
     item => item.status === "escalated_to_admin"
   );
 
+  const latestMessage = messages.length
+    ? messages[messages.length - 1]
+    : null;
+
+  const humanReplyLatest = latestMessage?.sender_role === "admin";
+
+  const showAiTyping =
+    aiTyping &&
+    !escalated &&
+    !humanReplyLatest;
+
   const load = useCallback(async () => {
     try {
       const { data: auth, error: authError } = await supabase.auth.getUser();
+
       if (authError) throw authError;
+
       if (!auth?.user) {
         setNotice("Please sign in to use MOSCAT support.");
         return;
@@ -140,6 +165,7 @@ export default function Support() {
 
     (async () => {
       const { data } = await supabase.auth.getUser();
+
       if (!active || !data?.user) return;
 
       channel = supabase
@@ -165,7 +191,7 @@ export default function Support() {
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, chatOpen]);
+  }, [messages, chatOpen, showAiTyping]);
 
   function chooseFiles(event) {
     const selected = Array.from(event.target.files || []);
@@ -201,6 +227,7 @@ export default function Support() {
     if ((!body && !files.length) || busy || !user?.id) return;
 
     setBusy(true);
+    setAiTyping(false);
     setNotice("");
 
     try {
@@ -247,27 +274,34 @@ export default function Support() {
       setChatOpen(true);
 
       /*
-       * Trigger the deployed MOSCAT support AI after the user's message
-       * has been saved. The message remains saved if the AI call fails.
+       * Show the AI typing indicator only while the AI request is running.
+       * Human escalation and admin replies do not use this indicator.
        */
-      const { error: aiError } = await supabase.functions.invoke(
-        "moscat-support-chat",
-        {
-          body: {
-            action: "reply",
-            message_id: inserted.id
-          }
-        }
-      );
+      setAiTyping(true);
 
-      if (aiError) {
-        setNotice(
-          "Your message was saved. The support assistant could not respond automatically; please refresh or request a human agent."
+      try {
+        const { error: aiError } = await supabase.functions.invoke(
+          "moscat-support-chat",
+          {
+            body: {
+              action: "reply",
+              message_id: inserted.id
+            }
+          }
         );
+
+        if (aiError) {
+          setNotice(
+            "Your message was saved. The support assistant could not respond automatically; please refresh or request a human agent."
+          );
+        }
+      } finally {
+        setAiTyping(false);
       }
 
       await load();
     } catch (error) {
+      setAiTyping(false);
       setNotice(error.message || "Your message could not be sent.");
     } finally {
       setBusy(false);
@@ -278,6 +312,7 @@ export default function Support() {
     if (busy) return;
 
     setBusy(true);
+    setAiTyping(false);
     setNotice("");
 
     try {
@@ -295,6 +330,7 @@ export default function Support() {
         "We could not escalate your conversation. Please try again."
       );
     } finally {
+      setAiTyping(false);
       setBusy(false);
     }
   }
@@ -490,7 +526,7 @@ export default function Support() {
                     <small>
                       {mine ? "You" : ai ? "MOSCAT AI" : "MOSCAT Support"}
                     </small>
-                    <p>{message.body}</p>
+                    <p>{renderMessageBody(message.body)}</p>
 
                     {getAttachments(message).length > 0 && (
                       <div className="msi-attachment-grid">
@@ -522,6 +558,28 @@ export default function Support() {
                 </React.Fragment>
               );
             })}
+
+            {showAiTyping && (
+              <div
+                className="msi-ai-typing"
+                role="status"
+                aria-live="polite"
+                aria-label="MOSCAT AI is typing"
+              >
+                <span className="msi-typing-avatar">
+                  <Bot size={19} />
+                </span>
+                <span className="msi-typing-content">
+                  <strong>MOSCAT AI is typing…</strong>
+                  <small>Preparing a helpful response</small>
+                </span>
+                <span className="msi-typing-dots" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              </div>
+            )}
 
             <div ref={bottom} />
           </div>
@@ -621,10 +679,13 @@ export default function Support() {
         <button type="button" onClick={() => setChatOpen(true)}>
           <Ticket size={17} />Tickets
         </button>
-        <button type="button" onClick={() => {
-          setChatOpen(false);
-          setShowFaq(true);
-        }}>
+        <button
+          type="button"
+          onClick={() => {
+            setChatOpen(false);
+            setShowFaq(true);
+          }}
+        >
           <CircleHelp size={17} />Help
         </button>
       </nav>
