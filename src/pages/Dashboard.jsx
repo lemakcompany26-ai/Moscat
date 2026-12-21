@@ -158,8 +158,6 @@ export default function Dashboard() {
         setActivity([]);
         setUnread(0);
         navigate("/login", { replace: true });
-      } else if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
-        load();
       }
     });
     return () => subscription.unsubscribe();
@@ -185,7 +183,7 @@ export default function Dashboard() {
 
   async function copyAccount() {
     try {
-      await navigator.clipboard.writeText("9022143559");
+      await navigator.clipboard.writeText("9030108446");
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
