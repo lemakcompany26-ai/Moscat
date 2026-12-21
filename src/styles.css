@@ -3725,3 +3725,174 @@ button{font:inherit}
     flex-direction: column;
   }
 }
+
+/* MOSCAT DASHBOARD — FULL WIDTH AND CLIPPING FIX */
+
+/* Remove the old 700px desktop dashboard restriction */
+.mc-dashboard {
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  box-sizing: border-box;
+}
+
+/* Use the available viewport width */
+.mc-dash-hero {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.mc-dash-content {
+  display: block;
+  width: 100% !important;
+  max-width: 1152px !important;
+  min-width: 0;
+  margin: 0 auto !important;
+  padding: 15px 16px;
+  box-sizing: border-box;
+}
+
+/* Keep promo carousel inside its parent */
+.mc-dashboard-advert,
+.mc-dashboard-advert .mos-ad-slider,
+.mc-dashboard-advert .mos-ad-copy,
+.mc-dashboard-advert .mos-ad-art {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.mc-dashboard-advert .mos-ad-slider {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+}
+
+.mc-dashboard-advert .mos-ad-copy,
+.mc-dashboard-advert .mos-ad-copy h2,
+.mc-dashboard-advert .mos-ad-copy p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Preserve the 3-column service grid */
+.mc-service-panel {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.mc-service-tile {
+  min-width: 0;
+}
+
+/* Prevent transaction rows from clipping */
+.mc-activity,
+.mc-activity-list,
+.mc-activity-card {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.mc-activity-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mc-activity-info {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.mc-activity-card-title {
+  display: block;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+.mc-activity-meta {
+  min-width: 0;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+.mc-activity-amount {
+  flex: 0 0 auto !important;
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Mobile widths: 360px–430px */
+@media (max-width: 650px) {
+  .mc-dash-hero {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .mc-dash-content {
+    width: 100% !important;
+    padding: 14px 12px;
+  }
+
+  .mc-dashboard-advert .mos-ad-slider {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mc-dashboard-advert .mos-ad-copy {
+    padding: 20px 16px 14px;
+  }
+
+  .mc-dashboard-advert .mos-ad-controls {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .mc-activity-card {
+    gap: 8px;
+    padding: 10px 8px;
+  }
+
+  .mc-activity-info {
+    flex-basis: 0;
+  }
+
+  .mc-activity-card-title {
+    font-size: 10px;
+  }
+
+  .mc-activity-meta {
+    font-size: 8px;
+  }
+
+  .mc-activity-amount {
+    font-size: 10px;
+    max-width: 43%;
+  }
+}
+
+/* Override the old desktop max-width: 700px rule */
+@media (min-width: 800px) {
+  .mc-dashboard {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    border: 0;
+  }
+
+  .mc-dash-content {
+    max-width: 1152px !important;
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
