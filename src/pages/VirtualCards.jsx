@@ -1,4 +1,4 @@
-
+import CardWalletSlider from "../components/CardWalletSlider";
 import React, { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import InnerPage from "../components/InnerPage";
@@ -697,7 +697,28 @@ export default function VirtualCards() {
     `);
     win.document.close();
   }
+  
+<CardWalletSlider
+  onCreateCard={({ action, currency }) => {
+    if (action === "create") {
+      // Connect this to your existing creation-fee
+      // reservation and card application flow.
+      setSelectedCurrency(currency);
+      setShowCreateCardForm(true);
+    }
 
+    if (action === "view_balance") {
+      // Open your existing transaction-PIN verification
+      // before fetching and displaying the real balance.
+      setPinAction({
+        type: "view_balance",
+        currency,
+      });
+      setShowTransactionPin(true);
+    }
+  }}
+/>
+  
   return (
     <InnerPage
       title="Create Card Wallet"
