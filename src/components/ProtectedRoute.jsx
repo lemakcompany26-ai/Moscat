@@ -9,29 +9,61 @@ export default function ProtectedRoute({ children }) {
 
   useEffect(() => {
     let active = true;
-    let timer;
+    let resolved = false;
 
-    const finish = session => {
-      if (!active) return;
+    const finishInitialCheck = (session) => {
+      if (!active || resolved) return;
+
+      resolved = true;
       clearTimeout(timer);
       setStatus(session?.user ? "ready" : "login");
     };
 
-    timer = window.setTimeout(() => {
-      if (active) setStatus("login");
-    }, 12000);
-
-    supabase.auth.getSession()
-      .then(({ data, error }) => {
-        if (active) finish(error ? null : data?.session);
-      })
-      .catch(() => finish(null));
+    const timer = window.setTimeout(() => {
+      if (active && !resolved) {
+        resolved = true;
+        setStatus("login");
+      }
+    }, 15000);
 
     const {
-      data: { subscription }
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      finish(session);
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+
+      if (event === "INITIAL_SESSION") {
+        finishInitialCheck(session);
+        return;
+      }
+
+      if (event === "SIGNED_OUT") {
+        resolved = true;
+        clearTimeout(timer);
+        setStatus("login");
+        return;
+      }
+
+      if (
+        event === "SIGNED_IN" ||
+        event === "TOKEN_REFRESHED" ||
+        event === "USER_UPDATED"
+      ) {
+        resolved = true;
+        clearTimeout(timer);
+        setStatus(session?.user ? "ready" : "login");
+      }
     });
+
+    supabase.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (!active) return;
+
+        finishInitialCheck(error ? null : data?.session);
+      })
+      .catch(() => {
+        finishInitialCheck(null);
+      });
 
     return () => {
       active = false;
@@ -42,14 +74,43 @@ export default function ProtectedRoute({ children }) {
 
   if (status === "loading") {
     return (
-      <main style={{
-        minHeight: "100vh",
-        display: "grid",
-        placeItems: "center",
-        background: "#090611",
-        color: "#fff"
-      }}>
-        Restoring your MOSCAT session...
+      <main
+        style={{
+          minHeight: "100vh",
+          display: "grid",
+          placeItems: "center",
+          background: "#090611",
+          color: "#ffffff",
+          fontFamily: "Arial, sans-serif",
+          padding: "24px",
+          textAlign: "center",
+        }}
+      >
+        <div>
+          <div
+            style={{
+              width: "34px",
+              height: "34px",
+              border: "3px solid rgba(255,255,255,0.15)",
+              borderTopColor: "#a855f7",
+              borderRadius: "50%",
+              animation: "moscat-spin 0.8s linear infinite",
+              margin: "0 auto 18px",
+            }}
+          />
+
+          <p style={{ margin: 0, fontSize: "14px" }}>
+            Restoring your MOSCAT session...
+          </p>
+
+          <style>
+            {`
+              @keyframes moscat-spin {
+                to { transform: rotate(360deg); }
+              }
+            `}
+          </style>
+        </div>
       </main>
     );
   }
