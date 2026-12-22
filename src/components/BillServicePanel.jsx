@@ -116,71 +116,121 @@ const firstText = (...values) =>
  * Extract the data size from the available Bigisub catalogue fields.
  * Numeric size values below 1024 are treated as MB.
  */
+
 const formatDataSize = (item) => {
-  const candidates = [
+  const sizeFields = [
     item?.size,
     item?.data_size,
     item?.plan_size,
-    item?.plan_volume,
     item?.volume,
     item?.data_volume,
     item?.allowance,
     item?.capacity,
     item?.datavolume,
-    item?.data,
   ];
 
-  for (const candidate of candidates) {
-    if (
-      candidate === undefined ||
-      candidate === null ||
-      candidate === ""
-    ) {
+  // First use a complete size such as "1.5GB" or "500MB".
+  for (const candidate of sizeFields) {
+    if (candidate === undefined || candidate === null || candidate === "") {
       continue;
     }
 
-    const value = String(candidate).trim();
-
-    if (/\b(?:mb|gb|tb)\b/i.test(value)) {
-      return value.replace(/\s+/g, " ");
-    }
-
-    const numeric = Number(value.replace(/,/g, ""));
-
-    if (!Number.isFinite(numeric) || numeric <= 0) continue;
-
-    if (numeric >= 1024 * 1024) {
-      const tb = numeric / (1024 * 1024);
-      return `${Number(tb.toFixed(2))} TB`;
-    }
-
-    if (numeric >= 1024) {
-      const gb = numeric / 1024;
-      return `${Number(gb.toFixed(2))} GB`;
-    }
-
-    return `${numeric} MB`;
-  }
-
-  const descriptive = firstText(
-    item?.name,
-    item?.plan_name,
-    item?.product_name,
-    item?.description,
-    item?.title,
-    item?.variation_name,
-    item?.package_name
-  );
-
-  if (descriptive) {
-    const match = String(descriptive).match(
-      /\b\d+(?:\.\d+)?\s*(?:mb|gb|tb)\b/i
+    const match = String(candidate).trim().match(
+      /^(\d+(?:\.\d+)?)\s*(MB|GB|TB)$/i
     );
 
-    if (match) return match[0].replace(/\s+/g, " ");
+    if (match) {
+      return `${Number(Number(match[1]).toFixed(2))} ${match[2].toUpperCase()}`;
+    }
   }
 
-  return "";
+  // Bigisub may return size: 16.5 and plan_volume: "GB".
+  const unitFields = [
+    item?.plan_volume,
+    item?.size_unit,
+    item?.volume_unit,
+    item?.data_unit,
+    item?.unit,
+  ];
+
+  let unit = "";
+  let volumeAmount = null;
+
+  for (const field of unitFields) {
+    if (!field) continue;
+
+    const match = String(field).trim().match(
+      /^(?:(\d+(?:\.\d+)?)\s*)?(MB|GB|TB)$/i
+    );
+
+    if (match) {
+      unit = match[2].toUpperCase();
+
+      if (match[1] !== undefined) {
+        volumeAmount = Number(match[1]);
+      }
+
+      break;
+    }
+  }
+
+  const numericSize = sizeFields.find(
+    (value) =>
+      value !== undefined &&
+      value !== null &&
+      value !== "" &&
+      Number.isFinite(Number(String(value).replace(/,/g, ""))) &&
+      Number(value) > 0
+  );
+
+  // Use Bigisub's explicit unit for numeric size values.
+  if (numericSize !== undefined && unit && volumeAmount === null) {
+    return `${Number(Number(numericSize).toFixed(2))} ${unit}`;
+  }
+
+  // Convert a combined volume such as 1536MB when needed.
+  if (volumeAmount !== null && unit) {
+    if (unit === "MB" && volumeAmount >= 1024) {
+      return `${Number((volumeAmount / 1024).toFixed(2))} GB`;
+    }
+
+    if (unit === "GB" && volumeAmount >= 1024) {
+      return `${Number((volumeAmount / 1024).toFixed(2))} TB`;
+    }
+
+    return `${Number(volumeAmount.toFixed(2))} ${unit}`;
+  }
+
+  // Fallback when Bigisub supplies no separate unit.
+  if (numericSize !== undefined) {
+    const size = Number(String(numericSize).replace(/,/g, ""));
+
+    if (size >= 1024 * 1024) {
+      return `${Number((size / (1024 * 1024)).toFixed(2))} TB`;
+    }
+
+    if (size >= 1024) {
+      return `${Number((size / 1024).toFixed(2))} GB`;
+    }
+
+    return `${Number(size.toFixed(2))} MB`;
+  }
+
+  // Extract the size from the plan name if available.
+  const name =
+    item?.name ||
+    item?.plan_name ||
+    item?.product_name ||
+    item?.description ||
+    item?.title ||
+    item?.variation_name ||
+    "";
+
+  const match = String(name).match(
+    /\b\d+(?:\.\d+)?\s*(?:MB|GB|TB)\b/i
+  );
+
+  return match ? match[0].replace(/\s+/g, " ").toUpperCase() : "";
 };
 
 const getLabel = (item) => {
