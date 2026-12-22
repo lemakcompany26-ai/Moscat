@@ -104,15 +104,17 @@ export default function Support() {
 
   const humanReplyLatest = latestMessage?.sender_role === "admin";
 
-const serverAiTyping = messages.some(
-  message => message.sender_role === "user" &&
-    message.metadata?.ai_typing === true
-);
+  // Only trust the typing flag on the latest customer message.
+  // This prevents an old typing flag from keeping the indicator visible
+  // after the AI has already replied.
+  const serverAiTyping =
+    latestMessage?.sender_role === "user" &&
+    latestMessage?.metadata?.ai_typing === true;
 
-const showAiTyping =
-  (aiTyping || serverAiTyping) &&
-  !escalated &&
-  !humanReplyLatest;
+  const showAiTyping =
+    (aiTyping || serverAiTyping) &&
+    !escalated &&
+    !humanReplyLatest;
 
   const load = useCallback(async () => {
     try {
@@ -231,8 +233,14 @@ const showAiTyping =
 
     if ((!body && !files.length) || busy || !user?.id) return;
 
+    /*
+     * IMPORTANT:
+     * Turn on the indicator BEFORE uploads, database inserts and the
+     * AI request. This makes it appear immediately after Send is tapped.
+     */
     setBusy(true);
-    setAiTyping(false);
+    setChatOpen(true);
+    setAiTyping(true);
     setNotice("");
 
     try {
@@ -276,39 +284,30 @@ const showAiTyping =
 
       setDraft("");
       setFiles([]);
-      setChatOpen(true);
 
-      /*
-       * Show the AI typing indicator only while the AI request is running.
-       * Human escalation and admin replies do not use this indicator.
-       */
-      setAiTyping(true);
-
-      try {
-        const { error: aiError } = await supabase.functions.invoke(
-          "moscat-support-chat",
-          {
-            body: {
-              action: "reply",
-              message_id: inserted.id
-            }
+      // Keep the indicator visible while the backend generates the reply.
+      const { error: aiError } = await supabase.functions.invoke(
+        "moscat-support-chat",
+        {
+          body: {
+            action: "reply",
+            message_id: inserted.id
           }
-        );
-
-        if (aiError) {
-          setNotice(
-            "Your message was saved. The support assistant could not respond automatically; please refresh or request a human agent."
-          );
         }
-      } finally {
-        setAiTyping(false);
+      );
+
+      if (aiError) {
+        setNotice(
+          "Your message was saved. The support assistant could not respond automatically; please refresh or request a human agent."
+        );
       }
 
       await load();
     } catch (error) {
-      setAiTyping(false);
       setNotice(error.message || "Your message could not be sent.");
     } finally {
+      // Always clear the local typing state, including upload/API failures.
+      setAiTyping(false);
       setBusy(false);
     }
   }
