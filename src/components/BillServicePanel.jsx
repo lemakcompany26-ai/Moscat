@@ -102,15 +102,113 @@ const sellingPrice = (item) => {
   return Number.isFinite(value) && value > 0 ? value : 0;
 };
 
-const getLabel = (item) =>
-  item?.name ||
-  item?.plan_name ||
-  item?.product_name ||
-  item?.description ||
-  item?.title ||
-  item?.variation_name ||
-  item?.code ||
-  "Available option";
+/* Ignore empty names and the old generic placeholder. */
+const firstText = (...values) =>
+  values.find(
+    (value) =>
+      value !== undefined &&
+      value !== null &&
+      String(value).trim() &&
+      !/^available option$/i.test(String(value).trim())
+  );
+
+/*
+ * Extract the data size from the available Bigisub catalogue fields.
+ * Numeric size values below 1024 are treated as MB.
+ */
+const formatDataSize = (item) => {
+  const candidates = [
+    item?.size,
+    item?.data_size,
+    item?.plan_size,
+    item?.plan_volume,
+    item?.volume,
+    item?.data_volume,
+    item?.allowance,
+    item?.capacity,
+    item?.datavolume,
+    item?.data,
+  ];
+
+  for (const candidate of candidates) {
+    if (
+      candidate === undefined ||
+      candidate === null ||
+      candidate === ""
+    ) {
+      continue;
+    }
+
+    const value = String(candidate).trim();
+
+    if (/\b(?:mb|gb|tb)\b/i.test(value)) {
+      return value.replace(/\s+/g, " ");
+    }
+
+    const numeric = Number(value.replace(/,/g, ""));
+
+    if (!Number.isFinite(numeric) || numeric <= 0) continue;
+
+    if (numeric >= 1024 * 1024) {
+      const tb = numeric / (1024 * 1024);
+      return `${Number(tb.toFixed(2))} TB`;
+    }
+
+    if (numeric >= 1024) {
+      const gb = numeric / 1024;
+      return `${Number(gb.toFixed(2))} GB`;
+    }
+
+    return `${numeric} MB`;
+  }
+
+  const descriptive = firstText(
+    item?.name,
+    item?.plan_name,
+    item?.product_name,
+    item?.description,
+    item?.title,
+    item?.variation_name,
+    item?.package_name
+  );
+
+  if (descriptive) {
+    const match = String(descriptive).match(
+      /\b\d+(?:\.\d+)?\s*(?:mb|gb|tb)\b/i
+    );
+
+    if (match) return match[0].replace(/\s+/g, " ");
+  }
+
+  return "";
+};
+
+const getLabel = (item) => {
+  const named = firstText(
+    item?.name,
+    item?.plan_name,
+    item?.product_name,
+    item?.description,
+    item?.title,
+    item?.variation_name,
+    item?.package_name
+  );
+
+  if (named) {
+    const name = String(named).trim();
+
+    if (/\b\d+(?:\.\d+)?\s*(?:mb|gb|tb)\b/i.test(name)) {
+      return name;
+    }
+
+    const size = formatDataSize(item);
+    return size ? `${size} — ${name}` : name;
+  }
+
+  const size = formatDataSize(item);
+
+  return size || (item?.code ? String(item.code) : "Data plan");
+};
 
 const getValue = (item) =>
   item?.value ??
@@ -182,7 +280,7 @@ export default function BillServicePanel({ service }) {
     }
   }, []);
 
-  // Keep the existing backend function and action contract.
+  // Existing Bigisub backend function and action contract.
   const call = useCallback(async (action, payload = {}) => {
     const { data, error: invokeError } =
       await supabase.functions.invoke("moscat-bigisub-bills", {
@@ -663,7 +761,7 @@ export default function BillServicePanel({ service }) {
     </label>
   );
 
-  // Compact two-column plan cards for Data and Cable.
+  // Two-column plan cards for Data and Cable.
   const renderPlanCards = () => (
     <div className="mb-plan-list">
       {catalog.map((item, index) => {
@@ -678,14 +776,29 @@ export default function BillServicePanel({ service }) {
           item?.package_type ??
           item?.variation_type ??
           (service === "cable-tv" ? "SUBSCRIPTION" : "DATA")
-        ).replace(/[_-]+/g, " ").toUpperCase();
+        )
+          .replace(/[_-]+/g, " ")
+          .toUpperCase();
 
+        /*
+         * Moscat custom validity display.
+         * Every data card displays 30 days, regardless of Bigisub's
+         * validity label. The original provider plan and purchase
+         * parameters are not modified.
+         */
         const validity =
-          item?.validity ??
-          item?.duration ??
-          item?.validity_period ??
-          item?.days ??
-          "";
+          service === "data-bundles"
+            ? "30 days"
+            : item?.validity ??
+              item?.duration ??
+              item?.validity_period ??
+              item?.days ??
+              "";
+
+        const planTitle =
+          service === "data-bundles"
+            ? formatDataSize(item) || getLabel(item)
+            : getLabel(item);
 
         return (
           <button
@@ -697,7 +810,7 @@ export default function BillServicePanel({ service }) {
           >
             <span className="mb-plan-card-top">
               <span className="mb-plan-info">
-                <strong>{getLabel(item)}</strong>
+                <strong>{planTitle}</strong>
 
                 {validity && (
                   <small className="mb-plan-validity">
@@ -763,7 +876,9 @@ export default function BillServicePanel({ service }) {
           await navigator.clipboard.writeText(receiptText);
           setNotice("Receipt copied. You can paste and share it.");
         } catch {
-          setNotice("Unable to share automatically. Please copy the receipt details.");
+          setNotice(
+            "Unable to share automatically. Please copy the receipt details."
+          );
         }
       }
     }
