@@ -5,7 +5,8 @@ import {
   Sun, Moon, Headset, Wallet, Copy, Smartphone, Mail,
   Shield, CreditCard, Globe, History, ShoppingCart,
   Settings, LayoutGrid, ArrowDownLeft, ArrowUpRight,
-  RefreshCw, Receipt, Clock, Bell, Lock, CheckCircle2
+  RefreshCw, Receipt, Clock, Bell, Lock, CheckCircle2,
+  MessageSquareText, Megaphone, PlaneTakeoff
 } from "lucide-react";
 
 import { supabase } from "../lib/supabase";
@@ -14,12 +15,69 @@ import { useServiceAccess } from "../hooks/useServiceAccess";
 import AdSlider from "../components/AdSlider";
 
 const SERVICES = [
-  { name: "SMS OTP", icon: Smartphone, path: "/services/sms-otp" },
-  { name: "EMAIL OTP", icon: Mail, path: "/services/email-otp" },
-  { name: "RENT NUMBER", icon: Smartphone, path: "/services/number-rentals" },
-  { name: "PROXIES", icon: Shield, path: "/services/residential-proxies" },
-  { name: "BILLS", icon: Globe, path: "/services/bills" },
-  { name: "VIRTUAL CARDS", icon: CreditCard, path: "/services/virtual-usd-cards" }
+  {
+    name: "SMS OTP",
+    icon: Smartphone,
+    path: "/services/sms-otp",
+    color: "linear-gradient(135deg,#7c3aed,#c084fc)",
+    soon: false
+  },
+  {
+    name: "EMAIL OTP",
+    icon: Mail,
+    path: "/services/email-otp",
+    color: "linear-gradient(135deg,#0284c7,#38bdf8)",
+    soon: false
+  },
+  {
+    name: "RENT NUMBER",
+    icon: Smartphone,
+    path: "/services/number-rentals",
+    color: "linear-gradient(135deg,#059669,#34d399)",
+    soon: false
+  },
+  {
+    name: "PROXIES",
+    icon: Shield,
+    path: "/services/residential-proxies",
+    color: "linear-gradient(135deg,#0f766e,#2dd4bf)",
+    soon: false
+  },
+  {
+    name: "BILLS",
+    icon: Globe,
+    path: "/services/bills",
+    color: "linear-gradient(135deg,#ea580c,#fb923c)",
+    direct: true
+  },
+  {
+    name: "VIRTUAL CARDS",
+    icon: CreditCard,
+    path: "/services/virtual-usd-cards",
+    color: "linear-gradient(135deg,#4f46e5,#818cf8)",
+    soon: false
+  },
+  {
+    name: "BULK SMS",
+    icon: MessageSquareText,
+    path: "/services/bulk-sms",
+    color: "linear-gradient(135deg,#0369a1,#22d3ee)",
+    soon: false
+  },
+  {
+    name: "SMM PANEL",
+    icon: Megaphone,
+    path: "/services/smm",
+    color: "linear-gradient(135deg,#be185d,#f472b6)",
+    soon: false
+  },
+  {
+    name: "TRAVEL & TICKETS",
+    icon: PlaneTakeoff,
+    path: "/services/travel-tickets",
+    color: "linear-gradient(135deg,#047857,#2dd4bf)",
+    soon: true
+  }
 ];
 
 const money = value =>
@@ -91,7 +149,6 @@ export default function Dashboard() {
     }
   });
 
-  // Theme
   useEffect(() => {
     try {
       const theme = lightMode ? "light" : "dark";
@@ -108,7 +165,6 @@ export default function Dashboard() {
     }
   }, [lightMode]);
 
-  // Welcome notification
   useEffect(() => {
     if (!welcomeVisible) return;
 
@@ -124,7 +180,6 @@ export default function Dashboard() {
     return () => window.clearTimeout(timer);
   }, [welcomeVisible, navigate, location.pathname]);
 
-  // Load dashboard information
   const loadDashboard = useCallback(async () => {
     setRefreshing(false);
 
@@ -246,7 +301,6 @@ export default function Dashboard() {
     }
   }, [navigate]);
 
-  // Initial load only. Do not call getUser again from TOKEN_REFRESHED.
   useEffect(() => {
     let active = true;
 
@@ -263,7 +317,6 @@ export default function Dashboard() {
     };
   }, [loadDashboard]);
 
-  // Notification count
   const loadUnread = useCallback(async userId => {
     if (!userId) return;
 
@@ -280,7 +333,6 @@ export default function Dashboard() {
     }
   }, []);
 
-  // Exactly one live notification subscription
   useEffect(() => {
     if (!user?.id) return;
 
@@ -303,7 +355,6 @@ export default function Dashboard() {
     };
   }, [user?.id, loadUnread]);
 
-  // Refresh notifications when returning to the dashboard
   useEffect(() => {
     if (!user?.id) return;
 
@@ -335,7 +386,7 @@ export default function Dashboard() {
 
   async function copyAccount() {
     try {
-      await navigator.clipboard.writeText("9022143559");
+      await navigator.clipboard.writeText("9030108446");
       setCopied(true);
 
       window.setTimeout(() => setCopied(false), 1800);
@@ -351,7 +402,6 @@ export default function Dashboard() {
 
   return (
     <div className={`mc-dashboard ${lightMode ? "is-light" : "is-dark"}`}>
-
       <style>{`
         .mc-dashboard {
           min-height:100vh;
@@ -539,45 +589,66 @@ export default function Dashboard() {
         }
 
         .mc-service-tile {
-          min-height:105px;
-          padding:13px 7px;
+          min-width:0;
+          min-height:112px;
+          padding:13px 6px;
           display:flex;
           flex-direction:column;
           align-items:center;
           justify-content:center;
           gap:9px;
-          border:1px solid #ffffff10;
-          border-radius:13px;
+          border:1px solid #ffffff13;
+          border-radius:14px;
           background:#ffffff08;
           color:#fff;
           text-align:center;
           text-decoration:none;
+          transition:transform .18s ease,border-color .18s ease;
+        }
+
+        .mc-service-tile:active {
+          transform:scale(.97);
         }
 
         .mc-service-icon {
-          width:42px;
-          height:42px;
+          width:45px;
+          height:45px;
           display:grid;
           place-items:center;
-          border-radius:13px;
-          background:#352354;
-          color:#d8b9ff;
+          border-radius:14px;
+          color:#fff;
+          box-shadow:0 5px 18px #0005;
+        }
+
+        .mc-service-icon svg {
+          width:22px;
+          height:22px;
+          stroke-width:2.3;
         }
 
         .mc-service-tile strong {
-          font-size:10px;
-          letter-spacing:.4px;
+          font-size:9px;
+          line-height:1.35;
+          letter-spacing:.35px;
         }
 
         .mc-service-disabled {
-          opacity:.45;
-          filter:grayscale(1);
+          opacity:.55;
           cursor:not-allowed;
         }
 
         .mc-service-disabled small {
-          font-size:9px;
-          color:#ff9baa;
+          font-size:8px;
+          color:#ffb2c0;
+        }
+
+        .mc-service-soon {
+          border-style:dashed;
+        }
+
+        .mc-service-soon small {
+          color:#b8e9ff;
+          font-size:8px;
         }
 
         .mc-activity {
@@ -871,7 +942,7 @@ export default function Dashboard() {
           }
 
           .mc-service-tile {
-            min-height:95px;
+            min-height:100px;
           }
 
           .mc-balance-row h1 {
@@ -921,10 +992,7 @@ export default function Dashboard() {
               {lightMode ? <Moon size={19} /> : <Sun size={19} />}
             </button>
 
-            <Link
-              to="/dashboard/notifications"
-              aria-label="Notifications"
-            >
+            <Link to="/dashboard/notifications" aria-label="Notifications">
               <Bell size={20} />
               {unread > 0 && (
                 <span className="mc-bell-count">
@@ -954,11 +1022,7 @@ export default function Dashboard() {
         <div className="mc-balance-row">
           <div>
             <span>Available Balance</span>
-
-            <h1>
-              {loading ? "Loading..." : money(balance)}
-            </h1>
-
+            <h1>{loading ? "Loading..." : money(balance)}</h1>
             <small>Verified wallet balance</small>
           </div>
 
@@ -975,11 +1039,14 @@ export default function Dashboard() {
         </section>
 
         <section className="mc-service-panel">
-          {SERVICES.map(({ name: title, icon: Icon, path }) => {
+          {SERVICES.map(({ name: title, icon: Icon, path, color, direct, soon }) => {
             const slug = path.split("/").pop();
 
-            const enabled =
-              !accessLoading && isEnabled(slug);
+            const enabled = direct
+              ? true
+              : !accessLoading && isEnabled(slug);
+
+            const unavailable = !direct && !accessLoading && !enabled;
 
             return (
               <Link
@@ -991,19 +1058,29 @@ export default function Dashboard() {
                 }}
                 className={
                   "mc-service-tile " +
-                  (!enabled ? "mc-service-disabled" : "")
+                  (!enabled ? "mc-service-disabled " : "") +
+                  (soon ? "mc-service-soon" : "")
                 }
               >
-                <span className="mc-service-icon">
+                <span
+                  className="mc-service-icon"
+                  style={{ background: color }}
+                >
                   {enabled ? <Icon /> : <Lock />}
                 </span>
 
                 <strong>{title}</strong>
 
-                {!enabled && (
-                  <small>
-                    {accessLoading ? "Checking access" : "Unavailable"}
-                  </small>
+                {accessLoading && !direct && (
+                  <small>Checking access</small>
+                )}
+
+                {unavailable && (
+                  <small>Unavailable</small>
+                )}
+
+                {soon && enabled && (
+                  <small>Coming soon</small>
                 )}
               </Link>
             );
