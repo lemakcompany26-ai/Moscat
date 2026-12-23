@@ -1,9 +1,21 @@
-
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState
+} from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  RefreshCw, Mail, MessageSquare, Phone, Clock,
-  CheckCircle2, AlertCircle, Copy, ChevronRight
+  RefreshCw,
+  Mail,
+  MessageSquare,
+  Phone,
+  Clock,
+  CheckCircle2,
+  Copy,
+  ChevronRight,
+  ShieldCheck,
+  XCircle
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import InnerPage from "../components/InnerPage";
@@ -23,17 +35,28 @@ const money = value =>
     maximumFractionDigits: 2
   });
 
-const statusLabel = value => ({
-  waiting: "Waiting",
-  active: "Active",
-  pending: "Pending",
-  confirmation_pending: "Confirming",
-  received: "Code received",
-  cancelled: "Cancelled",
-  expired: "Expired",
-  failed: "Failed",
-  processing: "Processing"
-}[String(value || "").toLowerCase()] || value || "Unknown");
+const isSuccessful = order =>
+  order.status === "received" || Boolean(order.otp_code);
+
+const isOngoing = order =>
+  ["waiting", "active", "pending", "processing", "confirmation_pending"].includes(
+    String(order.status || "").toLowerCase()
+  ) && !isSuccessful(order);
+
+const statusLabel = order => {
+  if (isSuccessful(order)) return "Successful";
+
+  return ({
+    waiting: "Ongoing",
+    active: "Ongoing",
+    pending: "Pending",
+    confirmation_pending: "Confirming",
+    processing: "Processing",
+    cancelled: "Cancelled",
+    expired: "Expired",
+    failed: "Failed"
+  }[String(order.status || "").toLowerCase()] || order.status || "Unknown");
+};
 
 function groupOrder(order) {
   if (order.service_type === "email-otp") return "email";
@@ -50,19 +73,30 @@ function groupOrder(order) {
 }
 
 function OrderCard({ order, onOpen }) {
-  const address = order.phone_number || order.email_address || "Address pending";
+  const address =
+    order.phone_number ||
+    order.email_address ||
+    "Address pending";
+
+  const successful = isSuccessful(order);
+  const ongoing = isOngoing(order);
   const receivedCode = order.otp_code || "";
-  const final = ["received", "cancelled", "expired", "failed"].includes(order.status);
 
   async function copyCode(event) {
     event.stopPropagation();
     if (!receivedCode) return;
+
     try {
       await navigator.clipboard.writeText(String(receivedCode));
     } catch {
-      // The order remains available to open if clipboard access is blocked.
+      // The user can still view the saved code in this order.
     }
   }
+
+  const expiry =
+    order.session_expires_at ||
+    order.otp_expires_at ||
+    order.expires_at;
 
   return (
     <article className="mos-order-card">
@@ -76,8 +110,8 @@ function OrderCard({ order, onOpen }) {
           <small>{address}</small>
         </div>
 
-        <span className={`mos-order-status ${final ? "final" : "live"}`}>
-          {statusLabel(order.status)}
+        <span className={`mos-order-status ${ongoing ? "live" : "final"}`}>
+          {statusLabel(order)}
         </span>
       </div>
 
@@ -88,40 +122,79 @@ function OrderCard({ order, onOpen }) {
 
       <div className="mos-order-meta">
         <span>Created</span>
-        <b>{order.created_at ? new Date(order.created_at).toLocaleString("en-NG") : "—"}</b>
+        <b>
+          {order.created_at
+            ? new Date(order.created_at).toLocaleString("en-NG")
+            : "—"}
+        </b>
       </div>
 
-      {receivedCode && (
+      {ongoing && expiry && (
+        <div className="mos-order-meta">
+          <span>Session expiry</span>
+          <b>{new Date(expiry).toLocaleTimeString("en-NG")}</b>
+        </div>
+      )}
+
+      {successful && receivedCode && (
         <div className="mos-order-code">
           <div>
-            <small>RECEIVED CODE</small>
+            <small>SUCCESSFUL · RECEIVED CODE</small>
             <strong>{receivedCode}</strong>
           </div>
-          <button type="button" onClick={copyCode} aria-label="Copy received code">
+
+          <button
+            type="button"
+            onClick={copyCode}
+            aria-label="Copy received code"
+          >
             <Copy size={16} />
             Copy
           </button>
         </div>
       )}
 
-      <button
-        type="button"
-        className="mos-order-open"
-        onClick={() => onOpen(order)}
-      >
-        {order.service_type === "number-rentals"
-          ? "Open rental inbox"
-          : receivedCode
-            ? "View received code"
-            : "Open live chat"}
-        <ChevronRight size={17} />
-      </button>
+      {successful && !receivedCode && (
+        <div className="mos-order-success-note">
+          <CheckCircle2 size={17} />
+          Verification message received. This order is successful.
+        </div>
+      )}
+
+      {ongoing && (
+        <button
+          type="button"
+          className="mos-order-open"
+          onClick={() => onOpen(order)}
+        >
+          <span>
+            <MessageSquare size={15} />
+            {order.status === "confirmation_pending"
+              ? "Check order"
+              : "Resume live chat"}
+          </span>
+          <ChevronRight size={17} />
+        </button>
+      )}
+
+      {!ongoing && !successful && (
+        <div className="mos-order-ended-note">
+          {order.status === "expired" ? (
+            <><Clock size={15} /> Session expired</>
+          ) : order.status === "cancelled" ? (
+            <><XCircle size={15} /> Order cancelled</>
+          ) : (
+            <><XCircle size={15} /> Order ended</>
+          )}
+        </div>
+      )}
     </article>
   );
 }
 
 export default function OrdersPage() {
   const navigate = useNavigate();
+
   const [orders, setOrders] = useState([]);
   const [section, setSection] = useState("email");
   const [loading, setLoading] = useState(true);
@@ -133,8 +206,11 @@ export default function OrdersPage() {
 
     try {
       const { data: auth, error: authError } = await supabase.auth.getUser();
+
       if (authError) throw authError;
-      if (!auth?.user) throw new Error("Please sign in to view your orders.");
+      if (!auth?.user) {
+        throw new Error("Please sign in to view your orders.");
+      }
 
       const { data, error: queryError } = await supabase
         .from("otp_orders")
@@ -143,6 +219,7 @@ export default function OrdersPage() {
         .order("created_at", { ascending: false });
 
       if (queryError) throw queryError;
+
       setOrders(data || []);
     } catch (e) {
       setError(e?.message || "Could not load your orders.");
@@ -155,44 +232,85 @@ export default function OrdersPage() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    const channel = supabase
+      .channel("moscat-otp-orders-live")
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "otp_orders"
+        },
+        () => load()
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [load]);
+
   const grouped = useMemo(() => {
-    const result = Object.fromEntries(SECTIONS.map(x => [x.id, []]));
+    const result = Object.fromEntries(SECTIONS.map(item => [item.id, []]));
+
     orders.forEach(order => {
       const key = groupOrder(order);
       if (key && result[key]) result[key].push(order);
     });
+
     return result;
   }, [orders]);
 
   const current = grouped[section] || [];
-  const activeSection = SECTIONS.find(x => x.id === section);
+  const activeSection = SECTIONS.find(item => item.id === section);
+
+  const ongoingCount = orders.filter(isOngoing).length;
+  const successfulCount = orders.filter(isSuccessful).length;
 
   function openOrder(order) {
+    if (!isOngoing(order)) return;
+
     navigate(`/dashboard/otp-chat/${encodeURIComponent(order.id)}`);
   }
 
   return (
     <InnerPage
       title="My Orders"
-      desc="View your email, SMS and number rental orders."
+      desc="Track ongoing inboxes and view your received verification codes."
     >
       <div className="mos-orders-page">
         <header className="mos-orders-heading">
           <div>
             <span className="mos-orders-eyebrow">MOSCAT ORDER CENTRE</span>
             <h2>My numbers & inboxes</h2>
-            <p>Open an order to view its messages and status.</p>
+            <p>Resume ongoing chats or view codes from successful orders.</p>
           </div>
 
           <button type="button" onClick={load} disabled={loading}>
-            <RefreshCw size={16} />
+            <RefreshCw size={16} className={loading ? "mos-orders-spinning" : ""} />
             {loading ? "Loading" : "Refresh"}
           </button>
         </header>
 
+        <div className="mos-orders-summary">
+          <div>
+            <span>Ongoing</span>
+            <strong>{ongoingCount}</strong>
+            <small>Chats available to reopen</small>
+          </div>
+
+          <div>
+            <span>Successful</span>
+            <strong>{successfulCount}</strong>
+            <small>Codes saved in orders</small>
+          </div>
+        </div>
+
         <nav className="mos-orders-tabs">
           {SECTIONS.map(item => {
             const Icon = item.icon;
+
             return (
               <button
                 type="button"
@@ -214,6 +332,7 @@ export default function OrdersPage() {
           <div className="mos-orders-empty">
             <Clock size={26} />
             <b>Loading your orders…</b>
+            <p>Please wait while your latest order records are retrieved.</p>
           </div>
         ) : current.length ? (
           <section className="mos-orders-list">
@@ -232,11 +351,18 @@ export default function OrdersPage() {
           </section>
         ) : (
           <div className="mos-orders-empty">
-            <CheckCircle2 size={27} />
+            <Inbox size={27} />
             <b>No orders in this section</b>
             <p>Orders you purchase in this category will appear here.</p>
           </div>
         )}
+
+        <div className="mos-orders-security">
+          <ShieldCheck size={18} />
+          <span>
+            Your received codes remain saved in My Orders after the live chat closes.
+          </span>
+        </div>
       </div>
     </InnerPage>
   );
