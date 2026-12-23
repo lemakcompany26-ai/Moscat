@@ -2,8 +2,8 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-const MOSCAT_PROMO_VIDEO_URL =
-  "https://lztxxxexbpxrkxdfxbgk.supabase.co/storage/v1/object/public/moscat-assets/moscat_promo_combined_muted.mp4";
+const MOSCAT_VIDEO_URL =
+  "https://lztxxxexbpxrkxdfxbgk.supabase.co/storage/v1/object/public/moscat-assets/moscat-combined-video.mp4";
 
 const ads = [
   {
