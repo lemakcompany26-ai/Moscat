@@ -1,3 +1,4 @@
+
 import React, {
   useCallback,
   useEffect,
@@ -11,6 +12,7 @@ import {
   CheckCircle2,
   Clock3,
   Copy,
+  Globe2,
   Inbox,
   LoaderCircle,
   Mail,
@@ -40,6 +42,168 @@ const isFinished = status =>
   ["received", "cancelled", "expired", "failed"].includes(
     String(status || "").toLowerCase()
   );
+
+const COUNTRY_DIAL_CODES = {
+  NG: ["Nigeria", "+234"],
+  US: ["United States", "+1"],
+  USA: ["United States", "+1"],
+  CA: ["Canada", "+1"],
+  GB: ["United Kingdom", "+44"],
+  UK: ["United Kingdom", "+44"],
+  GH: ["Ghana", "+233"],
+  KE: ["Kenya", "+254"],
+  ZA: ["South Africa", "+27"],
+  IN: ["India", "+91"],
+  PK: ["Pakistan", "+92"],
+  BD: ["Bangladesh", "+880"],
+  PH: ["Philippines", "+63"],
+  ID: ["Indonesia", "+62"],
+  MY: ["Malaysia", "+60"],
+  SG: ["Singapore", "+65"],
+  AU: ["Australia", "+61"],
+  NZ: ["New Zealand", "+64"],
+  DE: ["Germany", "+49"],
+  FR: ["France", "+33"],
+  IT: ["Italy", "+39"],
+  ES: ["Spain", "+34"],
+  NL: ["Netherlands", "+31"],
+  BE: ["Belgium", "+32"],
+  CH: ["Switzerland", "+41"],
+  AT: ["Austria", "+43"],
+  SE: ["Sweden", "+46"],
+  NO: ["Norway", "+47"],
+  DK: ["Denmark", "+45"],
+  FI: ["Finland", "+358"],
+  PL: ["Poland", "+48"],
+  PT: ["Portugal", "+351"],
+  IE: ["Ireland", "+353"],
+  RO: ["Romania", "+40"],
+  TR: ["Turkey", "+90"],
+  UA: ["Ukraine", "+380"],
+  RU: ["Russia", "+7"],
+  BR: ["Brazil", "+55"],
+  MX: ["Mexico", "+52"],
+  AR: ["Argentina", "+54"],
+  CO: ["Colombia", "+57"],
+  CL: ["Chile", "+56"],
+  EG: ["Egypt", "+20"],
+  MA: ["Morocco", "+212"],
+  DZ: ["Algeria", "+213"],
+  TN: ["Tunisia", "+216"],
+  UG: ["Uganda", "+256"],
+  TZ: ["Tanzania", "+255"],
+  RW: ["Rwanda", "+250"],
+  ET: ["Ethiopia", "+251"],
+  CM: ["Cameroon", "+237"],
+  CI: ["Ivory Coast", "+225"],
+  SN: ["Senegal", "+221"],
+  SA: ["Saudi Arabia", "+966"],
+  AE: ["United Arab Emirates", "+971"],
+  IL: ["Israel", "+972"],
+  JP: ["Japan", "+81"],
+  KR: ["South Korea", "+82"],
+  TH: ["Thailand", "+66"],
+  VN: ["Vietnam", "+84"],
+  CN: ["China", "+86"],
+  HK: ["Hong Kong", "+852"],
+  TW: ["Taiwan", "+886"]
+};
+
+const getCountryDetails = order => {
+  const metadata =
+    order?.metadata && typeof order.metadata === "object"
+      ? order.metadata
+      : {};
+
+  const providerPayload =
+    order?.provider_payload && typeof order.provider_payload === "object"
+      ? order.provider_payload
+      : {};
+
+  const candidates = [
+    order?.country_name,
+    order?.country,
+    order?.country_code,
+    order?.country_iso,
+    order?.country_iso_code,
+    metadata.country_name,
+    metadata.country,
+    metadata.country_code,
+    metadata.country_iso,
+    metadata.country_iso_code,
+    providerPayload.country_name,
+    providerPayload.country,
+    providerPayload.country_code,
+    providerPayload.country_iso
+  ].filter(Boolean);
+
+  const raw = String(candidates[0] || "").trim();
+  const rawUpper = raw.toUpperCase();
+
+  const dialCandidates = [
+    order?.country_dial_code,
+    order?.dial_code,
+    order?.calling_code,
+    order?.phone_code,
+    metadata.country_dial_code,
+    metadata.dial_code,
+    metadata.calling_code,
+    metadata.phone_code,
+    providerPayload.country_dial_code,
+    providerPayload.dial_code,
+    providerPayload.calling_code,
+    providerPayload.phone_code
+  ].filter(Boolean);
+
+  let dialCode = String(dialCandidates[0] || "").trim();
+
+  if (dialCode && !dialCode.startsWith("+")) {
+    dialCode = `+${dialCode.replace(/[^\d]/g, "")}`;
+  }
+
+  let matched = COUNTRY_DIAL_CODES[rawUpper];
+
+  if (!matched) {
+    const nameMatch = Object.values(COUNTRY_DIAL_CODES).find(
+      ([name]) => name.toLowerCase() === raw.toLowerCase()
+    );
+    if (nameMatch) matched = nameMatch;
+  }
+
+  if (!dialCode && matched) dialCode = matched[1];
+
+  const countryName =
+    matched?.[0] ||
+    raw ||
+    (dialCode ? "Selected country" : "");
+
+  return {
+    countryName,
+    dialCode,
+    rawCountry: raw
+  };
+};
+
+const getInternationalNumber = order => {
+  const phone = String(order?.phone_number || "").trim();
+  if (!phone) return "";
+
+  const { dialCode } = getCountryDetails(order);
+  const cleaned = phone.replace(/[^\d+]/g, "");
+
+  if (cleaned.startsWith("+")) return cleaned;
+  if (cleaned.startsWith("00")) return `+${cleaned.slice(2)}`;
+
+  if (!dialCode) return cleaned;
+
+  const digits = cleaned.replace(/\D/g, "");
+  const dialDigits = dialCode.replace(/\D/g, "");
+
+  if (digits.startsWith(dialDigits)) return `+${digits}`;
+
+  const nationalNumber = digits.replace(/^0+/, "");
+  return `${dialCode}${nationalNumber}`;
+};
 
 export default function OtpChatPage() {
   const { orderId } = useParams();
@@ -72,11 +236,20 @@ export default function OtpChatPage() {
   const received = order?.status === "received" || Boolean(order?.otp_code);
   const finished = isFinished(order?.status);
 
-  const address =
-    order?.email_address ||
+  const isEmailOrder = Boolean(order?.email_address);
+  const address = order?.email_address ||
     order?.phone_number ||
     order?.service_name ||
     "Your verification inbox";
+
+  const country = useMemo(
+    () => getCountryDetails(order),
+    [order]
+  );
+
+  const copyAddress = isEmailOrder
+    ? address
+    : getInternationalNumber(order) || address;
 
   const loadOrder = useCallback(async () => {
     const { data, error: queryError } = await supabase
@@ -272,6 +445,7 @@ export default function OtpChatPage() {
     try {
       await navigator.clipboard.writeText(String(value));
       setNotice(`${label} copied.`);
+      setError("");
     } catch {
       setError("Copy was blocked by your browser. Please select and copy the text.");
     }
@@ -319,14 +493,14 @@ export default function OtpChatPage() {
           aria-label="Close chat and return to orders"
           title="Close chat"
         >
-          <X size={21} />
+          <ArrowLeft size={21} />
         </button>
 
         <div className="mos-otp-chat-header-title">
           <span className="mos-otp-live-dot" />
           <div>
             <b>Live OTP Inbox</b>
-            <small>{order.service_name || "Email verification"}</small>
+            <small>{order.service_name || "Verification inbox"}</small>
           </div>
         </div>
 
@@ -354,18 +528,51 @@ export default function OtpChatPage() {
           </p>
         </div>
 
+        {!isEmailOrder && country.countryName && (
+          <section className="mos-otp-country-card">
+            <div className="mos-otp-country-icon">
+              <Globe2 size={20} />
+            </div>
+            
+            <span className="mos-otp-country-flag">
+  {country.rawCountry?.length === 2
+    ? String.fromCodePoint(
+        ...country.rawCountry
+          .toUpperCase()
+          .split("")
+          .map(char => 127397 + char.charCodeAt(0))
+      )
+    : "🌍"}
+</span>
+            <div className="mos-otp-country-content">
+              <small>SELECTED COUNTRY</small>
+              <strong>{country.countryName}</strong>
+              {country.dialCode && (
+                <span>International calling code: {country.dialCode}</span>
+              )}
+            </div>
+            <span className="mos-otp-country-live">ACTIVE</span>
+          </section>
+        )}
+
         <section className="mos-otp-address-card">
           <div className="mos-otp-address-icon">
-            {order.email_address ? <Mail size={21} /> : <MessageCircle size={21} />}
+            {isEmailOrder ? <Mail size={21} /> : <MessageCircle size={21} />}
           </div>
           <div className="mos-otp-address-content">
-            <small>{order.email_address ? "PURCHASED EMAIL ADDRESS" : "PURCHASED NUMBER"}</small>
-            <strong>{address}</strong>
+            <small>{isEmailOrder ? "PURCHASED EMAIL ADDRESS" : "INTERNATIONAL PHONE NUMBER"}</small>
+            <strong>{isEmailOrder ? address : copyAddress}</strong>
+            {!isEmailOrder && (
+              <span className="mos-otp-number-hint">
+                Copy includes the international country code.
+              </span>
+            )}
           </div>
           <button
             type="button"
-            onClick={() => copyText(address, "Inbox address")}
-            aria-label="Copy inbox address"
+            onClick={() => copyText(copyAddress, isEmailOrder ? "Email address" : "International number")}
+            aria-label={isEmailOrder ? "Copy email address" : "Copy international phone number"}
+            title="Copy"
           >
             <Copy size={17} />
           </button>
@@ -450,12 +657,18 @@ export default function OtpChatPage() {
               </div>
               <b>Waiting for your code</b>
               <p>Your inbox is active. New messages will appear here automatically.</p>
-              <div className="mos-otp-typing">
+            </div>
+          )}
+
+          {!received && !finished && (
+            <div className="mos-otp-typing mos-otp-typing-live" role="status" aria-live="polite">
+              <span className="mos-otp-typing-dots" aria-hidden="true">
                 <i />
                 <i />
                 <i />
-                <span>Checking for incoming messages</span>
-              </div>
+              </span>
+              <strong>{checking ? "Checking for incoming OTP…" : "Listening for incoming OTP…"}</strong>
+              <small>Messages appear here automatically.</small>
             </div>
           )}
         </section>
