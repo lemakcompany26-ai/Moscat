@@ -18,7 +18,6 @@ import Notifications from "./pages/Notifications";
 import Support from "./pages/Support";
 
 import SmsOtp from "./pages/SmsOtp";
-import OtpOrders from "./pages/OtpOrders";
 import OrdersPage from "./pages/OrdersPage";
 import OtpChatPage from "./pages/OtpChatPage";
 import NumberRentals from "./pages/NumberRentals";
@@ -115,10 +114,10 @@ export default function App() {
         path="/dashboard/otp-chat/:orderId"
         element={<Private><OtpChatPage /></Private>}
       />
-
-      <Route
+      
+<Route
   path="/dashboard/otp-orders"
-  element={<Private><OtpOrders /></Private>}
+  element={<Private><OrdersPage /></Private>}
 />
 
       <Route
