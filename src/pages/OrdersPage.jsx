@@ -15,7 +15,8 @@ import {
   Copy,
   ChevronRight,
   ShieldCheck,
-  XCircle
+  XCircle,
+  Inbox
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import InnerPage from "../components/InnerPage";
@@ -59,14 +60,33 @@ const statusLabel = order => {
 };
 
 function groupOrder(order) {
-  if (order.service_type === "email-otp") return "email";
+  const service = String(order.service_type || "")
+    .trim()
+    .toLowerCase()
+    .replace(/_/g, "-");
 
-  if (order.service_type === "sms-otp") {
-    return order.server_key === "server_1" ? "sms1" : "sms2";
+  const server = String(order.server_key || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[-\s]/g, "_");
+
+  if (service === "email-otp" || service === "email") {
+    return "email";
   }
 
-  if (order.service_type === "number-rentals") {
-    return order.server_key === "server_1" ? "rent1" : "rent2";
+  if (service === "sms-otp" || service === "sms") {
+    if (["server_1", "server1", "1"].includes(server)) return "sms1";
+    if (["server_2", "server2", "2"].includes(server)) return "sms2";
+    return null;
+  }
+
+  if (
+    service === "number-rentals" ||
+    service === "number-rental" ||
+    service === "rentals"
+  ) {
+    if (["server_1", "server1", "1"].includes(server)) return "rent1";
+    if (["server_2", "server2", "2"].includes(server)) return "rent2";
   }
 
   return null;
