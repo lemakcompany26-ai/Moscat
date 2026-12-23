@@ -1,0 +1,30 @@
+
+.mc-platform-logo {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #111;
+  border: 1px solid rgba(255,255,255,.09);
+  box-shadow: 0 3px 12px rgba(0,0,0,.2);
+}
+
+.mc-platform-logo img {
+  display: block;
+  width: 59%;
+  height: 59%;
+  object-fit: contain;
+}
+
+.mc-platform-fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: #292044;
+  color: #d0b8ff;
+  font-size: 19px;
+  font-weight: 850;
+}
