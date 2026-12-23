@@ -1,6 +1,6 @@
 
 import React from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route } from "react-router-dom";
 
 import LandingPage from "./pages/LandingPage";
 import ServicesPage from "./pages/ServicePage";
@@ -22,11 +22,15 @@ import OrdersPage from "./pages/OrdersPage";
 import OtpChatPage from "./pages/OtpChatPage";
 import NumberRentals from "./pages/NumberRentals";
 import EmailOtp from "./pages/EmailOtp";
-
 import Proxies from "./pages/Proxies";
 import VirtualCards from "./pages/VirtualCards";
+
 import Bills from "./pages/Bills";
 import BillServicePage from "./pages/BillServicePage";
+
+import BulkSMS from "./pages/BulkSMS";
+import SMM from "./pages/SMM";
+import TravelTickets from "./pages/TravelTickets";
 
 import ApiDocs from "./pages/ApiDocs";
 import DeveloperKeys from "./pages/DeveloperKeys";
@@ -105,20 +109,9 @@ export default function App() {
       <Route path="/dashboard/support" element={<Private><Support /></Private>} />
       <Route path="/dashboard/api-keys" element={<Private><DeveloperKeys /></Private>} />
 
-      <Route
-        path="/dashboard/orders"
-        element={<Private><OrdersPage /></Private>}
-      />
-
-      <Route
-        path="/dashboard/otp-chat/:orderId"
-        element={<Private><OtpChatPage /></Private>}
-      />
-      
-<Route
-  path="/dashboard/otp-orders"
-  element={<Private><OrdersPage /></Private>}
-/>
+      <Route path="/dashboard/orders" element={<Private><OrdersPage /></Private>} />
+      <Route path="/dashboard/otp-chat/:orderId" element={<Private><OtpChatPage /></Private>} />
+      <Route path="/dashboard/otp-orders" element={<Private><OrdersPage /></Private>} />
 
       <Route
         path="/services/sms-otp"
@@ -153,6 +146,24 @@ export default function App() {
       <Route path="/services/cable-tv" element={<Service name="cable-tv"><BillServicePage /></Service>} />
       <Route path="/services/betting-funding" element={<Service name="betting-funding"><BillServicePage /></Service>} />
       <Route path="/services/education-pins" element={<Service name="education-pins"><BillServicePage /></Service>} />
+
+      {/* NEW MOSCAT SERVICES */}
+
+      <Route
+        path="/services/bulk-sms"
+        element={<Service name="bulk-sms"><BulkSMS /></Service>}
+      />
+
+      <Route
+        path="/services/smm"
+        element={<Service name="smm"><SMM /></Service>}
+      />
+
+      {/* Travel page remains accessible while booking is coming soon. */}
+      <Route
+        path="/services/travel-tickets"
+        element={<Private><TravelTickets /></Private>}
+      />
 
       <Route path="/admin/login" element={<AdminLogin />} />
       <Route path="/admin" element={<Admin><AdminDashboard /></Admin>} />
