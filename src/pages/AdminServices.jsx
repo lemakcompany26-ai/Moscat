@@ -5,8 +5,14 @@ import { supabase } from "../lib/supabase";
 import { services as localServices } from "../data/services";
 import AdminProviderMarkup from "../components/AdminProviderMarkup";
 
+const NEW_SERVICES = [
+  { slug: "bulk-sms", name: "Bulk SMS", category: "communications", display_order: 41 },
+  { slug: "smm", name: "SMM Panel", category: "digital-services", display_order: 8 },
+  { slug: "travel-tickets", name: "Travel & Tickets", category: "travel", display_order: 42 }
+];
+
 const blankPrice = {
-  service_slug: "sms-otp",
+  service_slug: "bulk-sms",
   item_key: "default",
   title: "",
   country_code: "",
@@ -45,27 +51,31 @@ export default function AdminServices() {
   const load = useCallback(async () => {
     setBusy(true);
     setNotice("");
-
     try {
       const [s, p, v, r] = await Promise.all([
-        supabase.from("service_catalog")
-          .select("*").order("display_order"),
-        supabase.from("service_prices")
-          .select("*").order("service_slug").order("title"),
-        supabase.from("provider_servers")
-          .select("*").order("server_key"),
-        supabase.from("provider_service_rules")
-          .select("*").order("service_slug")
+        supabase.from("service_catalog").select("*").order("display_order"),
+        supabase.from("service_prices").select("*").order("service_slug").order("title"),
+        supabase.from("provider_servers").select("*").order("server_key"),
+        supabase.from("provider_service_rules").select("*").order("service_slug")
       ]);
 
       const error = s.error || p.error || v.error || r.error;
       if (error) throw error;
 
-      setServices(
-        s.data?.length
-          ? s.data
-          : localServices.map(x => ({ ...x, is_active: true }))
-      );
+      const source = s.data?.length
+        ? s.data
+        : localServices.map(x => ({ ...x, is_active: true }));
+
+      const merged = [...source];
+      NEW_SERVICES.forEach(item => {
+        if (!merged.some(x => x.slug === item.slug)) {
+          merged.push({ ...item, is_active: true });
+        }
+      });
+
+      setServices(merged.sort((a, b) =>
+        Number(a.display_order || 999) - Number(b.display_order || 999)
+      ));
       setPrices(p.data || []);
       setServers(v.data || []);
       setRules(r.data || []);
@@ -76,15 +86,12 @@ export default function AdminServices() {
     }
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useEffect(() => { load(); }, [load]);
 
   async function savePrice(e) {
     e.preventDefault();
     setBusy(true);
     setNotice("");
-
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw Error("Please sign in again.");
@@ -118,15 +125,13 @@ export default function AdminServices() {
 
   async function saveRule(e) {
     e.preventDefault();
-
     if (!rule.server_id) {
-      setNotice("Select a provider server first.");
+      setNotice("Select a server first.");
       return;
     }
 
     setBusy(true);
     setNotice("");
-
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw Error("Please sign in again.");
@@ -158,11 +163,8 @@ export default function AdminServices() {
     }
   }
 
-  // Global service visibility is changed through the admin Edge Function.
-  // Do not update service_catalog directly from the browser.
   async function toggleService(item) {
     if (!item?.slug || busyService) return;
-
     const next = !item.is_active;
     setBusyService(item.slug);
     setNotice("");
@@ -180,49 +182,41 @@ export default function AdminServices() {
       );
 
       if (error) throw error;
-      if (!data?.success) {
-        throw new Error(data?.message || "Global service update failed.");
-      }
+      if (!data?.success) throw Error(data?.message || "Service update failed.");
 
       const saved = data.details?.is_active;
-      if (typeof saved !== "boolean" || saved !== next) {
-        throw new Error("The backend did not confirm the requested service status. Refresh and check again.");
+      if (saved !== next) {
+        throw Error("The backend did not confirm the requested service status.");
       }
 
-      setServices(old =>
-        old.map(service =>
-          service.slug === item.slug
-            ? { ...service, is_active: saved }
-            : service
-        )
-      );
-
+      setServices(old => old.map(service =>
+        service.slug === item.slug
+          ? { ...service, is_active: saved }
+          : service
+      ));
       setNotice(`${item.name} is now ${saved ? "enabled" : "disabled"} globally.`);
       await load();
     } catch (error) {
-      setNotice("Could not update global service visibility: " + (error.message || "Unknown error"));
+      setNotice("Could not update service: " + (error.message || "Unknown error"));
     } finally {
       setBusyService("");
     }
   }
 
   async function togglePrice(item) {
+    setBusy(true);
     const { error } = await supabase.from("service_prices")
-      .update({ is_active: !item.is_active })
-      .eq("id", item.id);
-
+      .update({ is_active: !item.is_active }).eq("id", item.id);
     setNotice(error ? error.message : "Price status updated.");
-    if (!error) load();
+    setBusy(false);
+    if (!error) await load();
   }
 
   async function removePrice(id) {
     if (!window.confirm("Delete this price record?")) return;
-
-    const { error } = await supabase.from("service_prices")
-      .delete().eq("id", id);
-
+    const { error } = await supabase.from("service_prices").delete().eq("id", id);
     setNotice(error ? error.message : "Price record deleted.");
-    if (!error) load();
+    if (!error) await load();
   }
 
   function editExistingPrice(item) {
@@ -246,27 +240,22 @@ export default function AdminServices() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  const serviceName = slug =>
+    services.find(s => s.slug === slug)?.name || slug;
+
   return (
     <InnerPage
-      title="Service Pricing"
-      desc="Manage provider margins, service prices and OTP rules."
+      title="Service Pricing & Controls"
+      desc="Manage service prices, OTP rules, service visibility and provider markup."
     >
       <div className="ma-pricing">
         <div className="ma-pricing-tabs">
           <button type="button" className={tab === "prices" ? "active" : ""}
-            onClick={() => setTab("prices")}>
-            All service prices
-          </button>
-
+            onClick={() => setTab("prices")}>All service prices</button>
           <button type="button" className={tab === "otp" ? "active" : ""}
-            onClick={() => setTab("otp")}>
-            OTP country pricing
-          </button>
-
+            onClick={() => setTab("otp")}>OTP country pricing</button>
           <button type="button" className={tab === "catalog" ? "active" : ""}
-            onClick={() => setTab("catalog")}>
-            Service controls
-          </button>
+            onClick={() => setTab("catalog")}>Service controls</button>
         </div>
 
         <div className="ma-pricing-toolbar">
@@ -280,40 +269,36 @@ export default function AdminServices() {
         {tab === "prices" && <>
           <section className="mos-content-card">
             <h2>{editPrice ? "Edit selling price" : "Add service price"}</h2>
-
             <form className="ma-price-form" onSubmit={savePrice}>
               <label>Service
                 <select value={price.service_slug}
                   onChange={e => setPrice({ ...price, service_slug: e.target.value })}>
-                  {services.map(s => (
-                    <option key={s.slug} value={s.slug}>{s.name}</option>
-                  ))}
+                  {services.map(s => <option key={s.slug} value={s.slug}>{s.name}</option>)}
                 </select>
               </label>
 
               <label>Item key
                 <input required value={price.item_key}
                   onChange={e => setPrice({ ...price, item_key: e.target.value })}
-                  placeholder="e.g. whatsapp-us" />
+                  placeholder="e.g. default or whatsapp-us" />
               </label>
 
               <label>Display name
                 <input required value={price.title}
                   onChange={e => setPrice({ ...price, title: e.target.value })}
-                  placeholder="e.g. WhatsApp USA" />
+                  placeholder="Customer-facing price label" />
               </label>
 
               <label>Country code
                 <input maxLength="2" value={price.country_code}
                   onChange={e => setPrice({ ...price, country_code: e.target.value.toUpperCase() })}
-                  placeholder="US or blank for all" />
+                  placeholder="US, NG or blank" />
               </label>
 
               <label>Currency
                 <select value={price.currency}
                   onChange={e => setPrice({ ...price, currency: e.target.value })}>
-                  <option>NGN</option>
-                  <option>USD</option>
+                  <option>NGN</option><option>USD</option>
                 </select>
               </label>
 
@@ -333,7 +318,6 @@ export default function AdminServices() {
                 <button className="mos-primary-btn" disabled={busy}>
                   {editPrice ? "Update price" : "Save price"}
                 </button>
-
                 {editPrice && <button type="button" className="mos-secondary-btn"
                   onClick={() => { setEditPrice(null); setPrice(blankPrice); }}>
                   Cancel edit
@@ -344,21 +328,16 @@ export default function AdminServices() {
 
           <section className="mos-content-card">
             <h2>Configured prices <span className="ma-count">{prices.length}</span></h2>
-
             {!prices.length ? <p>No custom service prices have been added yet.</p> :
               prices.map(item => (
                 <article className="ma-price-row" key={item.id}>
                   <div>
                     <b>{item.title}</b>
-                    <small>{item.service_slug} · {item.item_key} · {item.country_code || "All countries"}</small>
+                    <small>{serviceName(item.service_slug)} · {item.item_key} · {item.country_code || "All countries"}</small>
                   </div>
-
-                  <strong>
-                    {item.currency === "NGN"
-                      ? money(item.selling_price)
-                      : `${item.currency} ${Number(item.selling_price).toLocaleString()}`}
-                  </strong>
-
+                  <strong>{item.currency === "NGN"
+                    ? money(item.selling_price)
+                    : `${item.currency} ${Number(item.selling_price).toLocaleString()}`}</strong>
                   <div className="ma-row-actions">
                     <button type="button" onClick={() => editExistingPrice(item)}>Edit</button>
                     <button type="button" onClick={() => togglePrice(item)}>
@@ -375,16 +354,15 @@ export default function AdminServices() {
         {tab === "otp" && <>
           <section className="mos-content-card">
             <h2>{editRule ? "Edit OTP pricing rule" : "Add OTP server price rule"}</h2>
-            <p className="mc-muted">Configure customer prices for a server, country and platform.</p>
-
+            <p className="mc-muted">Set customer prices for a server, country and platform.</p>
             <form className="ma-price-form" onSubmit={saveRule}>
               <label>Server
                 <select required value={rule.server_id}
                   onChange={e => setRule({ ...rule, server_id: e.target.value })}>
                   <option value="">Choose server</option>
-                  {servers.map(s => (
-                    <option key={s.id} value={s.id}>{s.display_name} · {s.country_scope}</option>
-                  ))}
+                  {servers.map(s => <option key={s.id} value={s.id}>
+                    {s.display_name} · {s.country_scope}
+                  </option>)}
                 </select>
               </label>
 
@@ -424,8 +402,7 @@ export default function AdminServices() {
               <label>Currency
                 <select value={rule.currency}
                   onChange={e => setRule({ ...rule, currency: e.target.value })}>
-                  <option>NGN</option>
-                  <option>USD</option>
+                  <option>NGN</option><option>USD</option>
                 </select>
               </label>
 
@@ -439,7 +416,6 @@ export default function AdminServices() {
                 <button className="mos-primary-btn" disabled={busy}>
                   {editRule ? "Update rule" : "Save OTP rule"}
                 </button>
-
                 {editRule && <button type="button" className="mos-secondary-btn"
                   onClick={() => { setEditRule(null); setRule(blankRule); }}>
                   Cancel
@@ -450,26 +426,23 @@ export default function AdminServices() {
 
           <section className="mos-content-card">
             <h2>OTP pricing rules</h2>
-
             {!rules.length ? <p>No OTP pricing rules configured.</p> :
               rules.map(item => (
                 <article className="ma-price-row" key={item.id}>
                   <div>
                     <b>{item.platform_key || "All platforms"} · {item.country_code || "All countries"}</b>
                     <small>
-                      {item.service_slug} · {servers.find(s => s.id === item.server_id)?.display_name || "Server"} · {item.reservation_minutes} min
+                      {serviceName(item.service_slug)} · {servers.find(s => s.id === item.server_id)?.display_name || "Server"} · {item.reservation_minutes} min
                     </small>
                   </div>
-
                   <strong>{money(item.default_selling_price)}</strong>
-
                   <div className="ma-row-actions">
                     <button type="button" onClick={() => editExistingRule(item)}>Edit</button>
                     <button type="button" onClick={async () => {
                       const { error } = await supabase.from("provider_service_rules")
                         .update({ is_active: !item.is_active }).eq("id", item.id);
                       setNotice(error ? error.message : "Rule updated.");
-                      if (!error) load();
+                      if (!error) await load();
                     }}>
                       {item.is_active ? "Disable" : "Enable"}
                     </button>
@@ -482,38 +455,33 @@ export default function AdminServices() {
 
         {tab === "catalog" && <section className="mos-content-card">
           <h2>Customer service visibility</h2>
-
+          <p className="mc-muted">Enable or hide each service across MOSCAT.</p>
           {services.map(s => {
             const pending = busyService === s.slug;
-
+            const isNew = NEW_SERVICES.some(x => x.slug === s.slug);
             return (
               <article className="ma-price-row" key={s.slug}>
                 <div>
                   <b>{s.name}</b>
-                  <small>{s.category} · {s.slug}</small>
+                  <small>{s.category} · {s.slug}{isNew ? " · New service" : ""}</small>
                 </div>
-
                 <span className={s.is_active ? "promo-on" : "promo-off"}>
                   {s.is_active ? "ACTIVE" : "HIDDEN"}
                 </span>
-
-                <button type="button"
-                  disabled={!!busyService}
+                <button type="button" disabled={!!busyService}
                   onClick={() => toggleService(s)}>
                   {pending ? "Saving…" : s.is_active ? "Hide service" : "Show service"}
                 </button>
               </article>
             );
           })}
-
           <p className="mc-muted">
-            These controls apply globally. To change access for one customer only,
-            open Admin Customers and use that customer's Services tab.
+            Global controls affect all customers. Individual customer access is managed in Admin Customers.
           </p>
         </section>}
-      </div>
 
-      <AdminProviderMarkup />
+        <AdminProviderMarkup />
+      </div>
     </InnerPage>
   );
 }
