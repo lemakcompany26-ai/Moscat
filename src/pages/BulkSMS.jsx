@@ -369,7 +369,7 @@ export default function BulkSMS() {
         </section>}
 
         {notice&&<div style={{...panel,padding:12,borderColor:isError?"#be4565":"#16865a",color:isError?"#fda4af":"#86efac",fontSize:12}}>
-          {isError?<AlertCircle size={16} style={{verticalAlign:"middle",marginRight:7}}/>:<CheckCircle2 size={16} style={{verticalAlign:"middle",marginRight:7}/>}
+          {isError?<AlertCircle size={16} style={{verticalAlign:"middle",marginRight:7}}/>:<CheckCircle2 size={16} style={{verticalAlign:"middle",marginRight:7}}/>}
           {notice}
         </div>}
 
