@@ -1,5 +1,5 @@
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Mail, Search, RefreshCw, CheckCircle2,
@@ -72,6 +72,7 @@ export default function EmailOtp() {
 
   const [platform, setPlatform] = useState("");
   const [custom, setCustom] = useState("");
+  const [resolvedSite, setResolvedSite] = useState("");
   const [search, setSearch] = useState("");
   const [listingSearch, setListingSearch] = useState("");
   const [domains, setDomains] = useState([]);
@@ -82,6 +83,9 @@ export default function EmailOtp() {
   const [buying, setBuying] = useState(false);
   const [notice, setNotice] = useState("");
   const [bad, setBad] = useState(false);
+
+  // Prevent an older request from replacing a newer platform selection.
+  const requestSequence = useRef(0);
 
   const chosen = custom.trim() || platform;
 
@@ -108,38 +112,71 @@ export default function EmailOtp() {
   const items = filtered.slice((listPage - 1) * PAGE, listPage * PAGE);
   const selectedPrice = selected ? price(selected) : null;
 
+  // Automatically load live listings as soon as a platform card is selected.
   function choose(value) {
     setPlatform(value);
     setCustom("");
+    setResolvedSite("");
     setDomains([]);
     setSelected(null);
     setListPage(1);
     setListingSearch("");
     notify("");
+
+    void loadListings(value);
   }
 
-  async function loadListings() {
-    const site = chosen.trim();
-    if (!site || loading) return;
+  async function loadListings(requestedSite = chosen.trim()) {
+    const site = String(requestedSite || "").trim();
+    if (!site) return;
+
+    const requestId = ++requestSequence.current;
 
     setLoading(true);
     setDomains([]);
     setSelected(null);
+    setResolvedSite("");
     setListPage(1);
     notify("");
 
     try {
+      // The backend resolves display names to the real provider site identifier.
       const d = await otpCatalog("server_1", "email-otp", { site });
-      const rows = otpRows(d.domains || d.products || d.items || d.data || d);
+
+      if (requestId !== requestSequence.current) return;
+
+      const actualSite = String(
+        d.selected_platform ||
+        d.resolved_site ||
+        d.site ||
+        site
+      ).trim();
+
+      const rows = otpRows(
+        d.domains ||
+        d.products ||
+        d.items ||
+        d.data ||
+        d
+      );
+
+      setResolvedSite(actualSite);
       setDomains(rows);
 
       if (!rows.length) {
         notify("No live email listings are available for this platform right now.");
       }
     } catch (e) {
-      notify(e?.message || "Could not load email listings.", true);
+      if (requestId !== requestSequence.current) return;
+
+      notify(
+        e?.message || "Could not load email listings. Please try again.",
+        true
+      );
     } finally {
-      setLoading(false);
+      if (requestId === requestSequence.current) {
+        setLoading(false);
+      }
     }
   }
 
@@ -148,15 +185,23 @@ export default function EmailOtp() {
 
     const domain = typeof selected === "string"
       ? selected
-      : selected.domain || selected.email ||
-        selected.email_address || selected.address || selected.name;
+      : selected.domain ||
+        selected.email ||
+        selected.email_address ||
+        selected.address ||
+        selected.name;
 
     if (!domain || selectedPrice === null) {
-      notify("This listing has no valid email address or selling price. Refresh the listings.", true);
+      notify(
+        "This listing has no valid email address or selling price. Refresh the listings.",
+        true
+      );
       return;
     }
 
-    if (!chosen.trim()) {
+    const site = resolvedSite || chosen.trim();
+
+    if (!site) {
       notify("Choose a platform first.", true);
       return;
     }
@@ -169,19 +214,29 @@ export default function EmailOtp() {
         server_key: "server_1",
         service_type: "email-otp",
         request_key: newOtpRequestKey(),
-        site: chosen.trim(),
-        platform_key: chosen.trim(),
-        service_name: chosen.trim(),
+
+        // Send the resolved real site, not just the visible card label.
+        site,
+        platform_key: site,
+        service_name: site,
+
+        // Send the selected live email domain.
         domain
       });
 
       if (result.order_id) {
         navigate(`/dashboard/otp-chat/${encodeURIComponent(result.order_id)}`);
       } else {
-        notify(result.message || "Order was not confirmed. Check your orders.", true);
+        notify(
+          result.message || "Order was not confirmed. Check your orders.",
+          true
+        );
       }
     } catch (e) {
-      notify(e?.message || "Email purchase failed. Please refresh and try again.", true);
+      notify(
+        e?.message || "Email purchase failed. Please refresh and try again.",
+        true
+      );
     } finally {
       setBuying(false);
     }
@@ -210,10 +265,13 @@ export default function EmailOtp() {
             <input
               value={custom}
               onChange={e => {
+                requestSequence.current++;
                 setCustom(e.target.value);
                 setPlatform("");
+                setResolvedSite("");
                 setDomains([]);
                 setSelected(null);
+                notify("");
               }}
               placeholder="Enter another platform name..."
             />
@@ -223,7 +281,10 @@ export default function EmailOtp() {
             <Search size={17} />
             <input
               value={search}
-              onChange={e => { setSearch(e.target.value); setPage(1); }}
+              onChange={e => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               placeholder="Search platforms..."
             />
           </label>
@@ -243,16 +304,22 @@ export default function EmailOtp() {
           </div>
 
           {!visible.length && (
-            <div className="mc-email-empty">No platforms match your search.</div>
+            <div className="mc-email-empty">
+              No platforms match your search.
+            </div>
           )}
 
-          <Pagination page={page} total={visible.length} onChange={setPage} />
+          <Pagination
+            page={page}
+            total={visible.length}
+            onChange={setPage}
+          />
 
           <button
             type="button"
             className="mc-email-primary"
             disabled={!chosen.trim() || loading}
-            onClick={loadListings}
+            onClick={() => loadListings()}
           >
             {loading ? "Loading listings…" : "Show live email listings"}
             <ArrowRight size={17} />
@@ -265,7 +332,7 @@ export default function EmailOtp() {
             <button
               type="button"
               className="mc-email-refresh"
-              onClick={loadListings}
+              onClick={() => loadListings()}
               disabled={!chosen.trim() || loading}
             >
               <RefreshCw size={15} /> Refresh
@@ -293,7 +360,8 @@ export default function EmailOtp() {
 
           {loading && (
             <div className="mc-email-loading">
-              <Loader2 size={23} /> Checking live listings and prices…
+              <Loader2 size={23} />
+              Checking live listings and prices…
             </div>
           )}
 
@@ -308,13 +376,21 @@ export default function EmailOtp() {
                 className={`mc-email-listing ${active ? "chosen" : ""}`}
                 onClick={() => setSelected(item)}
               >
-                <span className="mc-email-listing-icon"><Mail size={19} /></span>
+                <span className="mc-email-listing-icon">
+                  <Mail size={19} />
+                </span>
+
                 <span className="mc-email-listing-main">
                   <b>{listing(item)}</b>
-                  <small>{item.status || item.availability || "Available listing"}</small>
+                  <small>
+                    {item.status || item.availability || "Available listing"}
+                  </small>
                 </span>
+
                 <span className="mc-email-listing-price">
-                  <strong>{amount !== null ? money(amount) : "Unavailable"}</strong>
+                  <strong>
+                    {amount !== null ? money(amount) : "Unavailable"}
+                  </strong>
                   {active && <CheckCircle2 size={18} />}
                 </span>
               </button>
@@ -325,27 +401,46 @@ export default function EmailOtp() {
             <div className="mc-email-empty">
               <Inbox size={27} />
               <b>No listings loaded</b>
-              <p>Select a platform and load its live email listings.</p>
+              <p>Select a platform to automatically load its live email listings.</p>
             </div>
           )}
 
           {!loading && domains.length > 0 && !filtered.length && (
-            <div className="mc-email-empty">No listings match your search.</div>
+            <div className="mc-email-empty">
+              No listings match your search.
+            </div>
           )}
 
           {!loading && (
-            <Pagination page={listPage} total={filtered.length} onChange={setListPage} />
+            <Pagination
+              page={listPage}
+              total={filtered.length}
+              onChange={setListPage}
+            />
           )}
         </section>
 
         {selected && (
           <section className="mc-email-panel mc-email-confirm">
             <h3>CONFIRM EMAIL PURCHASE</h3>
-            <p><span>Platform</span><b>{chosen}</b></p>
-            <p><span>Email listing</span><b>{listing(selected)}</b></p>
+
+            <p>
+              <span>Platform</span>
+              <b>{chosen}</b>
+            </p>
+
+            <p>
+              <span>Email listing</span>
+              <b>{listing(selected)}</b>
+            </p>
+
             <p className="mc-email-total">
               <span>You pay</span>
-              <b>{selectedPrice !== null ? money(selectedPrice) : "Unavailable"}</b>
+              <b>
+                {selectedPrice !== null
+                  ? money(selectedPrice)
+                  : "Unavailable"}
+              </b>
             </p>
 
             <button
@@ -368,7 +463,9 @@ export default function EmailOtp() {
           <ShieldCheck size={21} />
           <div>
             <b>Secure email verification</b>
-            <p>Your purchased inbox and incoming messages appear in My Orders.</p>
+            <p>
+              Your purchased inbox and incoming messages appear in My Orders.
+            </p>
           </div>
         </section>
       </div>
