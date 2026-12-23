@@ -19,7 +19,12 @@ const KNOWN_SERVICES = [
   "developer-api",
   "whatsapp-numbers",
   "telegram-numbers",
-  "google-numbers"
+  "google-numbers",
+
+  // New MOSCAT services
+  "bulk-sms",
+  "smm",
+  "travel-tickets"
 ];
 
 const BILL_SERVICES = [
@@ -37,9 +42,13 @@ export function useServiceAccess() {
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
+    setLoading(true);
+
     try {
-      const { data: { user }, error: authError } =
-        await supabase.auth.getUser();
+      const {
+        data: { user },
+        error: authError
+      } = await supabase.auth.getUser();
 
       if (authError) throw authError;
 
@@ -63,8 +72,6 @@ export function useServiceAccess() {
       if (catalogueResult.error) throw catalogueResult.error;
       if (personalResult.error) throw personalResult.error;
 
-      // The customer catalogue policy only returns globally active rows.
-      // Therefore, absent known services must remain disabled.
       const next = Object.fromEntries(
         KNOWN_SERVICES.map(slug => [slug, false])
       );
@@ -73,18 +80,17 @@ export function useServiceAccess() {
         next[item.slug] = item.is_active === true;
       }
 
-      // Individual customer restrictions override global availability.
+      // Individual user restrictions override global availability.
       for (const item of personalResult.data || []) {
         if (item.is_enabled === false) {
           next[item.service_slug] = false;
-        } else if (item.is_enabled === true) {
-          next[item.service_slug] = next[item.service_slug] === true;
         }
       }
 
-      // Bills is a parent page, not a catalogue service.
-      // It is available when at least one bill product is available.
-      next.bills = BILL_SERVICES.some(slug => next[slug] === true);
+      // Bills is available when at least one bill service is enabled.
+      next.bills = BILL_SERVICES.some(
+        slug => next[slug] === true
+      );
 
       setAccess(next);
       setError("");
@@ -92,7 +98,7 @@ export function useServiceAccess() {
       console.error("MOSCAT service access error:", e);
       setError(e.message || "Could not verify service permissions.");
 
-      // Fail closed: never allow purchases when permissions cannot be checked.
+      // Fail closed if access cannot be verified.
       setAccess(
         Object.fromEntries([
           ...KNOWN_SERVICES.map(slug => [slug, false]),
@@ -130,8 +136,11 @@ export function useServiceAccess() {
       .subscribe();
 
     const onFocus = () => load();
+
     const onVisible = () => {
-      if (document.visibilityState === "visible") load();
+      if (document.visibilityState === "visible") {
+        load();
+      }
     };
 
     window.addEventListener("focus", onFocus);
