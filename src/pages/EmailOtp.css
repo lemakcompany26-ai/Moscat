@@ -382,3 +382,17 @@
     font-size: 10px;
   }
 }
+.mc-email-platform-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 83px;
+  white-space: normal;
+}
+
+.mc-email-platform-grid button span:last-child {
+  font-size: 11px;
+  font-weight: 750;
+}
