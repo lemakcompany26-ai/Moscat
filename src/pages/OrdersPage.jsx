@@ -62,9 +62,35 @@ function groupOTP(order) {
   return null;
 }
 
+/* Extract a verification code from a saved incoming message. */
+function extractCode(value) {
+  const text = String(value || "");
+
+  const labelled = text.match(
+    /(?:otp|verification|security|login)?\s*(?:code)?\s*[:#-]\s*(\d{4,8})/i
+  );
+
+  if (labelled?.[1]) return labelled[1];
+
+  return (text.match(/(?:^|\D)(\d{4,8})(?:\D|$)/) || [])[1] || "";
+}
+
+function orderCode(order) {
+  if (order.otp_code) return String(order.otp_code);
+
+  const messages = Array.isArray(order.messages) ? order.messages : [];
+
+  for (const message of messages) {
+    const code = extractCode(message.body || message.message);
+    if (code) return code;
+  }
+
+  return "";
+}
+
 const successful = order =>
   ["received", "successful", "success", "completed"].includes(norm(order.status)) ||
-  Boolean(order.otp_code);
+  Boolean(orderCode(order));
 
 const ongoing = order =>
   ["waiting", "active", "pending", "processing", "confirmation-pending"]
@@ -74,6 +100,7 @@ function statusText(order) {
   if (successful(order)) return "Successful";
 
   const status = norm(order.status);
+
   return ({
     waiting: "Ongoing",
     active: "Ongoing",
@@ -107,6 +134,7 @@ async function invokeHistory(functionName, body) {
 
   if (error) {
     let message = error.message || "History request failed.";
+
     try {
       const response = error.context;
       if (response && typeof response.json === "function") {
@@ -114,6 +142,7 @@ async function invokeHistory(functionName, body) {
         message = details.error || details.message || message;
       }
     } catch {}
+
     throw new Error(message);
   }
 
@@ -125,23 +154,26 @@ async function invokeHistory(functionName, body) {
 }
 
 function OTPCard({ order, onOpen }) {
-  const code = order.otp_code || "";
-  const address =
-    order.phone_number || order.email_address || "Address pending";
+  const [expanded, setExpanded] = useState(false);
+
+  const messages = Array.isArray(order.messages) ? order.messages : [];
+  const code = orderCode(order);
+  const address = order.phone_number || order.email_address || "Address pending";
   const done = successful(order);
   const active = ongoing(order);
+
   const expiry =
     order.session_expires_at ||
     order.otp_expires_at ||
     order.expires_at;
 
-  async function copyCode() {
+  async function copyText(value) {
+    if (!value) return;
+
     try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(String(code));
-      }
+      await navigator.clipboard.writeText(String(value));
     } catch {
-      // Clipboard access may be blocked by the device.
+      window.prompt("Copy this value:", String(value));
     }
   }
 
@@ -190,7 +222,8 @@ function OTPCard({ order, onOpen }) {
             <small>RECEIVED CODE</small>
             <strong>{code}</strong>
           </div>
-          <button type="button" onClick={copyCode}>
+
+          <button type="button" onClick={() => copyText(code)}>
             <Copy size={15} /> Copy
           </button>
         </div>
@@ -199,24 +232,123 @@ function OTPCard({ order, onOpen }) {
       {done && !code && (
         <div className="mos-order-success-note">
           <CheckCircle2 size={17} />
-          Verification received.
+          Verification received. Open the order to view its messages.
         </div>
       )}
 
-      {active && (
-        <button
-          type="button"
-          className="mos-order-open"
-          onClick={() => onOpen(order)}
-        >
-          <span><MessageSquare size={15} /> Resume live chat</span>
-          <ChevronRight size={17} />
-        </button>
+      <button
+        type="button"
+        className="mos-order-open"
+        onClick={() => setExpanded(value => !value)}
+      >
+        <span>
+          <Inbox size={15} />
+          {expanded ? "Hide number details" : "View number & messages"}
+        </span>
+
+        <ChevronRight
+          size={17}
+          style={{
+            transform: expanded ? "rotate(90deg)" : "none",
+            transition: "transform .2s"
+          }}
+        />
+      </button>
+
+      {expanded && (
+        <div style={{
+          marginTop: 10,
+          padding: 12,
+          borderRadius: 11,
+          background: "#100c1c",
+          border: "1px solid #493568"
+        }}>
+          <div className="mos-order-meta">
+            <span>Purchased address</span>
+            <b style={{ overflowWrap: "anywhere" }}>{address}</b>
+          </div>
+
+          {code && (
+            <div className="mos-order-code">
+              <div>
+                <small>VERIFICATION CODE</small>
+                <strong>{code}</strong>
+              </div>
+
+              <button type="button" onClick={() => copyText(code)}>
+                <Copy size={15} /> Copy
+              </button>
+            </div>
+          )}
+
+          {messages.length ? (
+            <>
+              <b style={{
+                display: "block",
+                marginTop: 13,
+                fontSize: 11,
+                color: "#d8b4fe"
+              }}>
+                Incoming messages ({messages.length})
+              </b>
+
+              {messages.map((message, index) => (
+                <div
+                  key={message.id || index}
+                  style={{
+                    marginTop: 9,
+                    padding: 10,
+                    borderRadius: 9,
+                    background: "#1b1428",
+                    border: "1px solid #39264d"
+                  }}
+                >
+                  <small style={{ color: "#b99aff" }}>
+                    {dateText(message.created_at)}
+                  </small>
+
+                  <p style={{
+                    margin: "5px 0 0",
+                    color: "#eee8fb",
+                    fontSize: 12,
+                    lineHeight: 1.55,
+                    overflowWrap: "anywhere",
+                    whiteSpace: "pre-wrap"
+                  }}>
+                    {message.body || message.message || "Incoming message"}
+                  </p>
+                </div>
+              ))}
+            </>
+          ) : (
+            <p style={{
+              color: "#a99cbe",
+              fontSize: 11,
+              lineHeight: 1.5,
+              marginBottom: 0
+            }}>
+              No incoming message has been saved for this order yet.
+              Refresh My Orders after a new message arrives.
+            </p>
+          )}
+
+          {active && (
+            <button
+              type="button"
+              className="mos-order-open"
+              onClick={() => onOpen(order)}
+            >
+              <span><MessageSquare size={15} /> Resume live inbox</span>
+              <ChevronRight size={17} />
+            </button>
+          )}
+        </div>
       )}
 
       {!active && !done && (
         <div className="mos-order-ended-note">
-          <XCircle size={15} /> {statusText(order)}
+          <XCircle size={15} />
+          {statusText(order)}
         </div>
       )}
     </article>
@@ -230,12 +362,9 @@ function ServiceCard({ order, kind, onCheckStatus, checking }) {
   const status = norm(order.status);
 
   const ok = ["successful", "success", "completed"].includes(status);
-  const failed = [
-    "failed", "cancelled", "canceled", "refunded"
-  ].includes(status);
+  const failed = ["failed", "cancelled", "canceled", "refunded"].includes(status);
 
-  const reference =
-    order.reference || order.id || "Order reference";
+  const reference = order.reference || order.id || "Order reference";
 
   const amount =
     order.amount_ngn ??
@@ -362,15 +491,12 @@ export default function OrdersPage() {
     setError("");
 
     try {
-      const { data: auth, error: authError } =
-        await supabase.auth.getUser();
+      const { data: auth, error: authError } = await supabase.auth.getUser();
 
       if (authError) throw authError;
 
       const user = auth?.user;
-      if (!user) {
-        throw new Error("Please sign in to view your orders.");
-      }
+      if (!user) throw new Error("Please sign in to view your orders.");
 
       const results = await Promise.allSettled([
         supabase.from("otp_orders")
@@ -398,14 +524,47 @@ export default function OrdersPage() {
       );
 
       const errors = [];
-
-      // OTP and number rental history
       const otpResult = results[0];
 
       if (otpResult.status === "fulfilled" && !otpResult.value.error) {
-        (otpResult.value.data || []).forEach(order => {
+        const otpRows = otpResult.value.data || [];
+        const ids = otpRows.map(order => order.id).filter(Boolean);
+        let messageRows = [];
+
+        /*
+         * Load incoming messages for the user's own OTP orders.
+         * This also supports messages that were saved without otp_code
+         * being populated on the main order record.
+         */
+        if (ids.length) {
+          const messageResult = await supabase
+            .from("otp_order_messages")
+            .select("id,order_id,body,created_at,sender")
+            .in("order_id", ids)
+            .order("created_at", { ascending: true });
+
+          if (messageResult.error) {
+            errors.push("Some verification messages could not be loaded");
+          } else {
+            messageRows = messageResult.data || [];
+          }
+        }
+
+        const messagesByOrder = messageRows.reduce((map, message) => {
+          if (!map[message.order_id]) map[message.order_id] = [];
+          map[message.order_id].push(message);
+          return map;
+        }, {});
+
+        otpRows.forEach(order => {
           const group = groupOTP(order);
-          if (group) next[group].push(order);
+
+          if (group) {
+            next[group].push({
+              ...order,
+              messages: messagesByOrder[order.id] || []
+            });
+          }
         });
       } else {
         const reason = otpResult.status === "rejected"
@@ -415,7 +574,6 @@ export default function OrdersPage() {
         throw new Error(reason || "Could not load OTP order history.");
       }
 
-      // SMM history now comes from the authenticated Edge Function.
       const smmResult = results[1];
 
       if (smmResult.status === "fulfilled") {
@@ -424,7 +582,6 @@ export default function OrdersPage() {
         errors.push("SMM history unavailable");
       }
 
-      // Bulk SMS history
       const bulkResult = results[2];
 
       if (bulkResult.status === "fulfilled") {
@@ -433,7 +590,6 @@ export default function OrdersPage() {
         errors.push("Bulk SMS history unavailable");
       }
 
-      // Travel and tickets history
       const travelResult = results[3];
 
       if (travelResult.status === "fulfilled") {
@@ -444,9 +600,7 @@ export default function OrdersPage() {
 
       setGroups(next);
 
-      if (errors.length) {
-        setError(errors.join(" · "));
-      }
+      if (errors.length) setError(errors.join(" · "));
     } catch (e) {
       setError(e?.message || "Could not load your orders.");
     } finally {
@@ -463,6 +617,11 @@ export default function OrdersPage() {
         event: "*",
         schema: "public",
         table: "otp_orders"
+      }, () => load(true))
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "otp_order_messages"
       }, () => load(true))
       .on("postgres_changes", {
         event: "*",
@@ -498,9 +657,7 @@ export default function OrdersPage() {
 
   function openOrder(order) {
     if (ongoing(order)) {
-      navigate(
-        `/dashboard/otp-chat/${encodeURIComponent(order.id)}`
-      );
+      navigate(`/dashboard/otp-chat/${encodeURIComponent(order.id)}`);
     }
   }
 
