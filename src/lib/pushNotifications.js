@@ -1,133 +1,114 @@
 import { supabase } from "./supabase";
 
-const PUSH_SUBSCRIBE_ENDPOINT = "/api/push/subscribe";
-
-const getVapidPublicKey = () =>
-  String(import.meta.env.VITE_VAPID_PUBLIC_KEY || "").trim();
-
-const urlBase64ToUint8Array = value => {
-  const padding = "=".repeat((4 - (value.length % 4)) % 4);
-  const base64 = `${value}${padding}`.replace(/-/g, "+").replace(/_/g, "/");
+function base64UrlToUint8Array(value) {
+  const padding = "=".repeat((4 - value.length % 4) % 4);
+  const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
   const raw = window.atob(base64);
-  const output = new Uint8Array(raw.length);
-
-  for (let index = 0; index < raw.length; index += 1) {
-    output[index] = raw.charCodeAt(index);
-  }
-
-  return output;
-};
-
-export async function registerOtpServiceWorker() {
-  if (!("serviceWorker" in navigator)) {
-    throw new Error("This browser does not support service-worker notifications.");
-  }
-
-  if (!window.isSecureContext) {
-    throw new Error("Push notifications require HTTPS.");
-  }
-
-  return navigator.serviceWorker.register("/sw.js", { scope: "/" });
+  return Uint8Array.from([...raw].map(char => char.charCodeAt(0)));
 }
 
-export async function enableOtpPush({ orderId, sessionUrl } = {}) {
-  if (!("Notification" in window)) {
-    throw new Error("This browser does not support notifications.");
+export function isPushSupported() {
+  return (
+    typeof window !== "undefined" &&
+    "Notification" in window &&
+    "serviceWorker" in navigator &&
+    "PushManager" in window
+  );
+}
+
+export async function getMoscatPushState() {
+  if (!isPushSupported()) {
+    return { supported: false, enabled: false, permission: "unsupported" };
   }
 
-  const { data: sessionData, error: sessionError } =
-    await supabase.auth.getSession();
+  const registration = await navigator.serviceWorker.getRegistration("/");
+  const subscription = registration
+    ? await registration.pushManager.getSubscription()
+    : null;
 
-  if (sessionError) throw sessionError;
+  return {
+    supported: true,
+    enabled: Boolean(subscription),
+    permission: Notification.permission
+  };
+}
 
-  const accessToken = sessionData?.session?.access_token;
-
-  if (!accessToken) {
-    throw new Error("Please sign in again before enabling notifications.");
+export async function enableMoscatPush() {
+  if (!isPushSupported()) {
+    throw new Error("This browser does not support push notifications.");
   }
 
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  if (!authData?.user) throw new Error("Please sign in to enable notifications.");
+
+  // Permission is requested only after the user taps Enable.
   const permission = await Notification.requestPermission();
-
   if (permission !== "granted") {
-    throw new Error("Notification permission was not granted. Check your browser settings.");
+    throw new Error("Allow notifications in your browser settings, then try again.");
   }
 
-  const publicKey = getVapidPublicKey();
-
-  if (!publicKey) {
-    throw new Error("Push setup is incomplete: VITE_VAPID_PUBLIC_KEY is not configured.");
-  }
-
-  const registration = await registerOtpServiceWorker();
-
-  const subscription =
-    (await registration.pushManager.getSubscription()) ||
-    (await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(publicKey)
-    }));
-
-  const response = await fetch(PUSH_SUBSCRIBE_ENDPOINT, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${accessToken}`
-    },
-    credentials: "same-origin",
-    body: JSON.stringify({
-      subscription: subscription.toJSON(),
-      orderId: orderId || null,
-      sessionUrl: sessionUrl || window.location.pathname
-    })
+  const registration = await navigator.serviceWorker.register("/sw.js", {
+    scope: "/"
   });
 
-  const result = await response.json().catch(() => ({}));
+  await navigator.serviceWorker.ready;
 
-  if (!response.ok || result.success !== true) {
-    throw new Error(result.message || "The notification subscription could not be saved.");
-  }
+  let subscription = await registration.pushManager.getSubscription();
 
-  return subscription;
-}
-
-export async function notifyOtpMessage({ title, body, url } = {}) {
-  if (!("Notification" in window) || Notification.permission !== "granted") {
-    return false;
-  }
-
-  const targetUrl = url || window.location.pathname;
-
-  try {
-    if ("serviceWorker" in navigator) {
-      const registration = await navigator.serviceWorker.getRegistration("/");
-
-      if (registration?.active) {
-        await registration.showNotification(title || "New MOSCAT message", {
-          body: body || "A new verification message has arrived.",
-          icon: "/favicon.ico",
-          badge: "/favicon.ico",
-          tag: `moscat-otp-${Date.now()}`,
-          renotify: false,
-          data: { url: targetUrl }
-        });
-        return true;
-      }
-    }
-
-    const notification = new Notification(title || "New MOSCAT message", {
-      body: body || "A new verification message has arrived.",
-      icon: "/favicon.ico",
-      tag: `moscat-otp-${Date.now()}`
+  if (!subscription) {
+    const { data, error } = await supabase.functions.invoke("moscat-push", {
+      body: { action: "public-key" }
     });
 
-    notification.onclick = () => {
-      window.focus();
-      window.location.assign(targetUrl);
-      notification.close();
-    };
+    if (error) throw error;
+    if (!data?.configured || !data?.public_key) {
+      throw new Error("MOSCAT push delivery is not configured on the server.");
+    }
 
-    return true;
-  } catch {
-    return false;
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: base64UrlToUint8Array(data.public_key)
+    });
   }
+
+  const { data, error } = await supabase.functions.invoke("moscat-push", {
+    body: {
+      action: "subscribe",
+      subscription: subscription.toJSON()
+    }
+  });
+
+  if (error || !data?.success) {
+    throw error || new Error(data?.message || "Could not register this device.");
+  }
+
+  return { enabled: true };
+}
+
+export async function disableMoscatPush() {
+  if (!isPushSupported()) {
+    throw new Error("This browser does not support push notifications.");
+  }
+
+  const registration = await navigator.serviceWorker.getRegistration("/");
+  const subscription = registration
+    ? await registration.pushManager.getSubscription()
+    : null;
+
+  if (!subscription) return { enabled: false };
+
+  const { data, error } = await supabase.functions.invoke("moscat-push", {
+    body: {
+      action: "unsubscribe",
+      endpoint: subscription.endpoint
+    }
+  });
+
+  if (error || !data?.success) {
+    throw error || new Error(data?.message || "Could not disable push notifications.");
+  }
+
+  await subscription.unsubscribe();
+  return { enabled: false };
 }
