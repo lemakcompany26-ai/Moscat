@@ -10,6 +10,7 @@ import {
 import { supabase } from "../lib/supabase";
 import { moscatAvatar } from "../lib/avatar";
 import InnerPage from "../components/InnerPage";
+import PushNotificationSettings from "../components/PushNotificationSettings";
 
 export default function Profile() {
   const [user, setUser] = useState(null);
@@ -215,30 +216,35 @@ export default function Profile() {
           </Link>
 
           <section className="mos-settings-group">
-            <h3>ACCOUNT SETTINGS</h3>
-            {item(
-              Bell,
-              "Notifications",
-              "Account, wallet and service alerts",
-              "/dashboard/notifications"
-            )}
-            <a href="#mos-security" className="mos-settings-row">
-              <span className="mos-settings-icon"><Shield size={21} /></span>
-              <span className="mos-settings-copy">
-                <b>Security</b>
-                <small>Password and passkey sign-in</small>
-              </span>
-              <ChevronRight size={21} />
-            </a>
-            <a href="#mos-country" className="mos-settings-row">
-              <span className="mos-settings-icon"><Globe size={21} /></span>
-              <span className="mos-settings-copy">
-                <b>Country & Currency</b>
-                <small>Market and payment preferences</small>
-              </span>
-              <ChevronRight size={21} />
-            </a>
-          </section>
+  <h3>ACCOUNT SETTINGS</h3>
+
+  {item(
+    Bell,
+    "Notifications",
+    "Account, wallet and service alerts",
+    "/dashboard/notifications"
+  )}
+
+  <PushNotificationSettings />
+
+  <a href="#mos-security" className="mos-settings-row">
+    <span className="mos-settings-icon"><Shield size={21} /></span>
+    <span className="mos-settings-copy">
+      <b>Security</b>
+      <small>Password and passkey sign-in</small>
+    </span>
+    <ChevronRight size={21} />
+  </a>
+
+  <a href="#mos-country" className="mos-settings-row">
+    <span className="mos-settings-icon"><Globe size={21} /></span>
+    <span className="mos-settings-copy">
+      <b>Country & Currency</b>
+      <small>Market and payment preferences</small>
+    </span>
+    <ChevronRight size={21} />
+  </a>
+</section>
 
           <form
             id="mos-personal"
