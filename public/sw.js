@@ -14,8 +14,8 @@ self.addEventListener("push", event => {
       body: event.data?.text() || "A new MOSCAT update is available."
     };
   }
-icon: "/moscat-notification.png",
-badge: "/moscat-notification.png",
+icon: "/IMG_20261224_101430.png",
+badge: "/IMG_20261224_101430.png",
 
   event.waitUntil(
     self.registration.showNotification(
