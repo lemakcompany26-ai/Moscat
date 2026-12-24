@@ -818,3 +818,711 @@
   font-weight: 950;
   letter-spacing: 3px;
 }
+.mos-otp-chat-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+  color: #f8f5ff;
+  background:
+    radial-gradient(ellipse at 12% 8%, rgba(47, 105, 176, .22), transparent 42%),
+    radial-gradient(ellipse at 88% 76%, rgba(120, 48, 170, .2), transparent 44%),
+    linear-gradient(145deg, #090d1d, #17132e 52%, #10152b);
+  font-family: inherit;
+}
+
+.mos-otp-chat-screen > *:not(.mos-otp-float-layer) {
+  position: relative;
+  z-index: 2;
+}
+
+.mos-otp-float-layer {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+.mos-otp-float-bubble {
+  position: absolute;
+  left: var(--float-left, 12%);
+  bottom: -70px;
+  display: grid;
+  place-items: center;
+  min-width: 42px;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid rgba(176, 157, 255, .2);
+  border-radius: 13px;
+  background: rgba(66, 53, 111, .23);
+  color: rgba(224, 215, 255, .72);
+  font-size: 18px;
+  font-weight: 800;
+  box-shadow: 0 5px 25px rgba(105, 76, 185, .1);
+  backdrop-filter: blur(5px);
+  animation: mosOtpFloat 19s linear infinite;
+  will-change: transform, opacity;
+}
+
+.bubble-a { left: 7%; animation-duration: 21s; }
+.bubble-b { left: 21%; animation-duration: 24s; animation-delay: -7s; }
+.bubble-c { left: 37%; animation-duration: 18s; animation-delay: -3s; }
+.bubble-d { left: 54%; animation-duration: 23s; animation-delay: -11s; }
+.bubble-e { left: 69%; animation-duration: 20s; animation-delay: -5s; }
+.bubble-f { left: 83%; animation-duration: 25s; animation-delay: -14s; }
+.bubble-g { left: 92%; animation-duration: 22s; animation-delay: -8s; }
+.bubble-h { left: 44%; animation-duration: 26s; animation-delay: -17s; }
+
+@keyframes mosOtpFloat {
+  0% { transform: translate3d(0, 0, 0) rotate(-5deg) scale(.82); opacity: 0; }
+  12% { opacity: .6; }
+  45% { transform: translate3d(20px, -48vh, 0) rotate(7deg) scale(1); opacity: .42; }
+  82% { opacity: .35; }
+  100% { transform: translate3d(-15px, -110vh, 0) rotate(-8deg) scale(.9); opacity: 0; }
+}
+
+.mos-otp-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 auto;
+  gap: 12px;
+  min-height: 66px;
+  padding: 10px 15px;
+  border-bottom: 1px solid rgba(173, 154, 225, .16);
+  background: rgba(12, 14, 32, .9);
+  backdrop-filter: blur(16px);
+}
+
+.mos-otp-icon-button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #393653;
+  border-radius: 13px;
+  background: #211e3b;
+  color: #f4edff;
+  cursor: pointer;
+}
+
+.mos-otp-icon-button:disabled { opacity: .55; }
+
+.mos-otp-chat-header-title {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mos-otp-header-flag {
+  display: grid;
+  place-items: center;
+  flex: 0 0 37px;
+  width: 37px;
+  height: 37px;
+  border: 1px solid rgba(255, 255, 255, .13);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, .07);
+  font-size: 23px;
+}
+
+.mos-otp-chat-header-title > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mos-otp-chat-header-title b { color: #fff; font-size: 14px; }
+.mos-otp-chat-header-title small {
+  overflow: hidden;
+  color: #a9a3c1;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mos-otp-live-dot {
+  display: inline-block;
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #36dc91;
+  box-shadow: 0 0 12px rgba(54, 220, 145, .8);
+}
+
+.mos-otp-chat-body {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 650px;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 17px 15px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #514477 transparent;
+}
+
+.mos-otp-chat-intro {
+  padding: 5px 5px 16px;
+  text-align: center;
+}
+
+.mos-otp-chat-shield {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 10px;
+  border: 1px solid rgba(130, 168, 255, .3);
+  border-radius: 16px;
+  background: linear-gradient(145deg, #253b70, #33204f);
+  color: #a8c7ff;
+  box-shadow: 0 8px 28px rgba(28, 43, 99, .3);
+}
+
+.mos-otp-chat-intro h1 {
+  margin: 0 0 7px;
+  color: #fff;
+  font-size: 21px;
+  font-weight: 850;
+}
+
+.mos-otp-chat-intro p {
+  max-width: 420px;
+  margin: 0 auto;
+  color: #b9b4cc;
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+/* Card 1: emerald / teal country card */
+.mos-otp-country-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 11px;
+  padding: 13px 14px;
+  border: 1px solid rgba(54, 220, 145, .35);
+  border-radius: 16px;
+  background: linear-gradient(120deg, rgba(20, 66, 58, .95), rgba(30, 38, 61, .98));
+  box-shadow: 0 8px 25px rgba(0, 0, 0, .16), inset 0 1px rgba(255, 255, 255, .04);
+}
+
+.mos-otp-country-flag {
+  display: grid;
+  place-items: center;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  border: 1px solid rgba(255, 255, 255, .13);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, .08);
+  font-size: 29px;
+  line-height: 1;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, .25));
+}
+
+.mos-otp-country-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mos-otp-country-content small {
+  color: #8be9bc;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+
+.mos-otp-country-content strong { color: #fff; font-size: 14px; font-weight: 900; }
+.mos-otp-country-content span { color: #b9d9cd; font-size: 10px; }
+
+.mos-otp-country-live {
+  padding: 5px 8px;
+  border: 1px solid rgba(54, 220, 145, .3);
+  border-radius: 20px;
+  background: rgba(54, 220, 145, .12);
+  color: #68efad;
+  font-size: 8px;
+  font-weight: 950;
+  letter-spacing: .6px;
+}
+
+/* Card 2: indigo / blue international contact card */
+.mos-otp-address-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 14px;
+  border: 1px solid rgba(104, 148, 235, .35);
+  border-radius: 16px;
+  background: linear-gradient(120deg, rgba(25, 45, 81, .96), rgba(37, 32, 71, .98));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .15), inset 0 1px rgba(255, 255, 255, .04);
+  cursor: pointer;
+}
+
+.mos-otp-address-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: #314d83;
+  color: #d9e7ff;
+}
+
+.mos-otp-address-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mos-otp-address-content small {
+  color: #9fb9ed;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .8px;
+}
+
+.mos-otp-address-content strong {
+  overflow-wrap: anywhere;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 850;
+}
+
+.mos-otp-address-content strong.mos-otp-international-number {
+  color: #fff;
+  font-size: 19px;
+  font-weight: 950;
+  letter-spacing: .7px;
+}
+
+.mos-otp-number-hint { color: #a9bde3; font-size: 9px; line-height: 1.4; }
+
+.mos-otp-address-card > button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  border: 1px solid #5777ad;
+  border-radius: 11px;
+  background: #2d4776;
+  color: #fff;
+  cursor: pointer;
+}
+
+.mos-otp-address-card > button:active { transform: scale(.94); background: #4266a1; }
+.mos-otp-address-card > button:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Card 3: violet / purple countdown */
+.mos-otp-countdown-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-top: 12px;
+  padding: 15px;
+  border: 1px solid rgba(126, 102, 189, .4);
+  border-radius: 16px;
+  background: linear-gradient(125deg, rgba(40, 32, 71, .97), rgba(27, 26, 57, .98));
+}
+
+.mos-otp-countdown-card > div:first-child { display: flex; flex-direction: column; gap: 7px; }
+
+.mos-otp-countdown-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #c0a9fa;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .7px;
+}
+
+.mos-otp-countdown-card strong {
+  color: #fff;
+  font-size: 29px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1.5px;
+}
+
+.mos-otp-countdown-card strong.urgent { color: #ff9b9b; }
+.mos-otp-countdown-card small { color: #aaa3c2; font-size: 10px; line-height: 1.5; }
+
+.mos-otp-countdown-ring {
+  display: grid;
+  place-items: center;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  border: 1px solid #7456ad;
+  border-radius: 50%;
+  background: #342653;
+  color: #d5baff;
+}
+
+/* Status and error feedback */
+.mos-otp-chat-notice,
+.mos-otp-chat-error {
+  margin-top: 12px;
+  padding: 11px 13px;
+  border-radius: 11px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.mos-otp-chat-notice { border: 1px solid #287b5a; background: #102f29; color: #a8f4ce; }
+.mos-otp-chat-error { border: 1px solid #8a4052; background: #351a2a; color: #ffc2d0; }
+
+/* Card 4: slate / magenta / indigo incoming feed */
+.mos-otp-messages-panel {
+  margin-top: 13px;
+  overflow: hidden;
+  border: 1px solid rgba(151, 115, 255, .32);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(25, 24, 48, .96), rgba(33, 20, 52, .96));
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .14);
+}
+
+.mos-otp-messages-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px;
+  border-bottom: 1px solid #342c4a;
+}
+
+.mos-otp-messages-heading > div { display: flex; flex-direction: column; gap: 4px; }
+.mos-otp-messages-heading b { color: #fff; font-size: 13px; }
+.mos-otp-messages-heading small { color: #a9a2bf; font-size: 10px; }
+
+.mos-otp-messages-heading > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #78e6b3;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.mos-otp-messages-heading > span.checking { color: #c7b1ff; }
+
+.mos-otp-waiting {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 30px 17px;
+  text-align: center;
+}
+
+.mos-otp-waiting-icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin-bottom: 12px;
+  border: 1px solid #514176;
+  border-radius: 18px;
+  background: #292044;
+  color: #cbb5ff;
+}
+
+.mos-otp-waiting > b { color: #fff; font-size: 13px; }
+.mos-otp-waiting > p { max-width: 290px; margin: 7px 0 0; color: #aaa3bd; font-size: 10px; line-height: 1.6; }
+
+.mos-otp-message-list { display: grid; gap: 10px; padding: 13px; }
+
+.mos-otp-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #3a3154;
+  border-radius: 12px;
+  background: rgba(33, 28, 57, .92);
+}
+
+.mos-otp-message-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 31px;
+  width: 31px;
+  height: 31px;
+  border-radius: 10px;
+  background: #34275a;
+  color: #cbb5ff;
+}
+
+.mos-otp-message > div { flex: 1; min-width: 0; }
+.mos-otp-message-top { display: flex; justify-content: space-between; gap: 8px; }
+.mos-otp-message-top b { color: #cbb5ff; font-size: 10px; }
+.mos-otp-message-top small { flex: 0 0 auto; color: #9289a9; font-size: 9px; }
+
+.mos-otp-message p {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+  color: #f5f0ff;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.mos-otp-typing-live {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 0 13px 13px;
+  padding: 13px;
+  border: 1px solid rgba(151, 115, 255, .38);
+  border-radius: 13px;
+  background: linear-gradient(110deg, rgba(70, 44, 119, .38), rgba(32, 43, 76, .55));
+  box-shadow: 0 0 18px rgba(117, 83, 218, .1);
+}
+
+.mos-otp-typing-dots { display: inline-flex; align-items: center; gap: 5px; min-width: 34px; }
+.mos-otp-typing-dots i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #b99aff;
+  box-shadow: 0 0 9px rgba(185, 154, 255, .8);
+  animation: mosOtpBoldTyping 1.05s infinite ease-in-out;
+}
+.mos-otp-typing-dots i:nth-child(2) { animation-delay: .16s; }
+.mos-otp-typing-dots i:nth-child(3) { animation-delay: .32s; }
+
+.mos-otp-typing-live strong { color: #e7d9ff; font-size: 11px; font-weight: 950; }
+.mos-otp-typing-live small { flex-basis: 100%; padding-left: 43px; color: #a99bc9; font-size: 9px; }
+
+@keyframes mosOtpBoldTyping {
+  0%, 60%, 100% { opacity: .35; transform: translateY(0) scale(.85); }
+  30% { opacity: 1; transform: translateY(-5px) scale(1.18); }
+}
+
+/* Bold, high-contrast OTP display */
+.mos-otp-success-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  margin: 12px;
+  padding: 14px;
+  border: 1px solid #4aaf7c;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #eafff2, #d4ffea);
+  color: #07824b;
+}
+
+.mos-otp-success-card > div { flex: 1; min-width: 0; }
+.mos-otp-success-card b { color: #075b38; font-size: 13px; }
+.mos-otp-success-card p { margin: 7px 0 0; color: #277452; font-size: 10px; line-height: 1.5; }
+
+.mos-otp-code-copy-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  gap: 9px;
+  margin-top: 12px;
+  padding: 17px 12px;
+  border: 2px solid #15985d;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #dffff0, #baf8d7);
+  color: #064b30;
+  cursor: pointer;
+}
+
+.mos-otp-code-copy-box:active { transform: scale(.98); }
+.mos-otp-code-copy-box strong {
+  color: #064b30;
+  font-size: 32px;
+  font-weight: 1000;
+  letter-spacing: 5px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.mos-otp-code-copy-box span,
+.mos-otp-message-code-copy span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #087448;
+  font-size: 10px;
+  font-weight: 950;
+  letter-spacing: 1px;
+}
+
+.mos-otp-message-code-copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid #29996a;
+  border-radius: 10px;
+  background: #eafff2;
+  cursor: pointer;
+}
+
+.mos-otp-message-code-copy strong { color: #064b30; font-size: 21px; font-weight: 950; letter-spacing: 3px; }
+
+.mos-otp-chat-help {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 13px 2px 2px;
+  color: #a8a0bd;
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.mos-otp-chat-help svg { flex: 0 0 auto; color: #9c85d5; }
+
+/* Push permission toggle */
+.mos-otp-push-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  margin: 13px 0 3px;
+  padding: 10px 13px;
+  border: 1px solid rgba(119, 144, 232, .35);
+  border-radius: 12px;
+  background: rgba(35, 42, 83, .75);
+  color: #dce4ff;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mos-otp-push-toggle.enabled {
+  border-color: rgba(54, 220, 145, .35);
+  background: rgba(20, 66, 58, .75);
+  color: #8cf0bd;
+}
+
+.mos-otp-push-toggle:disabled { opacity: .8; cursor: default; }
+
+/* Card 5: controls */
+.mos-otp-chat-footer {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 10px;
+  padding: 12px 15px max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(173, 154, 225, .16);
+  background: rgba(12, 14, 32, .96);
+  backdrop-filter: blur(15px);
+}
+
+.mos-otp-close-button,
+.mos-otp-cancel-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 46px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 850;
+  cursor: pointer;
+}
+
+.mos-otp-close-button {
+  flex: 1;
+  border: 1px solid #51446f;
+  background: #211b38;
+  color: #e6dcff;
+}
+
+.mos-otp-cancel-button {
+  flex: 1.2;
+  border: 1px solid #a5485d;
+  background: linear-gradient(120deg, #9b304d, #70253f);
+  color: #fff;
+}
+
+.mos-otp-cancel-button:disabled {
+  border-color: #277b59;
+  background: #15543d;
+  opacity: .9;
+  cursor: not-allowed;
+}
+
+.mos-otp-chat-loading {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 25px;
+  text-align: center;
+}
+
+.mos-otp-chat-loading b { color: #fff; font-size: 15px; }
+.mos-otp-chat-loading span { max-width: 300px; color: #aaa3c2; font-size: 11px; line-height: 1.6; }
+.mos-otp-chat-loading button {
+  margin-top: 7px;
+  padding: 11px 15px;
+  border: 1px solid #7254a6;
+  border-radius: 10px;
+  background: #30234f;
+  color: #fff;
+  font-weight: 750;
+}
+
+.mos-otp-spin { animation: mosOtpSpin .9s linear infinite; }
+@keyframes mosOtpSpin { to { transform: rotate(360deg); } }
+
+@media (max-width: 420px) {
+  .mos-otp-chat-body { padding: 14px 11px 20px; }
+  .mos-otp-chat-intro h1 { font-size: 19px; }
+  .mos-otp-countdown-card strong { font-size: 26px; }
+  .mos-otp-chat-footer { padding-right: 10px; padding-left: 10px; }
+  .mos-otp-close-button, .mos-otp-cancel-button { padding: 9px 7px; font-size: 10px; }
+  .mos-otp-country-card { padding: 11px; }
+  .mos-otp-country-content strong { font-size: 13px; }
+  .mos-otp-typing-live { gap: 7px; }
+  .mos-otp-address-content strong.mos-otp-international-number { font-size: 17px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mos-otp-float-bubble,
+  .mos-otp-typing-dots i,
+  .mos-otp-spin {
+    animation: none !important;
+  }
+  .mos-otp-float-bubble { opacity: .08; }
+}
