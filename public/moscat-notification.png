@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="mGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E879F9"/>
+      <stop offset="50%" stop-color="#C026D3"/>
+      <stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="512" height="512" rx="110" fill="#2A0A4A"/>
+
+  <!-- Big M -->
+  <path d="M55 390 L105 390 L105 140 L155 140 L256 310 L306 140 L356 140 L356 390 L306 390 L256 250 L206 390 Z" fill="url(#mGrad)"/>
+
+  <!-- Swoosh -->
+  <path d="M40 360 Q256 440 472 360" stroke="#A855F7" stroke-width="14" fill="none" stroke-linecap="round"/>
+
+  <!-- MOSCAT Text -->
+  <text x="256" y="465" font-family="Arial, sans-serif" font-size="68" font-weight="900" fill="white" text-anchor="middle" letter-spacing="6">MOSCAT</text>
+
+  <!-- Bell Circle -->
+  <circle cx="410" cy="100" r="55" fill="#581C87" stroke="white" stroke-width="3"/>
+
+  <!-- Bell -->
+  <path d="M410 72 C392 72 385 88 385 100 C385 112 378 120 372 126 L448 126 C442 120 435 112 435 100 C435 88 428 72 410 72 Z" fill="white"/>
+  <circle cx="410" cy="135" r="7" fill="white"/>
+
+  <!-- Red Badge -->
+  <circle cx="450" cy="55" r="31" fill="#DC2626" stroke="white" stroke-width="4"/>
+  <text x="450" y="66" font-family="Arial, sans-serif" font-size="38" font-weight="900" fill="white" text-anchor="middle">1</text>
+</svg>
