@@ -1,6 +1,4 @@
-self.addEventListener("install", event => {
-  self.skipWaiting();
-});
+self.addEventListener("install", () => self.skipWaiting());
 
 self.addEventListener("activate", event => {
   event.waitUntil(self.clients.claim());
@@ -13,50 +11,48 @@ self.addEventListener("push", event => {
     payload = event.data ? event.data.json() : {};
   } catch {
     payload = {
-      body: event.data
-        ? event.data.text()
-        : "A new MOSCAT update is available."
+      body: event.data?.text() || "A new MOSCAT update is available."
     };
   }
 
-  const title = payload.title || "MOSCAT notification";
-  const body = payload.body || "You have a new MOSCAT update.";
-  const targetUrl = payload.url || "/dashboard/notifications";
+  const icon = "/moscat-notification.svg";
 
   event.waitUntil(
-    self.registration.showNotification(title, {
-      body,
-      icon: payload.icon || "/favicon.ico",
-      badge: payload.badge || "/favicon.ico",
-      tag: payload.tag || "moscat-notification",
-      renotify: false,
-      data: {
-        url: targetUrl,
-        kind: payload.kind || "service",
-        otp_code: payload.otp_code || null
+    self.registration.showNotification(
+      payload.title || "MOSCAT • New update",
+      {
+        body: payload.body || "You have a new update in your MOSCAT account.",
+        icon,
+        badge: icon,
+        tag: payload.tag || "moscat-notification",
+        renotify: true,
+        vibrate: [120, 70, 120],
+        timestamp: Date.now(),
+        data: {
+          url: payload.url || "/dashboard/notifications",
+          kind: payload.kind || "service",
+          otp_code: payload.otp_code || null
+        }
       }
-    })
+    )
   );
 });
 
 self.addEventListener("notificationclick", event => {
   event.notification.close();
 
-  const rawUrl =
-    event.notification?.data?.url || "/dashboard/notifications";
-
   let targetUrl = "/dashboard/notifications";
 
   try {
-    const parsed = new URL(rawUrl, self.location.origin);
+    const parsed = new URL(
+      event.notification?.data?.url || targetUrl,
+      self.location.origin
+    );
 
     if (parsed.origin === self.location.origin) {
-      targetUrl =
-        parsed.pathname + parsed.search + parsed.hash;
+      targetUrl = parsed.pathname + parsed.search + parsed.hash;
     }
-  } catch {
-    targetUrl = "/dashboard/notifications";
-  }
+  } catch {}
 
   event.waitUntil(
     self.clients.matchAll({
