@@ -112,3 +112,57 @@ export async function disableMoscatPush() {
   await subscription.unsubscribe();
   return { enabled: false };
 }
+
+/**
+ * OTP chat compatibility wrapper.
+ * Uses the existing global device subscription.
+ */
+export async function enableOtpPush({ orderId, sessionUrl } = {}) {
+  const result = await enableMoscatPush();
+
+  return {
+    ...result,
+    orderId: orderId || null,
+    sessionUrl: sessionUrl || null
+  };
+}
+
+/**
+ * Foreground notification fallback for new OTP messages.
+ */
+export async function notifyOtpMessage({ title, body, url } = {}) {
+  if (!isPushSupported() || Notification.permission !== "granted") {
+    return false;
+  }
+
+  try {
+    const registration = await navigator.serviceWorker.getRegistration("/");
+
+    if (registration) {
+      await registration.showNotification(
+        title || "MOSCAT • New message",
+        {
+          body: body || "A new message arrived in your OTP inbox.",
+          icon: "/icons/icon-192.png",
+          badge: "/icons/icon-192.png",
+          tag: "moscat-otp-foreground",
+          data: {
+            url: url || window.location.pathname
+          }
+        }
+      );
+    } else if (document.visibilityState === "hidden") {
+      new Notification(title || "MOSCAT • New message", {
+        body: body || "A new message arrived in your OTP inbox."
+      });
+    }
+
+    return true;
+  } catch (error) {
+    console.warn(
+      "MOSCAT foreground notification fallback failed:",
+      error
+    );
+    return false;
+  }
+}
