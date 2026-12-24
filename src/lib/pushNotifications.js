@@ -1,3 +1,5 @@
+import { supabase } from "./supabase";
+
 const PUSH_SUBSCRIBE_ENDPOINT = "/api/push/subscribe";
 
 const getVapidPublicKey = () =>
@@ -33,18 +35,30 @@ export async function enableOtpPush({ orderId, sessionUrl } = {}) {
     throw new Error("This browser does not support notifications.");
   }
 
+  const { data: sessionData, error: sessionError } =
+    await supabase.auth.getSession();
+
+  if (sessionError) throw sessionError;
+
+  const accessToken = sessionData?.session?.access_token;
+
+  if (!accessToken) {
+    throw new Error("Please sign in again before enabling notifications.");
+  }
+
   const permission = await Notification.requestPermission();
 
   if (permission !== "granted") {
     throw new Error("Notification permission was not granted. Check your browser settings.");
   }
 
-  const registration = await registerOtpServiceWorker();
   const publicKey = getVapidPublicKey();
 
   if (!publicKey) {
     throw new Error("Push setup is incomplete: VITE_VAPID_PUBLIC_KEY is not configured.");
   }
+
+  const registration = await registerOtpServiceWorker();
 
   const subscription =
     (await registration.pushManager.getSubscription()) ||
@@ -55,7 +69,10 @@ export async function enableOtpPush({ orderId, sessionUrl } = {}) {
 
   const response = await fetch(PUSH_SUBSCRIBE_ENDPOINT, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`
+    },
     credentials: "same-origin",
     body: JSON.stringify({
       subscription: subscription.toJSON(),
@@ -64,14 +81,9 @@ export async function enableOtpPush({ orderId, sessionUrl } = {}) {
     })
   });
 
-  let result = {};
-  try {
-    result = await response.json();
-  } catch {
-    // The API route may not be deployed until Batch 2.
-  }
+  const result = await response.json().catch(() => ({}));
 
-  if (!response.ok || result.success === false) {
+  if (!response.ok || result.success !== true) {
     throw new Error(result.message || "The notification subscription could not be saved.");
   }
 
@@ -90,7 +102,7 @@ export async function notifyOtpMessage({ title, body, url } = {}) {
       const registration = await navigator.serviceWorker.getRegistration("/");
 
       if (registration?.active) {
-        await registration.showNotification(title || "MOSCAT OTP", {
+        await registration.showNotification(title || "New MOSCAT message", {
           body: body || "A new verification message has arrived.",
           icon: "/favicon.ico",
           badge: "/favicon.ico",
@@ -102,8 +114,7 @@ export async function notifyOtpMessage({ title, body, url } = {}) {
       }
     }
 
-    // Foreground fallback for browsers without an active service worker.
-    const notification = new Notification(title || "MOSCAT OTP", {
+    const notification = new Notification(title || "New MOSCAT message", {
       body: body || "A new verification message has arrived.",
       icon: "/favicon.ico",
       tag: `moscat-otp-${Date.now()}`
