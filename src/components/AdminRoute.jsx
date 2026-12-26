@@ -1,190 +1,267 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Navigate } from "react-router-dom";
+import { adminSupabase } from "../lib/adminSupabase";
 
-import React,{useEffect,useRef,useState} from "react";
-import {Navigate} from "react-router-dom";
-import {supabase} from "../lib/supabase";
+const ADMIN_EMAIL = "developer.mosco.dev@gmail.com";
+const EXPIRY_KEY = "moscat_admin_expires_at";
 
-const ADMIN_EMAIL="developer.mosco.dev@gmail.com";
-const EXPIRY_KEY="moscat_admin_expires_at";
-const PENDING_KEY="moscat_admin_reauth_pending";
-const SESSION_DURATION=20*60*1000;
+const SESSION_DURATION = 30 * 60 * 1000;
 
-export default function AdminRoute({children}){
- const [status,setStatus]=useState("loading");
- const [message,setMessage]=useState("");
- const checkRef=useRef(null);
+export default function AdminRoute({ children }) {
+  const [status, setStatus] = useState("loading");
+  const [message, setMessage] = useState("");
 
- useEffect(()=>{
-  let active=true;
-  let timer=null;
-  let expiring=false;
+  const checkRef = useRef(null);
 
-  const show=(next,msg="")=>{
-   if(active){
-    setStatus(next);
-    setMessage(msg);
-   }
-  };
+  useEffect(() => {
+    let active = true;
+    let expiryTimer = null;
+    let isExpiring = false;
 
-  const expire=async()=>{
-   if(expiring)return;
-   expiring=true;
-   clearTimeout(timer);
+    const show = (nextStatus, nextMessage = "") => {
+      if (!active) return;
 
-   try{
-    await supabase.auth.signOut();
+      setStatus(nextStatus);
+      setMessage(nextMessage);
+    };
 
-    sessionStorage.removeItem(EXPIRY_KEY);
-    sessionStorage.setItem(PENDING_KEY,"1");
+    const clearAdminExpiry = () => {
+      localStorage.removeItem(EXPIRY_KEY);
+    };
 
-    const {error}=await supabase.auth.signInWithOtp({
-     email:ADMIN_EMAIL,
-     options:{
-      shouldCreateUser:false,
-      emailRedirectTo:
-       window.location.origin+"/admin/login?renew=1"
-     }
+    const expireSession = async () => {
+      if (isExpiring) return;
+
+      isExpiring = true;
+      clearTimeout(expiryTimer);
+
+      clearAdminExpiry();
+
+      try {
+        // Sign out only the administrator client.
+        await adminSupabase.auth.signOut();
+
+        show(
+          "expired",
+          "Your 30-minute administrator session has expired. Please sign in again with your password and verification code."
+        );
+      } catch (error) {
+        show(
+          "login",
+          error?.message || "Your administrator session expired."
+        );
+      }
+    };
+
+    const verifyAdmin = () => {
+      if (checkRef.current) return checkRef.current;
+
+      checkRef.current = (async () => {
+        try {
+          const { data, error } =
+            await adminSupabase.auth.getSession();
+
+          if (error) throw error;
+
+          const session = data?.session;
+
+          if (!session) {
+            clearAdminExpiry();
+            show("login");
+            return;
+          }
+
+          const { data: userData, error: userError } =
+            await adminSupabase.auth.getUser(
+              session.access_token
+            );
+
+          if (userError) throw userError;
+
+          const user = userData?.user;
+
+          const authorized =
+            user?.email?.toLowerCase() === ADMIN_EMAIL &&
+            user?.app_metadata?.role === "admin";
+
+          if (!authorized) {
+            await adminSupabase.auth.signOut();
+            clearAdminExpiry();
+
+            show(
+              "login",
+              "This account is not authorized to access the administrator dashboard."
+            );
+
+            return;
+          }
+
+          const expiresAt = Number(
+            localStorage.getItem(EXPIRY_KEY) || 0
+          );
+
+          // Never create an administrator session here.
+          // Only successful password + OTP verification
+          // in AdminLogin can create the expiry marker.
+          if (!expiresAt) {
+            show(
+              "login",
+              "Please sign in through the administrator login page."
+            );
+
+            return;
+          }
+
+          if (Date.now() >= expiresAt) {
+            await expireSession();
+            return;
+          }
+
+          clearTimeout(expiryTimer);
+
+          expiryTimer = window.setTimeout(
+            expireSession,
+            expiresAt - Date.now()
+          );
+
+          show("admin");
+        } catch (error) {
+          show(
+            "error",
+            error?.message ||
+              "Could not verify administrator access."
+          );
+        }
+      })().finally(() => {
+        checkRef.current = null;
+      });
+
+      return checkRef.current;
+    };
+
+    verifyAdmin();
+
+    const {
+      data: { subscription },
+    } = adminSupabase.auth.onAuthStateChange((event) => {
+      if (
+        event === "SIGNED_IN" ||
+        event === "TOKEN_REFRESHED" ||
+        event === "USER_UPDATED"
+      ) {
+        // Run after the auth callback to avoid auth-lock issues.
+        window.setTimeout(() => {
+          if (active) verifyAdmin();
+        }, 0);
+      }
+
+      if (event === "SIGNED_OUT" && !isExpiring) {
+        clearAdminExpiry();
+        show("login");
+      }
     });
 
-    if(error)throw error;
+    return () => {
+      active = false;
 
-    show("expired",
-     "Your 20-minute admin session expired. A secure sign-in link was sent to "+
-     ADMIN_EMAIL+". Open it to renew access."
+      clearTimeout(expiryTimer);
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  if (status === "loading") {
+    return (
+      <main
+        style={{
+          minHeight: "100vh",
+          background: "#08080b",
+          color: "#fff",
+          display: "grid",
+          placeItems: "center",
+        }}
+      >
+        Verifying administrator session…
+      </main>
     );
-   }catch(error){
-    sessionStorage.removeItem(PENDING_KEY);
-    show("login",error.message||"Session expired. Sign in again.");
-   }
-  };
+  }
 
-  const verify=()=>{
-   if(checkRef.current)return checkRef.current;
+  if (status === "login") {
+    return (
+      <Navigate
+        to="/admin/login"
+        replace
+        state={{ message }}
+      />
+    );
+  }
 
-   checkRef.current=(async()=>{
-    try{
-     const {data:{session},error}=await supabase.auth.getSession();
-     if(error)throw error;
+  if (status === "expired") {
+    return (
+      <main
+        style={{
+          minHeight: "100vh",
+          background: "#08080b",
+          color: "#fff",
+          display: "grid",
+          placeItems: "center",
+          padding: 24,
+        }}
+      >
+        <section
+          style={{
+            maxWidth: 460,
+            padding: 28,
+            background: "#15111e",
+            border: "1px solid #493665",
+            borderRadius: 18,
+          }}
+        >
+          <h2>Admin session expired</h2>
 
-     if(!session){
-      show("login");
-      return;
-     }
+          <p
+            style={{
+              color: "#c4b8d4",
+              lineHeight: 1.7,
+            }}
+          >
+            {message}
+          </p>
 
-     const {data,error:userError}=await supabase.auth.getUser(
-      session.access_token
-     );
-     if(userError)throw userError;
+          <a
+            href="/admin/login"
+            style={{ color: "#c3a5ff" }}
+          >
+            Admin login
+          </a>
+        </section>
+      </main>
+    );
+  }
 
-     const user=data.user;
+  if (status === "error") {
+    return (
+      <main
+        style={{
+          minHeight: "100vh",
+          background: "#08080b",
+          color: "#fff",
+          display: "grid",
+          placeItems: "center",
+          padding: 24,
+        }}
+      >
+        <p>
+          {message}{" "}
+          <a
+            href="/admin/login"
+            style={{ color: "#c3a5ff" }}
+          >
+            Admin login
+          </a>
+        </p>
+      </main>
+    );
+  }
 
-     if(
-      user?.email?.toLowerCase()!==ADMIN_EMAIL||
-      user?.app_metadata?.role!=="admin"
-     ){
-      await supabase.auth.signOut();
-      sessionStorage.removeItem(EXPIRY_KEY);
-      show("login","This account is not authorized.");
-      return;
-     }
-
-     let expires=Number(
-      sessionStorage.getItem(EXPIRY_KEY)||0
-     );
-
-     if(!expires&&sessionStorage.getItem(PENDING_KEY)==="1"){
-      expires=Date.now()+SESSION_DURATION;
-      sessionStorage.setItem(EXPIRY_KEY,String(expires));
-      sessionStorage.removeItem(PENDING_KEY);
-      expiring=false;
-     }
-
-     if(!expires){
-      show("login","Please sign in through the admin login page.");
-      return;
-     }
-
-     if(Date.now()>=expires){
-      await expire();
-      return;
-     }
-
-     clearTimeout(timer);
-     timer=window.setTimeout(
-      expire,
-      Math.max(0,expires-Date.now())
-     );
-
-     show("admin");
-    }catch(error){
-     show("error",error.message||"Could not verify admin access.");
-    }
-   })().finally(()=>{
-    checkRef.current=null;
-   });
-
-   return checkRef.current;
-  };
-
-  verify();
-
-  const {data:{subscription}}=
-   supabase.auth.onAuthStateChange(event=>{
-    // Run after the auth callback to avoid auth-lock problems.
-    if(event==="SIGNED_IN"||event==="TOKEN_REFRESHED"){
-     window.setTimeout(()=>{
-      if(active)verify();
-     },0);
-    }
-
-    if(event==="SIGNED_OUT"&&!expiring){
-     show("login");
-    }
-   });
-
-  return ()=>{
-   active=false;
-   clearTimeout(timer);
-   subscription.unsubscribe();
-  };
- },[]);
-
- if(status==="loading"){
-  return <main style={{
-   minHeight:"100vh",background:"#08080b",color:"#fff",
-   display:"grid",placeItems:"center"
-  }}>Verifying administrator session…</main>;
- }
-
- if(status==="login"){
-  return <Navigate to="/admin/login" replace state={{message}}/>;
- }
-
- if(status==="expired"){
-  return <main style={{
-   minHeight:"100vh",background:"#08080b",color:"#fff",
-   display:"grid",placeItems:"center",padding:24
-  }}>
-   <section style={{
-    maxWidth:460,padding:28,background:"#15111e",
-    border:"1px solid #493665",borderRadius:18
-   }}>
-    <h2>Admin session expired</h2>
-    <p style={{color:"#c4b8d4",lineHeight:1.7}}>{message}</p>
-    <a href="/admin/login" style={{color:"#c3a5ff"}}>
-     Admin login
-    </a>
-   </section>
-  </main>;
- }
-
- if(status==="error"){
-  return <main style={{
-   minHeight:"100vh",background:"#08080b",color:"#fff",
-   display:"grid",placeItems:"center",padding:24
-  }}>
-   <p>{message} <a href="/admin/login">Admin login</a></p>
-  </main>;
- }
-
- return children;
+  return children;
 }
