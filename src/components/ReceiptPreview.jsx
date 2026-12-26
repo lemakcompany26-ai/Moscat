@@ -11,28 +11,26 @@ export default function ReceiptPreview({ receipt, onClose }) {
 
   useEffect(() => {
     let active = true;
-    let generatedUrl = "";
+    let objectUrl = "";
 
-    const generateReceipt = async () => {
+    async function generate() {
       try {
         setLoading(true);
         setError("");
 
-        const generatedFiles = await createReceiptFiles(receipt || {});
+        const generated = await createReceiptFiles(receipt || {});
+        const imageFile = generated.find(file => file.type === "image/png");
+        const pdfFile = generated.find(file => file.type === "application/pdf");
 
-        const imageFile = generatedFiles.find(
-          file => file.type === "image/png"
-        );
-
-        if (!imageFile || !imageFile.size) {
-          throw new Error("Receipt image could not be generated.");
+        if (!imageFile?.size || !pdfFile?.size) {
+          throw new Error("Receipt image or PDF could not be generated.");
         }
 
-        generatedUrl = URL.createObjectURL(imageFile);
+        objectUrl = URL.createObjectURL(imageFile);
 
         if (active) {
-          setFiles(generatedFiles);
-          setPreviewUrl(generatedUrl);
+          setFiles([imageFile, pdfFile]);
+          setPreviewUrl(objectUrl);
           setLoading(false);
         }
       } catch (err) {
@@ -41,16 +39,13 @@ export default function ReceiptPreview({ receipt, onClose }) {
           setLoading(false);
         }
       }
-    };
+    }
 
-    generateReceipt();
+    generate();
 
     return () => {
       active = false;
-
-      if (generatedUrl) {
-        URL.revokeObjectURL(generatedUrl);
-      }
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [receipt]);
 
@@ -60,27 +55,30 @@ export default function ReceiptPreview({ receipt, onClose }) {
 
     link.href = url;
     link.download = file.name;
-
     document.body.appendChild(link);
     link.click();
     link.remove();
 
-    window.setTimeout(() => URL.revokeObjectURL(url), 3000);
+    window.setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
 
   const handleShare = async () => {
-    if (!files.length || sharing) return;
+    if (loading || sharing || files.length < 2) return;
 
-    const imageFile = files.find(
-      file => file.type === "image/png"
-    );
-
-    const pdfFile = files.find(
-      file => file.type === "application/pdf"
-    );
+    const imageFile = files.find(file => file.type === "image/png");
+    const pdfFile = files.find(file => file.type === "application/pdf");
 
     if (!imageFile?.size || !pdfFile?.size) {
-      setError("The receipt files are not ready. Please try again.");
+      setError("Your receipt is not ready. Please try again.");
+      return;
+    }
+
+    if (typeof navigator === "undefined" ||
+        typeof navigator.share !== "function") {
+      downloadFile(imageFile);
+      setError(
+        "This browser does not support direct file sharing. The receipt image has been downloaded."
+      );
       return;
     }
 
@@ -88,37 +86,35 @@ export default function ReceiptPreview({ receipt, onClose }) {
     setError("");
 
     try {
-      if (
-        typeof navigator !== "undefined" &&
-        typeof navigator.share === "function" &&
-        typeof navigator.canShare === "function" &&
-        navigator.canShare({ files: [imageFile, pdfFile] })
-      ) {
-        await navigator.share({
-          title: "MOSCAT Payment Receipt",
-          files: [imageFile, pdfFile]
-        });
-      } else if (
-        typeof navigator !== "undefined" &&
-        typeof navigator.share === "function" &&
-        navigator.canShare({ files: [imageFile] })
-      ) {
-        await navigator.share({
-          title: "MOSCAT Payment Receipt",
-          files: [imageFile]
-        });
-      } else {
-        downloadFile(imageFile);
-        downloadFile(pdfFile);
+      // Some Android browsers reject sharing two different file types.
+      // Include both only when the browser explicitly supports both.
+      let filesToShare = [imageFile];
 
-        setError(
-          "Your receipt image and PDF have been saved. You can attach them when sharing."
-        );
+      if (typeof navigator.canShare === "function") {
+        try {
+          if (navigator.canShare({ files: [imageFile, pdfFile] })) {
+            filesToShare = [imageFile, pdfFile];
+          } else if (navigator.canShare({ files: [imageFile] })) {
+            filesToShare = [imageFile];
+          }
+        } catch {
+          filesToShare = [imageFile];
+        }
       }
+
+      // Call the native share sheet directly from the user's button tap.
+      // Do not require the user to download the receipt first.
+      await navigator.share({
+        title: "MOSCAT Payment Receipt",
+        files: filesToShare
+      });
     } catch (err) {
-      if (err?.name !== "AbortError") {
+      if (err?.name === "AbortError") {
+        // The user closed the phone's share sheet. Do not download
+        // anything automatically when sharing is cancelled.
+      } else {
         setError(
-          err?.message || "Unable to share the receipt. Please try again."
+          "Your browser could not open file sharing. Try the image download or use an updated Chrome browser."
         );
       }
     } finally {
@@ -128,7 +124,6 @@ export default function ReceiptPreview({ receipt, onClose }) {
 
   const handleDownload = () => {
     if (!files.length) return;
-
     files.forEach(downloadFile);
   };
 
@@ -140,7 +135,7 @@ export default function ReceiptPreview({ receipt, onClose }) {
             <div style={styles.brand}>MOSCAT</div>
             <div style={styles.heading}>Receipt preview</div>
             <div style={styles.subtitle}>
-              Your transaction receipt is ready to review.
+              Review your branded transaction receipt before sharing.
             </div>
           </div>
 
@@ -160,23 +155,16 @@ export default function ReceiptPreview({ receipt, onClose }) {
               <div style={styles.spinner} />
               <p>Generating your branded receipt...</p>
             </div>
-          ) : error && !previewUrl ? (
-            <div style={styles.error}>
-              <p>{error}</p>
-              <button
-                type="button"
-                onClick={onClose}
-                style={styles.secondaryButton}
-              >
-                Close
-              </button>
-            </div>
-          ) : (
+          ) : previewUrl ? (
             <img
               src={previewUrl}
-              alt="MOSCAT branded transaction receipt"
+              alt="MOSCAT branded payment receipt"
               style={styles.receiptImage}
             />
+          ) : (
+            <div style={styles.error}>
+              <p>{error || "Receipt preview unavailable."}</p>
+            </div>
           )}
         </div>
 
@@ -193,22 +181,22 @@ export default function ReceiptPreview({ receipt, onClose }) {
           <button
             type="button"
             onClick={handleShare}
-            disabled={loading || sharing || !files.length}
+            disabled={loading || sharing || files.length < 2}
             style={{
               ...styles.shareButton,
-              opacity: loading || sharing || !files.length ? 0.55 : 1
+              opacity: loading || sharing || files.length < 2 ? 0.55 : 1
             }}
           >
-            {sharing ? "Preparing share..." : "Share receipt"}
+            {sharing ? "Opening share menu..." : "Share receipt"}
           </button>
 
           <button
             type="button"
             onClick={handleDownload}
-            disabled={loading || !files.length}
+            disabled={loading || files.length < 2}
             style={{
               ...styles.downloadButton,
-              opacity: loading || !files.length ? 0.55 : 1
+              opacity: loading || files.length < 2 ? 0.55 : 1
             }}
           >
             Download PNG + PDF
@@ -216,7 +204,7 @@ export default function ReceiptPreview({ receipt, onClose }) {
         </div>
 
         <div style={styles.footer}>
-          <span>SECURE MOSCAT TRANSACTION RECEIPT</span>
+          SECURE MOSCAT TRANSACTION RECEIPT
         </div>
       </div>
     </div>
@@ -237,7 +225,6 @@ const styles = {
     padding: "14px",
     overflowY: "auto"
   },
-
   modal: {
     width: "100%",
     maxWidth: "510px",
@@ -248,9 +235,8 @@ const styles = {
     borderRadius: "22px",
     padding: "18px",
     boxShadow: "0 25px 90px rgba(0,0,0,0.65)",
-    color: "#ffffff"
+    color: "#fff"
   },
-
   header: {
     display: "flex",
     alignItems: "flex-start",
@@ -258,7 +244,6 @@ const styles = {
     gap: "12px",
     marginBottom: "17px"
   },
-
   brand: {
     color: "#b98aff",
     fontSize: "13px",
@@ -266,23 +251,20 @@ const styles = {
     letterSpacing: "3px",
     marginBottom: "7px"
   },
-
   heading: {
     fontSize: "21px",
     fontWeight: 800,
-    color: "#ffffff"
+    color: "#fff"
   },
-
   subtitle: {
     fontSize: "12px",
     color: "#b6a7c7",
     marginTop: "5px"
   },
-
   close: {
     border: "1px solid rgba(255,255,255,0.15)",
     background: "#241633",
-    color: "#ffffff",
+    color: "#fff",
     width: "38px",
     height: "38px",
     borderRadius: "12px",
@@ -290,7 +272,6 @@ const styles = {
     cursor: "pointer",
     flexShrink: 0
   },
-
   previewArea: {
     background: "#090510",
     border: "1px solid rgba(174, 124, 224, 0.25)",
@@ -303,7 +284,6 @@ const styles = {
     justifyContent: "center",
     padding: "9px"
   },
-
   receiptImage: {
     display: "block",
     width: "100%",
@@ -311,7 +291,6 @@ const styles = {
     objectFit: "contain",
     borderRadius: "8px"
   },
-
   loading: {
     minHeight: "240px",
     display: "flex",
@@ -322,7 +301,6 @@ const styles = {
     fontSize: "13px",
     gap: "12px"
   },
-
   spinner: {
     width: "35px",
     height: "35px",
@@ -331,14 +309,12 @@ const styles = {
     borderRadius: "50%",
     animation: "moscatReceiptSpin 0.8s linear infinite"
   },
-
   error: {
     padding: "20px",
     textAlign: "center",
     color: "#ff9aaa",
     fontSize: "13px"
   },
-
   notice: {
     marginTop: "12px",
     padding: "11px",
@@ -348,7 +324,6 @@ const styles = {
     fontSize: "12px",
     lineHeight: 1.5
   },
-
   fileInfo: {
     display: "flex",
     justifyContent: "space-between",
@@ -358,13 +333,11 @@ const styles = {
     fontSize: "11px",
     margin: "14px 2px"
   },
-
   actions: {
     display: "flex",
     flexDirection: "column",
     gap: "10px"
   },
-
   shareButton: {
     width: "100%",
     border: "none",
@@ -376,28 +349,17 @@ const styles = {
     fontSize: "14px",
     cursor: "pointer"
   },
-
   downloadButton: {
     width: "100%",
     border: "1px solid rgba(185,138,255,0.45)",
     borderRadius: "13px",
     padding: "14px",
     background: "#241633",
-    color: "#ffffff",
+    color: "#fff",
     fontWeight: 700,
     fontSize: "13px",
     cursor: "pointer"
   },
-
-  secondaryButton: {
-    padding: "10px 18px",
-    borderRadius: "10px",
-    background: "#39204e",
-    color: "#ffffff",
-    border: "none",
-    cursor: "pointer"
-  },
-
   footer: {
     textAlign: "center",
     color: "#79658d",
@@ -407,9 +369,10 @@ const styles = {
   }
 };
 
-// Add the receipt loading animation once.
-if (typeof document !== "undefined" &&
-    !document.getElementById("moscat-receipt-animation")) {
+if (
+  typeof document !== "undefined" &&
+  !document.getElementById("moscat-receipt-animation")
+) {
   const style = document.createElement("style");
   style.id = "moscat-receipt-animation";
   style.textContent = `
