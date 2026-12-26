@@ -144,41 +144,48 @@ export default function Transactions() {
       )}
 
       {!loading && filtered.map(transaction => (
-        <article
-          className="mos-transaction-card"
-          key={`${transaction.source || "order"}-${transaction.id}`}
-        >
-          <div>
-            <strong>{displayService(transaction.service)}</strong>
-            <p>{transaction.source || "Service order"}</p>
-            <small>{date(transaction.created_at)}</small>
-          </div>
+  <article
+  className="mos-transaction-card"
+  key={`${transaction.source || "order"}-${transaction.id}`}
+  role="button"
+  tabIndex={0}
+  aria-label={`Open receipt for ${displayService(transaction.service)}, ${money(transaction.price)}`}
+  onClick={() => shareTransactionReceipt(transaction)}
+  onKeyDown={event => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      shareTransactionReceipt(transaction);
+    }
+  }}
+  style={{
+    cursor: "pointer",
+    transition: "transform 120ms ease, border-color 120ms ease"
+  }}
+>
+  <div>
+    <strong>{displayService(transaction.service)}</strong>
+    <p>{transaction.source || "Service order"}</p>
+    <small>{date(transaction.created_at)}</small>
+  </div>
 
-          <div className="mos-transaction-right">
-            <strong>{money(transaction.price)}</strong>
-            <span
-              className={`mos-order-status ${String(
-                transaction.status || ""
-              ).toLowerCase()}`}
-            >
-              {transaction.status || "Pending"}
-            </span>
-          </div>
+  <div className="mos-transaction-right">
+    <strong>{money(transaction.price)}</strong>
+    <span
+      className={`mos-order-status ${String(
+        transaction.status || ""
+      ).toLowerCase()}`}
+    >
+      {transaction.status || "Pending"}
+    </span>
+  </div>
 
-          {transaction.reference && (
-            <small className="mos-form-note">
-              Reference: {transaction.reference}
-            </small>
-          )}
+  {transaction.reference && (
+    <small className="mos-form-note">
+      Reference: {transaction.reference}
+    </small>
+  )}
+</article>
 
-          <button
-            type="button"
-            className="mos-secondary-btn"
-            onClick={() => shareTransactionReceipt(transaction)}
-          >
-            Preview receipt
-          </button>
-        </article>
       ))}
 
       {receiptPreview && (
