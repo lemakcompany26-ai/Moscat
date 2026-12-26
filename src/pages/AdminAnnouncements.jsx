@@ -4,7 +4,7 @@ import {
   BellRing, Send, RefreshCw, Power, Save, Megaphone
 } from "lucide-react";
 import InnerPage from "../components/InnerPage";
-import { supabase } from "../lib/supabase";
+import { adminSupabase as supabase } from "../lib/adminSupabase";
 
 const initialForm = {
   title: "",
