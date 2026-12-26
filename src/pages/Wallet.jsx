@@ -1,8 +1,8 @@
+
 import React, { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import InnerPage from "../components/InnerPage";
 import {
-  Wallet as WalletIcon,
   ArrowDownLeft,
   ArrowUpRight,
   RefreshCw,
@@ -10,14 +10,52 @@ import {
   Loader2,
   CheckCircle2,
   CreditCard,
-  AlertTriangle
+  AlertTriangle,
+  Wallet as WalletIcon
 } from "lucide-react";
 
-const money = n => new Intl.NumberFormat("en-NG", {
-  style: "currency",
-  currency: "NGN",
-  maximumFractionDigits: 2
-}).format(Number(n || 0));
+const FUNDING_CHARGE = 50;
+const MIN_AMOUNT = 100;
+const MAX_AMOUNT = 5000000;
+
+const money = n =>
+  new Intl.NumberFormat("en-NG", {
+    style: "currency",
+    currency: "NGN",
+    maximumFractionDigits: 2
+  }).format(Number(n || 0));
+
+function isFundingTransaction(transaction) {
+  const type = String(transaction.type || "").toLowerCase();
+  const description = String(
+    transaction.description || ""
+  ).toLowerCase();
+
+  const fundingTypes = [
+    "deposit",
+    "funding",
+    "wallet_funding",
+    "wallet-funding",
+    "topup",
+    "top_up",
+    "top-up"
+  ];
+
+  if (fundingTypes.some(value => type.includes(value))) {
+    return true;
+  }
+
+  return (
+    description.includes("wallet funding") ||
+    description.includes("wallet deposit") ||
+    description.includes("wallet top up") ||
+    description.includes("wallet top-up") ||
+    description.includes("paystack funding") ||
+    description.includes("korapay funding") ||
+    description.includes("paystack deposit") ||
+    description.includes("korapay deposit")
+  );
+}
 
 async function errorMessage(error, data) {
   if (data?.error) {
@@ -30,6 +68,7 @@ async function errorMessage(error, data) {
 
   try {
     const response = error?.context;
+
     if (response?.clone) {
       const body = await response.clone().json();
       return body?.error || body?.message || error.message;
@@ -41,7 +80,6 @@ async function errorMessage(error, data) {
 
 export default function Wallet() {
   const [amount, setAmount] = useState("");
-  const [balance, setBalance] = useState(0);
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState("");
@@ -53,6 +91,19 @@ export default function Wallet() {
     korapay_enabled: true,
     notice: ""
   });
+
+  const numericAmount =
+    amount.trim() === "" ? 0 : Number(amount);
+
+  const validAmount =
+    Number.isFinite(numericAmount) &&
+    numericAmount >= MIN_AMOUNT &&
+    numericAmount <= MAX_AMOUNT &&
+    Math.round(numericAmount * 100) === numericAmount * 100;
+
+  const amountToReceive = validAmount
+    ? numericAmount - FUNDING_CHARGE
+    : 0;
 
   const notify = (message, error = false) => {
     setNotice(message);
@@ -69,36 +120,36 @@ export default function Wallet() {
       if (authError) throw authError;
       if (!auth.user) throw Error("Please sign in again.");
 
-      const [w, t, f] = await Promise.all([
-        supabase.from("wallets")
-          .select("balance")
+      const [transactions, settings] = await Promise.all([
+        supabase
+          .from("wallet_transactions")
+          .select(
+            "id,type,amount,description,status,created_at,reference"
+          )
           .eq("user_id", auth.user.id)
-          .maybeSingle(),
+          .order("created_at", { ascending: false }),
 
-        supabase.from("wallet_transactions")
-          .select("id,type,amount,description,status,created_at,reference")
-          .eq("user_id", auth.user.id)
-          .order("created_at", { ascending: false })
-          .limit(25),
-
-        supabase.from("moscat_wallet_funding_settings")
+        supabase
+          .from("moscat_wallet_funding_settings")
           .select("paystack_enabled,korapay_enabled,notice")
           .eq("id", true)
           .maybeSingle()
       ]);
 
-      if (w.error) throw w.error;
-      if (t.error) throw t.error;
-      if (f.error) throw f.error;
+      if (transactions.error) throw transactions.error;
+      if (settings.error) throw settings.error;
 
-      setBalance(Number(w.data?.balance || 0));
-      setHistory(t.data || []);
+      const fundingTransactions = (
+        transactions.data || []
+      ).filter(isFundingTransaction);
 
-      if (f.data) {
+      setHistory(fundingTransactions);
+
+      if (settings.data) {
         setFunding({
-          paystack_enabled: f.data.paystack_enabled,
-          korapay_enabled: f.data.korapay_enabled,
-          notice: f.data.notice || ""
+          paystack_enabled: settings.data.paystack_enabled,
+          korapay_enabled: settings.data.korapay_enabled,
+          notice: settings.data.notice || ""
         });
       }
     } catch (error) {
@@ -111,30 +162,40 @@ export default function Wallet() {
   const verify = useCallback(async (provider, reference) => {
     if (!reference) return;
 
-    notify("Checking your payment with the provider...");
+    notify("Checking your payment...");
 
     try {
-      const fn = provider === "paystack"
-        ? "paystack-wallet"
-        : "korapay-wallet";
+      const fn =
+        provider === "paystack"
+          ? "paystack-wallet"
+          : "korapay-wallet";
 
       const { data, error } = await supabase.functions.invoke(fn, {
-        body: { action: "verify", reference }
+        body: {
+          action: "verify",
+          reference
+        }
       });
 
-      if (error) throw Error(await errorMessage(error, data));
+      if (error) {
+        throw Error(await errorMessage(error, data));
+      }
 
       if (data?.status === "successful") {
         notify("Payment verified. Your wallet has been credited.");
         await load();
       } else {
         notify(
-          "Payment is " + (data?.status || "pending") +
-          ". Your wallet will update after provider confirmation."
+          "Payment is " +
+            (data?.status || "pending") +
+            ". Your wallet will update after provider confirmation."
         );
       }
     } catch (error) {
-      notify(error.message || "Payment verification is pending.", true);
+      notify(
+        error.message || "Payment verification is pending.",
+        true
+      );
     }
   }, [load]);
 
@@ -142,8 +203,10 @@ export default function Wallet() {
     load();
 
     const params = new URLSearchParams(window.location.search);
+
     const paystackRef =
-      params.get("paystack_reference") || params.get("reference");
+      params.get("paystack_reference") ||
+      params.get("reference");
 
     const koraRef =
       params.get("korapay_reference") ||
@@ -152,8 +215,11 @@ export default function Wallet() {
         ? params.get("reference")
         : null);
 
-    if (paystackRef) verify("paystack", paystackRef);
-    else if (koraRef) verify("korapay", koraRef);
+    if (paystackRef) {
+      verify("paystack", paystackRef);
+    } else if (koraRef) {
+      verify("korapay", koraRef);
+    }
 
     if (paystackRef || koraRef) {
       window.history.replaceState(
@@ -165,24 +231,40 @@ export default function Wallet() {
   }, [load, verify]);
 
   async function checkout(provider) {
-    const enabled = provider === "paystack"
-      ? funding.paystack_enabled
-      : funding.korapay_enabled;
+    const enabled =
+      provider === "paystack"
+        ? funding.paystack_enabled
+        : funding.korapay_enabled;
 
     if (!enabled) {
-      notify(provider + " funding is currently unavailable.", true);
+      notify("This funding method is currently unavailable.", true);
       return;
     }
 
     const value = Number(amount);
 
-    if (!Number.isFinite(value) || value < 100 || value > 5000000) {
-      notify("Enter an amount between ₦100 and ₦5,000,000.", true);
+    if (
+      !Number.isFinite(value) ||
+      value < MIN_AMOUNT ||
+      value > MAX_AMOUNT
+    ) {
+      notify(
+        "Enter an amount between ₦100 and ₦5,000,000.",
+        true
+      );
       return;
     }
 
     if (Math.round(value * 100) !== value * 100) {
-      notify("Enter an amount with no more than two decimal places.", true);
+      notify(
+        "Enter an amount with no more than two decimal places.",
+        true
+      );
+      return;
+    }
+
+    if (value - FUNDING_CHARGE <= 0) {
+      notify("The amount is too small after the ₦50 charge.", true);
       return;
     }
 
@@ -190,41 +272,53 @@ export default function Wallet() {
     notify("");
 
     try {
-      const fn = provider === "paystack"
-        ? "paystack-wallet"
-        : "korapay-wallet";
+      const fn =
+        provider === "paystack"
+          ? "paystack-wallet"
+          : "korapay-wallet";
 
+      // Send the full amount. The server must deduct the
+      // fixed ₦50 charge before crediting the user's wallet.
       const { data, error } = await supabase.functions.invoke(fn, {
-        body: { action: "init", amount: value }
+        body: {
+          action: "init",
+          amount: value
+        }
       });
 
-      if (error) throw Error(await errorMessage(error, data));
+      if (error) {
+        throw Error(await errorMessage(error, data));
+      }
 
-      const url = data?.checkout_url ||
+      const url =
+        data?.checkout_url ||
         data?.authorization_url ||
         data?.data?.authorization_url;
 
       if (!url) {
         throw Error(
           data?.message ||
-          data?.error ||
-          "The payment provider did not return a checkout link."
+            data?.error ||
+            "The payment provider did not return a checkout link."
         );
       }
 
       const parsed = new URL(url);
-      const allowed = provider === "paystack"
-        ? ["paystack.com"]
-        : ["korapay.com"];
+
+      const allowed =
+        provider === "paystack"
+          ? ["paystack.com"]
+          : ["korapay.com"];
 
       if (
         parsed.protocol !== "https:" ||
-        !allowed.some(host =>
-          parsed.hostname === host ||
-          parsed.hostname.endsWith("." + host)
+        !allowed.some(
+          host =>
+            parsed.hostname === host ||
+            parsed.hostname.endsWith("." + host)
         )
       ) {
-        throw Error("Invalid payment provider checkout address.");
+        throw Error("Invalid payment checkout address.");
       }
 
       window.location.assign(parsed.href);
@@ -241,20 +335,14 @@ export default function Wallet() {
       title="My Wallet"
       desc="Fund your MOSCAT wallet securely."
     >
-      <div className="mw-balance">
-        <div>
-          <small>AVAILABLE BALANCE</small>
-          <h2>{loading ? "Loading..." : money(balance)}</h2>
-          <p><ShieldCheck size={14} /> Secure wallet</p>
-        </div>
-        <WalletIcon size={38} />
-      </div>
-
       <section className="mw-fund">
         <div className="mw-section-heading">
           <span>ADD MONEY</span>
           <h2>Fund your wallet</h2>
-          <p>Enter an amount and choose your payment method.</p>
+          <p>
+            Enter the amount you want to fund and see exactly
+            what you will receive before checkout.
+          </p>
         </div>
 
         {funding.notice && (
@@ -265,46 +353,154 @@ export default function Wallet() {
         )}
 
         <label className="mw-amount">
-          <span>Amount (NGN)</span>
+          <span>Amount to fund (NGN)</span>
+
           <input
             type="number"
             inputMode="decimal"
-            min="100"
-            max="5000000"
+            min={MIN_AMOUNT}
+            max={MAX_AMOUNT}
             step="0.01"
             placeholder="Enter amount"
             value={amount}
-            onChange={e => setAmount(e.target.value)}
+            onChange={event => setAmount(event.target.value)}
           />
-          <small>Minimum ₦100 · Maximum ₦5,000,000</small>
+
+          <small>
+            Minimum ₦100 · Maximum ₦5,000,000
+          </small>
         </label>
 
         <div className="mw-presets">
-          {presets.map(n => (
+          {presets.map(value => (
             <button
               type="button"
-              key={n}
-              className={Number(amount) === n ? "active" : ""}
-              onClick={() => setAmount(String(n))}
+              key={value}
+              className={
+                numericAmount === value ? "active" : ""
+              }
+              onClick={() => setAmount(String(value))}
             >
-              {money(n)}
+              {money(value)}
             </button>
           ))}
+        </div>
+
+        {/* Funding charge and net credit preview */}
+        <div
+          style={{
+            marginTop: 20,
+            marginBottom: 22,
+            padding: 18,
+            borderRadius: 16,
+            background: "rgba(124, 75, 190, 0.10)",
+            border: "1px solid rgba(164, 112, 230, 0.28)"
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              gap: 12,
+              marginBottom: 13
+            }}
+          >
+            <span style={{ opacity: 0.8 }}>
+              Amount to fund
+            </span>
+            <strong>{money(numericAmount)}</strong>
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              gap: 12,
+              marginBottom: 13
+            }}
+          >
+            <span style={{ opacity: 0.8 }}>
+              Funding charge
+            </span>
+            <strong style={{ color: "#ff9b78" }}>
+              − {money(FUNDING_CHARGE)}
+            </strong>
+          </div>
+
+          <div
+            style={{
+              height: 1,
+              background: "rgba(255,255,255,0.14)",
+              marginBottom: 14
+            }}
+          />
+
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 12
+            }}
+          >
+            <div>
+              <strong style={{ color: "#65e69a" }}>
+                You will receive
+              </strong>
+              <div
+                style={{
+                  fontSize: 12,
+                  opacity: 0.7,
+                  marginTop: 4
+                }}
+              >
+                Amount credited to your wallet
+              </div>
+            </div>
+
+            <strong
+              style={{
+                color: "#65e69a",
+                fontSize: 23
+              }}
+            >
+              {validAmount ? money(amountToReceive) : money(0)}
+            </strong>
+          </div>
+
+          {!validAmount && amount !== "" && (
+            <p
+              style={{
+                color: "#ff9b78",
+                fontSize: 12,
+                marginTop: 12,
+                marginBottom: 0
+              }}
+            >
+              Enter a valid amount between ₦100 and ₦5,000,000.
+            </p>
+          )}
         </div>
 
         <div className="mw-method-grid">
           <article className="mw-method">
             <div className="mw-method-top">
               <span className="mw-logo mw-stack">P</span>
-              <span className={
-                "mw-status " +
-                (funding.paystack_enabled ? "mw-active" : "")
-              }>
-                {funding.paystack_enabled ? "Available" : "Unavailable"}
+
+              <span
+                className={
+                  "mw-status " +
+                  (funding.paystack_enabled ? "mw-active" : "")
+                }
+              >
+                {funding.paystack_enabled
+                  ? "Available"
+                  : "Unavailable"}
               </span>
             </div>
 
             <h3>Paystack</h3>
+
             <p>
               Pay with your bank card, bank transfer or supported methods.
             </p>
@@ -314,48 +510,72 @@ export default function Wallet() {
               type="button"
               disabled={
                 !!paying ||
-                !amount ||
+                !validAmount ||
                 !funding.paystack_enabled
               }
               onClick={() => checkout("paystack")}
             >
-              {paying === "paystack"
-                ? <><Loader2 size={17} /> Opening checkout...</>
-                : funding.paystack_enabled
-                  ? <>Continue with Paystack <CreditCard size={17} /></>
-                  : "Temporarily unavailable"}
+              {paying === "paystack" ? (
+                <>
+                  <Loader2 size={17} />
+                  Opening checkout...
+                </>
+              ) : funding.paystack_enabled ? (
+                <>
+                  Continue with Paystack
+                  <CreditCard size={17} />
+                </>
+              ) : (
+                "Temporarily unavailable"
+              )}
             </button>
           </article>
 
           <article className="mw-method">
             <div className="mw-method-top">
               <span className="mw-logo mw-kora">K</span>
-              <span className={
-                "mw-status " +
-                (funding.korapay_enabled ? "mw-active" : "")
-              }>
-                {funding.korapay_enabled ? "Available" : "Unavailable"}
+
+              <span
+                className={
+                  "mw-status " +
+                  (funding.korapay_enabled ? "mw-active" : "")
+                }
+              >
+                {funding.korapay_enabled
+                  ? "Available"
+                  : "Unavailable"}
               </span>
             </div>
 
             <h3>Korapay</h3>
-            <p>Continue to the secure Korapay checkout page.</p>
+
+            <p>
+              Continue to the secure Korapay checkout page.
+            </p>
 
             <button
               className="mw-primary"
               type="button"
               disabled={
                 !!paying ||
-                !amount ||
+                !validAmount ||
                 !funding.korapay_enabled
               }
               onClick={() => checkout("korapay")}
             >
-              {paying === "korapay"
-                ? <><Loader2 size={17} /> Opening checkout...</>
-                : funding.korapay_enabled
-                  ? <>Continue with Korapay <CreditCard size={17} /></>
-                  : "Temporarily unavailable"}
+              {paying === "korapay" ? (
+                <>
+                  <Loader2 size={17} />
+                  Opening checkout...
+                </>
+              ) : funding.korapay_enabled ? (
+                <>
+                  Continue with Korapay
+                  <CreditCard size={17} />
+                </>
+              ) : (
+                "Temporarily unavailable"
+              )}
             </button>
           </article>
         </div>
@@ -363,8 +583,9 @@ export default function Wallet() {
         <div className="mw-secure-note">
           <ShieldCheck size={18} />
           <span>
-            Online payments are credited only after secure provider
-            verification. Only automated online payments are accepted.
+            Your ₦50 funding charge is deducted from the amount
+            you enter. The remaining amount is credited after
+            successful payment verification.
           </span>
         </div>
       </section>
@@ -372,46 +593,72 @@ export default function Wallet() {
       <section className="mw-history">
         <div className="mw-history-head">
           <div>
-            <span>WALLET RECORDS</span>
-            <h2>Recent transactions</h2>
+            <span>FUNDING HISTORY</span>
+            <h2>Wallet funding transactions</h2>
           </div>
 
-          <button type="button" onClick={load} disabled={loading}>
-            <RefreshCw size={16} /> Refresh
+          <button
+            type="button"
+            onClick={load}
+            disabled={loading}
+          >
+            <RefreshCw size={16} />
+            Refresh
           </button>
         </div>
 
         {!history.length ? (
           <div className="mw-empty">
             {loading
-              ? "Loading transactions..."
-              : "No wallet transactions yet."}
+              ? "Loading funding transactions..."
+              : "No wallet funding transactions yet."}
           </div>
-        ) : history.map(t => {
-          const credit = ["credit", "refund"].includes(
-            String(t.type).toLowerCase()
-          );
+        ) : (
+          history.map(transaction => {
+            const successful =
+              String(transaction.status || "").toLowerCase() ===
+              "successful";
 
-          return (
-            <article className="mw-transaction" key={t.id}>
-              <div className={"mw-tx-icon " + (credit ? "mw-positive" : "")}>
-                {credit
-                  ? <ArrowDownLeft size={19} />
-                  : <ArrowUpRight size={19} />}
-              </div>
+            return (
+              <article
+                className="mw-transaction"
+                key={transaction.id}
+              >
+                <div className="mw-tx-icon mw-positive">
+                  <ArrowDownLeft size={19} />
+                </div>
 
-              <div className="mw-tx-info">
-                <strong>{t.description || "Wallet transaction"}</strong>
-                <small>{new Date(t.created_at).toLocaleString()}</small>
-                <small>{t.status || "Recorded"}</small>
-              </div>
+                <div className="mw-tx-info">
+                  <strong>
+                    {transaction.description || "Wallet funding"}
+                  </strong>
 
-              <strong className={credit ? "mw-green" : ""}>
-                {credit ? "+" : "-"}{money(t.amount)}
-              </strong>
-            </article>
-          );
-        })}
+                  <small>
+                    {transaction.created_at
+                      ? new Date(
+                          transaction.created_at
+                        ).toLocaleString()
+                      : "Date unavailable"}
+                  </small>
+
+                  <small>
+                    {transaction.status || "Recorded"}
+                  </small>
+
+                  {transaction.reference && (
+                    <small>
+                      Reference: {transaction.reference}
+                    </small>
+                  )}
+                </div>
+
+                <strong className="mw-green">
+                  +{money(transaction.amount)}
+                </strong>
+              </article>
+            );
+          })
+        )}
       </section>
 
       {notice && (
@@ -422,9 +669,11 @@ export default function Wallet() {
             borderColor: isError ? "#a74747" : "#287c55"
           }}
         >
-          {isError
-            ? <ShieldCheck size={17} />
-            : <CheckCircle2 size={17} />}
+          {isError ? (
+            <AlertTriangle size={17} />
+          ) : (
+            <CheckCircle2 size={17} />
+          )}
           {notice}
         </div>
       )}
