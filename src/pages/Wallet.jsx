@@ -474,40 +474,49 @@ export default function Wallet() {
           </div>
         ) : (
           history.map(transaction => (
-            <article className="mw-transaction" key={transaction.id}>
-              <div className="mw-tx-icon mw-positive">
-                <ArrowDownLeft size={19} />
-              </div>
+  <article
+  className="mw-transaction"
+  key={transaction.id}
+  role="button"
+  tabIndex={0}
+  aria-label={`Open wallet funding receipt for ${money(transaction.amount)}`}
+  onClick={() => shareFundingReceipt(transaction)}
+  onKeyDown={event => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      shareFundingReceipt(transaction);
+    }
+  }}
+  style={{
+    cursor: "pointer",
+    transition: "transform 120ms ease, border-color 120ms ease"
+  }}
+>
+  <div className="mw-tx-icon mw-positive">
+    <ArrowDownLeft size={19} />
+  </div>
 
-              <div className="mw-tx-info">
-                <strong>{transaction.description || "Wallet funding"}</strong>
+  <div className="mw-tx-info">
+    <strong>{transaction.description || "Wallet funding"}</strong>
 
-                <small>
-                  {transaction.created_at
-                    ? new Date(transaction.created_at).toLocaleString()
-                    : "Date unavailable"}
-                </small>
+    <small>
+      {transaction.created_at
+        ? new Date(transaction.created_at).toLocaleString()
+        : "Date unavailable"}
+    </small>
 
-                <small>{transaction.status || "Recorded"}</small>
+    <small>{transaction.status || "Recorded"}</small>
 
-                {transaction.reference && (
-                  <small>Reference: {transaction.reference}</small>
-                )}
+    {transaction.reference && (
+      <small>Reference: {transaction.reference}</small>
+    )}
+  </div>
 
-                <button
-                  type="button"
-                  className="mw-receipt-share"
-                  onClick={() => shareFundingReceipt(transaction)}
-                  title="Preview branded receipt"
-                >
-                  Preview receipt
-                </button>
-              </div>
+  <strong className="mw-green">
+    +{money(transaction.amount)}
+  </strong>
+</article>
 
-              <strong className="mw-green">
-                +{money(transaction.amount)}
-              </strong>
-            </article>
           ))
         )}
       </section>
