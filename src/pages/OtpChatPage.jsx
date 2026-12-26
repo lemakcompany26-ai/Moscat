@@ -139,7 +139,7 @@ const getOrderObjects = order => ({
     typeof order.provider_payload === "object"
       ? order.provider_payload
       : {}
-};
+});
 
 const normalizeCountryKey = value => {
   const raw = String(value || "").trim().toUpperCase();
