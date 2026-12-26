@@ -1,6 +1,5 @@
-
 import React from "react";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 
 import LandingPage from "./pages/LandingPage";
 import ServicesPage from "./pages/ServicePage";
@@ -49,7 +48,6 @@ import AdminUsers from "./pages/AdminUsers";
 import AdminTransactions from "./pages/AdminTransactions";
 import AdminServices from "./pages/AdminServices";
 import AdminSettings from "./pages/AdminSettings";
-import AdminManualDeposits from "./pages/AdminManualDeposits";
 import AdminReviews from "./pages/AdminReviews";
 import AdminSupport from "./pages/AdminSupport";
 import AdminAnnouncements from "./pages/AdminAnnouncements";
@@ -147,8 +145,6 @@ export default function App() {
       <Route path="/services/betting-funding" element={<Service name="betting-funding"><BillServicePage /></Service>} />
       <Route path="/services/education-pins" element={<Service name="education-pins"><BillServicePage /></Service>} />
 
-      {/* NEW MOSCAT SERVICES */}
-
       <Route
         path="/services/bulk-sms"
         element={<Service name="bulk-sms"><BulkSMS /></Service>}
@@ -159,7 +155,6 @@ export default function App() {
         element={<Service name="smm"><SMM /></Service>}
       />
 
-      {/* Travel page remains accessible while booking is coming soon. */}
       <Route
         path="/services/travel-tickets"
         element={<Private><TravelTickets /></Private>}
@@ -172,7 +167,12 @@ export default function App() {
       <Route path="/admin/transactions" element={<Admin><AdminTransactions /></Admin>} />
       <Route path="/admin/services" element={<Admin><AdminServices /></Admin>} />
       <Route path="/admin/settings" element={<Admin><AdminSettings /></Admin>} />
-      <Route path="/admin/manual-deposits" element={<Admin><AdminManualDeposits /></Admin>} />
+
+      <Route
+        path="/admin/manual-deposits"
+        element={<Admin><Navigate to="/admin" replace /></Admin>}
+      />
+
       <Route path="/admin/reviews" element={<Admin><AdminReviews /></Admin>} />
       <Route path="/admin/announcements" element={<Admin><AdminAnnouncements /></Admin>} />
 
