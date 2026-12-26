@@ -7,34 +7,50 @@ export default function ReceiptPreview({ receipt, onClose }) {
   const [previewUrl, setPreviewUrl] = useState("");
   const [loading, setLoading] = useState(true);
   const [sharing, setSharing] = useState(false);
-  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const receiptText = [
+    "MOSCAT PAYMENT RECEIPT",
+    `Service: ${receipt?.service || "—"}`,
+    `Amount: ₦${Number(receipt?.amount || 0).toLocaleString("en-NG", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    })}`,
+    `Status: ${receipt?.status || "Pending"}`,
+    `Reference: ${receipt?.reference || "—"}`,
+    `Transaction ID: ${receipt?.transactionId || receipt?.transaction_id || "—"}`,
+    `Date: ${receipt?.date || "—"}`,
+    "Thank you for using MOSCAT."
+  ].join("\n");
 
   useEffect(() => {
     let active = true;
-    let url = "";
+    let objectUrl = "";
 
     async function generate() {
       try {
         setLoading(true);
-        setError("");
+        setMessage("");
 
         const files = await createReceiptFiles(receipt || {});
-        const generatedImage = files[0];
+        const generatedImage = files.find(
+          file => file.type === "image/png"
+        );
 
         if (!generatedImage?.size) {
           throw new Error("Receipt image could not be generated.");
         }
 
-        url = URL.createObjectURL(generatedImage);
+        objectUrl = URL.createObjectURL(generatedImage);
 
         if (active) {
           setImage(generatedImage);
-          setPreviewUrl(url);
+          setPreviewUrl(objectUrl);
           setLoading(false);
         }
-      } catch (err) {
+      } catch (error) {
         if (active) {
-          setError(err?.message || "Unable to generate receipt.");
+          setMessage(error?.message || "Unable to generate receipt.");
           setLoading(false);
         }
       }
@@ -44,76 +60,84 @@ export default function ReceiptPreview({ receipt, onClose }) {
 
     return () => {
       active = false;
-      if (url) URL.revokeObjectURL(url);
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [receipt]);
 
-  const handleShare = async () => {
-    if (!image || sharing || loading) return;
-
-    if (typeof navigator === "undefined" ||
-        typeof navigator.share !== "function") {
-      setError("Direct image sharing is not supported by this browser.");
-      return;
+  async function copyReceiptText() {
+    try {
+      await navigator.clipboard.writeText(receiptText);
+      setMessage("Receipt details copied. You can paste and share them.");
+    } catch {
+      setMessage(
+        "Sharing was cancelled. Please try again or check your browser's sharing permissions."
+      );
     }
+  }
+
+  async function handleShare() {
+    if (loading || sharing || !image) return;
 
     setSharing(true);
-    setError("");
+    setMessage("");
 
     try {
-      if (
-        typeof navigator.canShare === "function" &&
-        !navigator.canShare({ files: [image] })
-      ) {
-        throw new Error("This browser cannot share receipt images directly.");
+      if (typeof navigator.share !== "function") {
+        await copyReceiptText();
+        return;
       }
 
-      await navigator.share({
-        title: "MOSCAT Payment Receipt",
-        files: [image]
-      });
-    } catch (err) {
-      if (err?.name !== "AbortError") {
-        setError(
-          err?.message || "Unable to share receipt image. Please try again."
-        );
+      let canShareImage = true;
+
+      if (typeof navigator.canShare === "function") {
+        canShareImage = navigator.canShare({ files: [image] });
+      }
+
+      if (canShareImage) {
+        await navigator.share({
+          title: "MOSCAT Payment Receipt",
+          files: [image]
+        });
+      } else {
+        // Text fallback when the browser cannot share image files.
+        await navigator.share({
+          title: "MOSCAT Payment Receipt",
+          text: receiptText
+        });
+      }
+    } catch (error) {
+      if (error?.name === "AbortError") {
+        await copyReceiptText();
+      } else {
+        await copyReceiptText();
       }
     } finally {
       setSharing(false);
     }
-  };
-
-  const handleDownload = () => {
-    if (!image) return;
-
-    const url = URL.createObjectURL(image);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = image.name;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-
-    window.setTimeout(() => URL.revokeObjectURL(url), 5000);
-  };
+  }
 
   return (
-    <div style={styles.overlay}>
-      <div style={styles.modal}>
+    <div style={styles.overlay} onClick={onClose}>
+      <div
+        style={styles.modal}
+        role="dialog"
+        aria-modal="true"
+        aria-label="MOSCAT receipt"
+        onClick={event => event.stopPropagation()}
+      >
         <div style={styles.header}>
           <div>
             <div style={styles.brand}>MOSCAT</div>
-            <div style={styles.heading}>Receipt preview</div>
+            <div style={styles.heading}>Transaction receipt</div>
             <div style={styles.subtitle}>
-              Your branded receipt image is ready.
+              Your branded receipt is ready to share.
             </div>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close receipt preview"
+            aria-label="Close receipt"
             style={styles.close}
           >
             ×
@@ -124,51 +148,41 @@ export default function ReceiptPreview({ receipt, onClose }) {
           {loading ? (
             <div style={styles.loading}>
               <div style={styles.spinner} />
-              <p>Generating your receipt image...</p>
+              <p>Preparing your receipt...</p>
             </div>
           ) : previewUrl ? (
             <img
               src={previewUrl}
-              alt="MOSCAT branded receipt image"
+              alt="MOSCAT branded receipt"
               style={styles.receiptImage}
             />
           ) : (
-            <div style={styles.error}>{error}</div>
+            <div style={styles.error}>
+              {message || "Receipt image unavailable."}
+            </div>
           )}
         </div>
 
-        {error && previewUrl && (
-          <div style={styles.notice}>{error}</div>
+        {message && (
+          <div style={styles.notice} role="status">
+            {message}
+          </div>
         )}
 
-        <div style={styles.actions}>
-          <button
-            type="button"
-            onClick={handleShare}
-            disabled={loading || sharing || !image}
-            style={{
-              ...styles.shareButton,
-              opacity: loading || sharing || !image ? 0.55 : 1
-            }}
-          >
-            {sharing ? "Opening share menu..." : "Share receipt image"}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleDownload}
-            disabled={loading || !image}
-            style={{
-              ...styles.downloadButton,
-              opacity: loading || !image ? 0.55 : 1
-            }}
-          >
-            Download receipt image
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handleShare}
+          disabled={loading || sharing || !image}
+          style={{
+            ...styles.shareButton,
+            opacity: loading || sharing || !image ? 0.55 : 1
+          }}
+        >
+          {sharing ? "Preparing share..." : "Share receipt"}
+        </button>
 
         <div style={styles.footer}>
-          ONE MOSCAT BRANDED PNG IMAGE
+          MOSCAT · SECURE DIGITAL RECEIPT
         </div>
       </div>
     </div>
@@ -182,6 +196,7 @@ const styles = {
     zIndex: 99999,
     background: "rgba(5, 3, 10, 0.9)",
     backdropFilter: "blur(12px)",
+    WebkitBackdropFilter: "blur(12px)",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
@@ -285,32 +300,16 @@ const styles = {
     fontSize: 12,
     lineHeight: 1.5
   },
-  actions: {
-    display: "flex",
-    flexDirection: "column",
-    gap: 10,
-    marginTop: 15
-  },
   shareButton: {
     width: "100%",
     border: "none",
     borderRadius: 13,
     padding: 15,
+    marginTop: 15,
     background: "linear-gradient(100deg, #a6ff69, #78e94c)",
     color: "#10140c",
     fontWeight: 900,
     fontSize: 14,
-    cursor: "pointer"
-  },
-  downloadButton: {
-    width: "100%",
-    border: "1px solid rgba(185,138,255,0.45)",
-    borderRadius: 13,
-    padding: 14,
-    background: "#241633",
-    color: "#fff",
-    fontWeight: 700,
-    fontSize: 13,
     cursor: "pointer"
   },
   footer: {
