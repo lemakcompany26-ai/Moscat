@@ -23,11 +23,34 @@ const makeCanvas = receipt => {
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, 1200, 1600);
 
-  // Receipt background
+  // Main white receipt paper
   ctx.fillStyle = "#ffffff";
   ctx.beginPath();
   ctx.roundRect(75, 65, 1050, 1470, 38);
   ctx.fill();
+
+  // Repeating transparent MOSCAT watermark
+  ctx.save();
+
+  ctx.beginPath();
+  ctx.roundRect(75, 65, 1050, 1470, 38);
+  ctx.clip();
+
+  ctx.translate(600, 800);
+  ctx.rotate(-Math.PI / 5);
+
+  ctx.globalAlpha = 0.065;
+  ctx.fillStyle = "#673c91";
+  ctx.font = "bold 76px Arial";
+  ctx.textAlign = "center";
+
+  for (let y = -1800; y <= 1800; y += 250) {
+    for (let x = -1500; x <= 1500; x += 520) {
+      ctx.fillText("MOSCAT", x, y);
+    }
+  }
+
+  ctx.restore();
 
   // Header
   ctx.fillStyle = "#190f29";
@@ -47,17 +70,39 @@ const makeCanvas = receipt => {
   ctx.font = "27px Arial";
   ctx.fillText("Official transaction record", 135, 310);
 
-  // Status
+  // Transaction status
   const status = safeText(receipt.status).toUpperCase();
-  const isSuccess = ["SUCCESS", "SUCCESSFUL", "COMPLETED", "PAID"].includes(status);
-  const isFailed = ["FAILED", "CANCELLED", "CANCELED", "REJECTED"].includes(status);
 
-  ctx.fillStyle = isSuccess ? "#e4f8ec" : isFailed ? "#ffe8ed" : "#fff4d9";
+  const isSuccess = [
+    "SUCCESS",
+    "SUCCESSFUL",
+    "COMPLETED",
+    "PAID"
+  ].includes(status);
+
+  const isFailed = [
+    "FAILED",
+    "CANCELLED",
+    "CANCELED",
+    "REJECTED"
+  ].includes(status);
+
+  ctx.fillStyle = isSuccess
+    ? "#e4f8ec"
+    : isFailed
+      ? "#ffe8ed"
+      : "#fff4d9";
+
   ctx.beginPath();
   ctx.roundRect(135, 455, 930, 105, 22);
   ctx.fill();
 
-  ctx.fillStyle = isSuccess ? "#16834a" : isFailed ? "#c52e4a" : "#94630a";
+  ctx.fillStyle = isSuccess
+    ? "#16834a"
+    : isFailed
+      ? "#c52e4a"
+      : "#94630a";
+
   ctx.font = "bold 34px Arial";
   ctx.fillText(status, 175, 520);
 
@@ -70,7 +115,7 @@ const makeCanvas = receipt => {
   ctx.font = "bold 76px Arial";
   ctx.fillText(money(receipt.amount), 135, 765);
 
-  // Divider and transaction details
+  // Divider
   ctx.strokeStyle = "#e9e3ef";
   ctx.lineWidth = 3;
   ctx.beginPath();
@@ -78,6 +123,7 @@ const makeCanvas = receipt => {
   ctx.lineTo(1065, 825);
   ctx.stroke();
 
+  // Transaction details
   const rows = [
     ["Service", safeText(receipt.service)],
     ["Reference", safeText(receipt.reference)],
@@ -97,7 +143,11 @@ const makeCanvas = receipt => {
     ctx.font = "bold 29px Arial";
 
     let display = value;
-    while (ctx.measureText(display).width > 600 && display.length > 12) {
+
+    while (
+      ctx.measureText(display).width > 600 &&
+      display.length > 12
+    ) {
       display = display.slice(0, -4) + "...";
     }
 
@@ -120,6 +170,8 @@ const makeCanvas = receipt => {
   ctx.textAlign = "center";
   ctx.fillText("Thank you for using MOSCAT.", 600, 1500);
 
+  ctx.textAlign = "left";
+
   return canvas;
 };
 
@@ -132,7 +184,11 @@ const canvasBlob = (canvas, type, quality) =>
   });
 
 const joinBytes = chunks => {
-  const size = chunks.reduce((total, chunk) => total + chunk.length, 0);
+  const size = chunks.reduce(
+    (total, chunk) => total + chunk.length,
+    0
+  );
+
   const output = new Uint8Array(size);
   let offset = 0;
 
@@ -145,21 +201,25 @@ const joinBytes = chunks => {
 };
 
 const makePdf = async jpegBlob => {
-  const imageBytes = new Uint8Array(await jpegBlob.arrayBuffer());
-  const encoder = new TextEncoder();
+  const imageBytes = new Uint8Array(
+    await jpegBlob.arrayBuffer()
+  );
 
+  const encoder = new TextEncoder();
   const objects = [];
   const offsets = [];
   let position = 0;
 
-  const add = bytes => {
-    objects.push(bytes);
-  };
-
+  const add = bytes => objects.push(bytes);
   const textBytes = value => encoder.encode(value);
 
-  add(textBytes("<< /Type /Catalog /Pages 2 0 R >>"));
-  add(textBytes("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"));
+  add(textBytes(
+    "<< /Type /Catalog /Pages 2 0 R >>"
+  ));
+
+  add(textBytes(
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"
+  ));
 
   add(textBytes(
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] " +
@@ -170,7 +230,9 @@ const makePdf = async jpegBlob => {
   const imageHeader = textBytes(
     "<< /Type /XObject /Subtype /Image /Width 1200 /Height 1600 " +
     "/ColorSpace /DeviceRGB /BitsPerComponent 8 " +
-    "/Filter /DCTDecode /Length " + imageBytes.length + " >>\nstream\n"
+    "/Filter /DCTDecode /Length " +
+    imageBytes.length +
+    " >>\nstream\n"
   );
 
   add(joinBytes([
@@ -184,24 +246,36 @@ const makePdf = async jpegBlob => {
   );
 
   add(joinBytes([
-    textBytes("<< /Length " + content.length + " >>\nstream\n"),
+    textBytes(
+      "<< /Length " +
+      content.length +
+      " >>\nstream\n"
+    ),
     content,
     textBytes("endstream")
   ]));
 
   const chunks = [];
   const header = textBytes("%PDF-1.4\n%MOSCAT\n");
+
   chunks.push(header);
   position += header.length;
 
   objects.forEach((object, index) => {
     offsets.push(position);
 
-    const start = textBytes(`${index + 1} 0 obj\n`);
+    const start = textBytes(
+      `${index + 1} 0 obj\n`
+    );
+
     const end = textBytes("\nendobj\n");
 
     chunks.push(start, object, end);
-    position += start.length + object.length + end.length;
+
+    position +=
+      start.length +
+      object.length +
+      end.length;
   });
 
   const xrefPosition = position;
@@ -209,24 +283,39 @@ const makePdf = async jpegBlob => {
   let xref = "xref\n0 6\n0000000000 65535 f \n";
 
   offsets.forEach(offset => {
-    xref += String(offset).padStart(10, "0") + " 00000 n \n";
+    xref +=
+      String(offset).padStart(10, "0") +
+      " 00000 n \n";
   });
 
   const trailer =
     xref +
     "trailer\n<< /Size 6 /Root 1 0 R >>\n" +
-    "startxref\n" + xrefPosition + "\n%%EOF";
+    "startxref\n" +
+    xrefPosition +
+    "\n%%EOF";
 
   chunks.push(textBytes(trailer));
 
-  return new Blob(chunks, { type: "application/pdf" });
+  return new Blob(chunks, {
+    type: "application/pdf"
+  });
 };
 
 export async function createReceiptFiles(receipt) {
   const canvas = makeCanvas(receipt);
 
-  const png = await canvasBlob(canvas, "image/png");
-  const jpeg = await canvasBlob(canvas, "image/jpeg", 0.95);
+  const png = await canvasBlob(
+    canvas,
+    "image/png"
+  );
+
+  const jpeg = await canvasBlob(
+    canvas,
+    "image/jpeg",
+    0.95
+  );
+
   const pdf = await makePdf(jpeg);
 
   const reference = safeText(receipt.reference)
@@ -236,12 +325,17 @@ export async function createReceiptFiles(receipt) {
   const filename = `MOSCAT-RECEIPT-${reference}`;
 
   return [
-    new File([png], `${filename}.png`, {
-      type: "image/png"
-    }),
-    new File([pdf], `${filename}.pdf`, {
-      type: "application/pdf"
-    })
+    new File(
+      [png],
+      `${filename}.png`,
+      { type: "image/png" }
+    ),
+
+    new File(
+      [pdf],
+      `${filename}.pdf`,
+      { type: "application/pdf" }
+    )
   ];
 }
 
@@ -268,14 +362,18 @@ export async function shareReceiptFiles(receipt) {
 
     link.href = url;
     link.download = file.name;
+
     document.body.appendChild(link);
     link.click();
     link.remove();
 
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, 1500);
   });
 
   alert(
-    "Your receipt image and PDF have been saved. Open WhatsApp and attach either file."
+    "Your receipt image and PDF have been saved. " +
+    "Open WhatsApp and attach either file."
   );
 }
