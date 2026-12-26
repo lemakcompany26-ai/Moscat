@@ -292,47 +292,53 @@ export default function Bills() {
             const ok = successful(row.status);
             const bad = failed(row.status);
 
-            return (
-              <article
-                className="mb-activity-card"
-                key={`${row.source || "bill"}-${row.id || row.reference || row.created_at}`}
-              >
-                <span className="mb-activity-icon">
-                  <Receipt size={18} />
-                </span>
+  return (
+  <article
+  className="mb-activity-card"
+  key={`${row.source || "bill"}-${row.id || row.reference || row.created_at}`}
+  role="button"
+  tabIndex={0}
+  aria-label={`Open ${displayService(row.service)} receipt for ${money(row.price)}`}
+  onClick={() => shareReceipt(row)}
+  onKeyDown={event => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      shareReceipt(row);
+    }
+  }}
+  style={{
+    cursor: "pointer",
+    transition: "transform 120ms ease, border-color 120ms ease"
+  }}
+>
+  <span className="mb-activity-icon">
+    <Receipt size={18} />
+  </span>
 
-                <div className="mb-activity-copy">
-                  <b>{displayService(row.service)}</b>
-                  <small>{formatDate(row.created_at)} · Bills service</small>
-                  <span className={`mb-activity-status ${ok ? "ok" : bad ? "bad" : "pending"}`}>
-                    {ok
-                      ? <CheckCircle2 size={12} />
-                      : bad
-                        ? <XCircle size={12} />
-                        : <Clock size={12} />}
-                    {row.status || "Pending"}
-                  </span>
-                  {row.reference && (
-                    <small>Reference: {row.reference}</small>
-                  )}
-                </div>
+  <div className="mb-activity-copy">
+    <b>{displayService(row.service)}</b>
+    <small>{formatDate(row.created_at)} · Bills service</small>
 
-                <strong>{money(row.price)}</strong>
+    <span className={`mb-activity-status ${ok ? "ok" : bad ? "bad" : "pending"}`}>
+      {ok
+        ? <CheckCircle2 size={12} />
+        : bad
+          ? <XCircle size={12} />
+          : <Clock size={12} />}
+      {row.status || "Pending"}
+    </span>
 
-                <button
-                  type="button"
-                  className="mb-receipt-share"
-                  onClick={() => shareReceipt(row)}
-                  aria-label="Preview Bills receipt"
-                  title="Preview receipt"
-                >
-                  <Receipt size={15} />
-                </button>
-              </article>
-            );
-          })}
-        </div>
-      )}
+    {row.reference && (
+      <small>Reference: {row.reference}</small>
+    )}
+  </div>
+
+  <strong>{money(row.price)}</strong>
+</article>
+  );
+  })}
+  </div>
+   )}
 
       {receiptPreview && (
         <ReceiptPreview
