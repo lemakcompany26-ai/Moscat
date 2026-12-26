@@ -340,23 +340,38 @@ export async function createReceiptFiles(receipt) {
 }
 
 export async function shareReceiptFiles(receipt) {
+  // Generate the real branded PNG and PDF files.
   const files = await createReceiptFiles(receipt);
 
+  const imageFile = files.find(file =>
+    file.type === "image/png"
+  );
+
+  const pdfFile = files.find(file =>
+    file.type === "application/pdf"
+  );
+
+  if (!imageFile || !pdfFile) {
+    throw new Error("Receipt image or PDF could not be generated.");
+  }
+
+  // Share attachments only — never send raw receipt text.
   if (
-    navigator.share &&
-    navigator.canShare &&
-    navigator.canShare({ files })
+    typeof navigator !== "undefined" &&
+    typeof navigator.share === "function" &&
+    typeof navigator.canShare === "function" &&
+    navigator.canShare({ files: [imageFile, pdfFile] })
   ) {
     await navigator.share({
       title: "MOSCAT Payment Receipt",
-      text: "Here is my MOSCAT payment receipt.",
-      files
+      files: [imageFile, pdfFile]
     });
 
     return;
   }
 
-  files.forEach(file => {
+  // Fallback: save both actual files for manual attachment.
+  for (const file of [imageFile, pdfFile]) {
     const url = URL.createObjectURL(file);
     const link = document.createElement("a");
 
@@ -367,13 +382,13 @@ export async function shareReceiptFiles(receipt) {
     link.click();
     link.remove();
 
-    setTimeout(() => {
+    window.setTimeout(() => {
       URL.revokeObjectURL(url);
-    }, 1500);
-  });
+    }, 3000);
+  }
 
   alert(
-    "Your receipt image and PDF have been saved. " +
-    "Open WhatsApp and attach either file."
+    "Your branded MOSCAT receipt image and PDF have been saved. Attach either file when sharing."
   );
 }
+
