@@ -2,11 +2,12 @@
 import React, { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import InnerPage from "../components/InnerPage";
-import { shareReceiptFiles } from "../utils/receiptShare";
+import ReceiptPreview from "../components/ReceiptPreview";
 
 const money = n =>
   "₦" + Number(n || 0).toLocaleString("en-NG", {
-    minimumFractionDigits: 2
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
   });
 
 const date = d =>
@@ -18,77 +19,82 @@ const categories = [
   "Email OTP", "Number Rental", "Proxy", "Virtual Card", "Other"
 ];
 
+const displayService = service =>
+  String(service || "MOSCAT order")
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\b\w/g, character => character.toUpperCase());
+
 export default function Transactions() {
   const [rows, setRows] = useState([]);
   const [filter, setFilter] = useState("All");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [receiptPreview, setReceiptPreview] = useState(null);
 
   async function load() {
     setLoading(true);
     setError("");
 
-    const {
-      data: { user },
-      error: authError
-    } = await supabase.auth.getUser();
+    try {
+      const {
+        data: { user },
+        error: authError
+      } = await supabase.auth.getUser();
 
-    if (authError || !user) {
-      setError("Please sign in to view transactions.");
-      setLoading(false);
-      return;
-    }
+      if (authError) throw authError;
 
-    const { data, error: queryError } = await supabase
-      .from("moscat_orders_summary")
-      .select(
-        "id,service,price,currency,created_at,status,reference,source,user_id"
-      )
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false });
+      if (!user) {
+        setError("Please sign in to view transactions.");
+        setLoading(false);
+        return;
+      }
 
-    if (queryError) {
-      setError("Could not load order history: " + queryError.message);
-    } else {
+      const { data, error: queryError } = await supabase
+        .from("moscat_orders_summary")
+        .select(
+          "id,service,price,currency,created_at,status,reference,source,user_id"
+        )
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false });
+
+      if (queryError) throw queryError;
+
       setRows(data || []);
+    } catch (err) {
+      setError("Could not load order history: " + (err?.message || "Unknown error"));
+      setRows([]);
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   }
 
   useEffect(() => {
     load();
   }, []);
 
-  async function shareTransactionReceipt(transaction) {
-    try {
-      await shareReceiptFiles({
-        service: String(
-          transaction.service || "MOSCAT order"
-        ).replaceAll("-", " "),
-        amount: transaction.price,
-        status: transaction.status || "Pending",
-        reference:
-          transaction.reference || transaction.id || "MOSCAT",
-        date: date(transaction.created_at)
-      });
-    } catch (error) {
-      if (error?.name !== "AbortError") {
-        window.alert(
-          error?.message || "Could not generate or share receipt."
-        );
-      }
-    }
+  function shareTransactionReceipt(transaction) {
+    setReceiptPreview({
+      service: displayService(transaction.service),
+      amount: transaction.price,
+      status: transaction.status || "Pending",
+      reference: transaction.reference || transaction.id || "MOSCAT",
+      date: date(transaction.created_at),
+      transactionId: transaction.id,
+      currency: transaction.currency || "NGN"
+    });
   }
 
   const filtered = rows.filter(row => {
     if (filter === "All") return true;
 
     const value = String(row.service || "").toLowerCase();
+    const selected = filter.toLowerCase();
 
     return (
-      value.includes(filter.toLowerCase().replaceAll(" ", "-")) ||
-      value.includes(filter.toLowerCase())
+      value.includes(selected.replaceAll(" ", "-")) ||
+      value.includes(selected)
     );
   });
 
@@ -99,11 +105,11 @@ export default function Transactions() {
     >
       <div className="mos-order-toolbar">
         <span>{rows.length} recorded orders</span>
-
         <button
           className="mos-secondary-btn"
           onClick={load}
           disabled={loading}
+          type="button"
         >
           {loading ? "Loading…" : "↻ Refresh"}
         </button>
@@ -115,7 +121,9 @@ export default function Transactions() {
           onChange={event => setFilter(event.target.value)}
         >
           {categories.map(category => (
-            <option key={category}>{category}</option>
+            <option key={category} value={category}>
+              {category}
+            </option>
           ))}
         </select>
       </div>
@@ -126,7 +134,7 @@ export default function Transactions() {
         </div>
       )}
 
-      {error && <p className="mos-message">{error}</p>}
+      {error && <p className="mos-message" role="alert">{error}</p>}
 
       {!loading && !error && !filtered.length && (
         <div className="mos-content-card">
@@ -138,28 +146,20 @@ export default function Transactions() {
       {!loading && filtered.map(transaction => (
         <article
           className="mos-transaction-card"
-          key={`${transaction.source}-${transaction.id}`}
+          key={`${transaction.source || "order"}-${transaction.id}`}
         >
           <div>
-            <strong>
-              {String(
-                transaction.service || "MOSCAT order"
-              ).replaceAll("-", " ")}
-            </strong>
-
+            <strong>{displayService(transaction.service)}</strong>
             <p>{transaction.source || "Service order"}</p>
             <small>{date(transaction.created_at)}</small>
           </div>
 
           <div className="mos-transaction-right">
             <strong>{money(transaction.price)}</strong>
-
             <span
-              className={
-                `mos-order-status ${
-                  String(transaction.status || "").toLowerCase()
-                }`
-              }
+              className={`mos-order-status ${String(
+                transaction.status || ""
+              ).toLowerCase()}`}
             >
               {transaction.status || "Pending"}
             </span>
@@ -176,10 +176,17 @@ export default function Transactions() {
             className="mos-secondary-btn"
             onClick={() => shareTransactionReceipt(transaction)}
           >
-            Share receipt
+            Preview receipt
           </button>
         </article>
       ))}
+
+      {receiptPreview && (
+        <ReceiptPreview
+          receipt={receiptPreview}
+          onClose={() => setReceiptPreview(null)}
+        />
+      )}
     </InnerPage>
   );
 }
