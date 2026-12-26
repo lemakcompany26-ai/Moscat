@@ -2,15 +2,10 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import InnerPage from "../components/InnerPage";
-import { shareReceiptFiles } from "../utils/receiptShare";
+import ReceiptPreview from "../components/ReceiptPreview";
 import {
-  ArrowDownLeft,
-  RefreshCw,
-  ShieldCheck,
-  Loader2,
-  CheckCircle2,
-  CreditCard,
-  AlertTriangle
+  ArrowDownLeft, RefreshCw, ShieldCheck, Loader2,
+  CheckCircle2, CreditCard, AlertTriangle
 } from "lucide-react";
 
 const FUNDING_CHARGE = 50;
@@ -36,14 +31,9 @@ function isFundingTransaction(transaction) {
   if (fundingTypes.some(value => type.includes(value))) return true;
 
   return [
-    "wallet funding",
-    "wallet deposit",
-    "wallet top up",
-    "wallet top-up",
-    "paystack funding",
-    "korapay funding",
-    "paystack deposit",
-    "korapay deposit"
+    "wallet funding", "wallet deposit", "wallet top up",
+    "wallet top-up", "paystack funding", "korapay funding",
+    "paystack deposit", "korapay deposit"
   ].some(value => description.includes(value));
 }
 
@@ -74,6 +64,7 @@ export default function Wallet() {
   const [paying, setPaying] = useState("");
   const [notice, setNotice] = useState("");
   const [isError, setIsError] = useState(false);
+  const [receiptPreview, setReceiptPreview] = useState(null);
 
   const [funding, setFunding] = useState({
     paystack_enabled: true,
@@ -277,25 +268,18 @@ export default function Wallet() {
     }
   }
 
-  // Shared Moscat PNG + PDF receipt
-  async function shareFundingReceipt(transaction) {
-    try {
-      await shareReceiptFiles({
-        service: transaction.description || "Wallet funding",
-        amount: transaction.amount,
-        status: transaction.status || "Pending",
-        reference: transaction.reference || transaction.id || "MOSCAT",
-        date: transaction.created_at
-          ? new Date(transaction.created_at).toLocaleString("en-NG")
-          : "—"
-      });
-    } catch (error) {
-      if (error?.name !== "AbortError") {
-        window.alert(
-          error?.message || "Could not generate or share receipt."
-        );
-      }
-    }
+  function shareFundingReceipt(transaction) {
+    setReceiptPreview({
+      service: transaction.description || "Wallet funding",
+      amount: transaction.amount,
+      status: transaction.status || "Pending",
+      reference: transaction.reference || transaction.id || "MOSCAT",
+      date: transaction.created_at
+        ? new Date(transaction.created_at).toLocaleString("en-NG")
+        : "—",
+      transactionId: transaction.id,
+      currency: "NGN"
+    });
   }
 
   const presets = [1000, 2000, 5000, 10000, 20000, 50000];
@@ -408,8 +392,7 @@ export default function Wallet() {
             <div className="mw-method-top">
               <span className="mw-logo mw-stack">P</span>
               <span className={
-                "mw-status " +
-                (funding.paystack_enabled ? "mw-active" : "")
+                "mw-status " + (funding.paystack_enabled ? "mw-active" : "")
               }>
                 {funding.paystack_enabled ? "Available" : "Unavailable"}
               </span>
@@ -421,9 +404,7 @@ export default function Wallet() {
             <button
               className="mw-primary"
               type="button"
-              disabled={
-                !!paying || !validAmount || !funding.paystack_enabled
-              }
+              disabled={!!paying || !validAmount || !funding.paystack_enabled}
               onClick={() => checkout("paystack")}
             >
               {paying === "paystack"
@@ -438,8 +419,7 @@ export default function Wallet() {
             <div className="mw-method-top">
               <span className="mw-logo mw-kora">K</span>
               <span className={
-                "mw-status " +
-                (funding.korapay_enabled ? "mw-active" : "")
+                "mw-status " + (funding.korapay_enabled ? "mw-active" : "")
               }>
                 {funding.korapay_enabled ? "Available" : "Unavailable"}
               </span>
@@ -451,9 +431,7 @@ export default function Wallet() {
             <button
               className="mw-primary"
               type="button"
-              disabled={
-                !!paying || !validAmount || !funding.korapay_enabled
-              }
+              disabled={!!paying || !validAmount || !funding.korapay_enabled}
               onClick={() => checkout("korapay")}
             >
               {paying === "korapay"
@@ -502,9 +480,7 @@ export default function Wallet() {
               </div>
 
               <div className="mw-tx-info">
-                <strong>
-                  {transaction.description || "Wallet funding"}
-                </strong>
+                <strong>{transaction.description || "Wallet funding"}</strong>
 
                 <small>
                   {transaction.created_at
@@ -522,9 +498,9 @@ export default function Wallet() {
                   type="button"
                   className="mw-receipt-share"
                   onClick={() => shareFundingReceipt(transaction)}
-                  title="Share receipt as image and PDF"
+                  title="Preview branded receipt"
                 >
-                  Share receipt
+                  Preview receipt
                 </button>
               </div>
 
@@ -540,15 +516,20 @@ export default function Wallet() {
         <div
           className="mw-notice"
           role="status"
-          style={{
-            borderColor: isError ? "#a74747" : "#287c55"
-          }}
+          style={{ borderColor: isError ? "#a74747" : "#287c55" }}
         >
           {isError
             ? <AlertTriangle size={17} />
             : <CheckCircle2 size={17} />}
           {notice}
         </div>
+      )}
+
+      {receiptPreview && (
+        <ReceiptPreview
+          receipt={receiptPreview}
+          onClose={() => setReceiptPreview(null)}
+        />
       )}
     </InnerPage>
   );
