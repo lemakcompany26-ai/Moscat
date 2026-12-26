@@ -1,76 +1,24 @@
-import { shareReceiptFiles } from "../utils/receiptShare";
 
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import InnerPage from "../components/InnerPage";
+import ReceiptPreview from "../components/ReceiptPreview";
 import { useServiceAccess } from "../hooks/useServiceAccess";
 import {
-  ArrowRight,
-  RefreshCw,
-  Smartphone,
-  Wifi,
-  Tv,
-  Lightbulb,
-  Ticket,
-  GraduationCap,
-  Receipt,
-  CheckCircle2,
-  XCircle,
-  Clock,
-  Lock
+  ArrowRight, RefreshCw, Smartphone, Wifi, Tv, Lightbulb,
+  Ticket, GraduationCap, Receipt, CheckCircle2, XCircle,
+  Clock, Lock
 } from "lucide-react";
 import "./Bills.css";
 
 const actions = [
-  {
-    name: "Airtime",
-    desc: "Recharge any Nigerian network",
-    icon: Smartphone,
-    to: "/services/airtime",
-    tone: "mtn",
-    service: "airtime"
-  },
-  {
-    name: "Data",
-    desc: "Buy affordable data bundles",
-    icon: Wifi,
-    to: "/services/data-bundles",
-    tone: "glo",
-    service: "data-bundles"
-  },
-  {
-    name: "Cable TV",
-    desc: "Renew your TV subscription",
-    icon: Tv,
-    to: "/services/cable-tv",
-    tone: "dstv",
-    service: "cable-tv"
-  },
-  {
-    name: "Electricity",
-    desc: "Pay your electricity bill",
-    icon: Lightbulb,
-    to: "/services/electricity",
-    tone: "power",
-    service: "electricity"
-  },
-  {
-    name: "Betting",
-    desc: "Fund your betting account",
-    icon: Ticket,
-    to: "/services/betting-funding",
-    tone: "bet",
-    service: "betting-funding"
-  },
-  {
-    name: "Education PINs",
-    desc: "Examination and school PINs",
-    icon: GraduationCap,
-    to: "/services/education-pins",
-    tone: "edu",
-    service: "education-pins"
-  }
+  { name: "Airtime", desc: "Recharge any Nigerian network", icon: Smartphone, to: "/services/airtime", tone: "mtn", service: "airtime" },
+  { name: "Data", desc: "Buy affordable data bundles", icon: Wifi, to: "/services/data-bundles", tone: "glo", service: "data-bundles" },
+  { name: "Cable TV", desc: "Renew your TV subscription", icon: Tv, to: "/services/cable-tv", tone: "dstv", service: "cable-tv" },
+  { name: "Electricity", desc: "Pay your electricity bill", icon: Lightbulb, to: "/services/electricity", tone: "power", service: "electricity" },
+  { name: "Betting", desc: "Fund your betting account", icon: Ticket, to: "/services/betting-funding", tone: "bet", service: "betting-funding" },
+  { name: "Education PINs", desc: "Examination and school PINs", icon: GraduationCap, to: "/services/education-pins", tone: "edu", service: "education-pins" }
 ];
 
 const money = amount =>
@@ -81,38 +29,18 @@ const money = amount =>
 
 const formatDate = value => {
   if (!value) return "—";
-
   const parsed = new Date(value);
-
-  return Number.isNaN(parsed.getTime())
-    ? "—"
-    : parsed.toLocaleString("en-NG");
+  return Number.isNaN(parsed.getTime()) ? "—" : parsed.toLocaleString("en-NG");
 };
 
 const successful = status =>
-  [
-    "success",
-    "successful",
-    "completed",
-    "paid",
-    "confirmed",
-    "received"
-  ].includes(String(status || "").toLowerCase());
+  ["success", "successful", "completed", "paid", "confirmed", "received"]
+    .includes(String(status || "").toLowerCase());
 
 const failed = status =>
-  [
-    "failed",
-    "cancelled",
-    "canceled",
-    "expired",
-    "rejected"
-  ].includes(String(status || "").toLowerCase());
+  ["failed", "cancelled", "canceled", "expired", "rejected"]
+    .includes(String(status || "").toLowerCase());
 
-/*
- * Only allow the six Moscat Bills services.
- * Wallet funding, OTP, rentals, SMM and Bulk SMS
- * are deliberately excluded.
- */
 const isBillsService = service => {
   const value = String(service || "")
     .toLowerCase()
@@ -142,6 +70,7 @@ export default function Bills() {
   const [orderRows, setOrderRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [receiptPreview, setReceiptPreview] = useState(null);
 
   const {
     isEnabled,
@@ -154,53 +83,28 @@ export default function Bills() {
     setError("");
 
     try {
-      const {
-        data: authData,
-        error: authError
-      } = await supabase.auth.getUser();
+      const { data: authData, error: authError } =
+        await supabase.auth.getUser();
 
       if (authError) throw authError;
-
       const user = authData?.user;
 
       if (!user) {
-        throw new Error(
-          "Please sign in to view your Bills transactions."
-        );
+        throw new Error("Please sign in to view your Bills transactions.");
       }
 
-      /*
-       * IMPORTANT:
-       * Bills history reads service orders only.
-       * It does not query wallet_transactions.
-       */
-      const {
-        data,
-        error: queryError
-      } = await supabase
+      const { data, error: queryError } = await supabase
         .from("moscat_orders_summary")
-        .select(
-          "id,service,price,currency,created_at,status,reference,source"
-        )
+        .select("id,service,price,currency,created_at,status,reference,source")
         .eq("user_id", user.id)
-        .order("created_at", {
-          ascending: false
-        })
+        .order("created_at", { ascending: false })
         .limit(200);
 
       if (queryError) throw queryError;
 
-      const billOrders = (data || []).filter(row =>
-        isBillsService(row.service)
-      );
-
-      setOrderRows(billOrders);
+      setOrderRows((data || []).filter(row => isBillsService(row.service)));
     } catch (err) {
-      setError(
-        err?.message ||
-        "Could not load your Bills transactions."
-      );
-
+      setError(err?.message || "Could not load your Bills transactions.");
       setOrderRows([]);
     } finally {
       setLoading(false);
@@ -212,16 +116,13 @@ export default function Bills() {
   }, []);
 
   const activity = useMemo(() => {
-    return [...orderRows]
-      .sort((a, b) =>
-        new Date(b.created_at || 0) -
-        new Date(a.created_at || 0)
-      );
+    return [...orderRows].sort((a, b) =>
+      new Date(b.created_at || 0) - new Date(a.created_at || 0)
+    );
   }, [orderRows]);
 
   const today = useMemo(() => {
     const todayDate = new Date().toDateString();
-
     return activity.filter(row =>
       row.created_at &&
       new Date(row.created_at).toDateString() === todayDate
@@ -231,66 +132,40 @@ export default function Bills() {
   const stats = useMemo(() => ({
     spend: today
       .filter(row => !failed(row.status))
-      .reduce(
-        (sum, row) => sum + Number(row.price || 0),
-        0
-      ),
-
+      .reduce((sum, row) => sum + Number(row.price || 0), 0),
     count: today.length,
-
-    success: today.filter(row =>
-      successful(row.status)
-    ).length,
-
-    failed: today.filter(row =>
-      failed(row.status)
-    ).length
+    success: today.filter(row => successful(row.status)).length,
+    failed: today.filter(row => failed(row.status)).length
   }), [today]);
 
   async function refreshAll() {
-    await Promise.all([
-      loadActivity(),
-      refreshServiceAccess()
-    ]);
+    await Promise.all([loadActivity(), refreshServiceAccess()]);
   }
 
-  async function shareReceipt(row) {
-  try {
-    await shareReceiptFiles({
+  function shareReceipt(row) {
+    setReceiptPreview({
       service: displayService(row.service),
       amount: row.price,
       status: row.status || "Pending",
       reference: row.reference || row.id || "MOSCAT",
-      date: formatDate(row.created_at)
+      date: formatDate(row.created_at),
+      transactionId: row.id,
+      currency: row.currency || "NGN"
     });
-  } catch (err) {
-    if (err?.name !== "AbortError") {
-      window.alert(
-        err?.message || "Could not generate or share receipt."
-      );
-    }
-  }
   }
 
   function renderServiceCard(action) {
     const Icon = action.icon;
-    const disabled =
-      accessLoading || !isEnabled(action.service);
+    const disabled = accessLoading || !isEnabled(action.service);
 
     const content = (
       <>
-        <span>
-          <Icon size={21} />
-        </span>
-
+        <span><Icon size={21} /></span>
         <b>{action.name}</b>
-
         <small>{action.desc}</small>
-
         {disabled
           ? <Lock size={15} className="mb-action-arrow" />
-          : <ArrowRight size={15} className="mb-action-arrow" />
-        }
+          : <ArrowRight size={15} className="mb-action-arrow" />}
       </>
     );
 
@@ -303,12 +178,9 @@ export default function Bills() {
           title="This service is unavailable"
         >
           {content}
-
           <small className="mb-service-locked-label">
             <Lock size={12} />
-            {accessLoading
-              ? "Checking access…"
-              : "Service unavailable"}
+            {accessLoading ? "Checking access…" : "Service unavailable"}
           </small>
         </div>
       );
@@ -333,19 +205,9 @@ export default function Bills() {
       <div className="mb-hub-hero">
         <div>
           <span>MOSCAT PAYMENT HUB</span>
-
-          <h2>
-            Everything paid.
-            <br />
-            <em>One simple place.</em>
-          </h2>
-
-          <p>
-            Manage airtime, data and essential bills
-            with your MOSCAT wallet.
-          </p>
+          <h2>Everything paid.<br /><em>One simple place.</em></h2>
+          <p>Manage airtime, data and essential bills with your MOSCAT wallet.</p>
         </div>
-
         <div className="mb-hub-orb">₦</div>
       </div>
 
@@ -355,19 +217,16 @@ export default function Bills() {
           <b>{loading ? "—" : money(stats.spend)}</b>
           <span>Bill purchases only</span>
         </article>
-
         <article>
           <small>Transactions</small>
           <b>{loading ? "—" : stats.count}</b>
           <span>Today</span>
         </article>
-
         <article>
           <small>Successful</small>
           <b>{loading ? "—" : stats.success}</b>
           <span>Today</span>
         </article>
-
         <article>
           <small>Failed</small>
           <b>{loading ? "—" : stats.failed}</b>
@@ -390,11 +249,9 @@ export default function Bills() {
         <div>
           <h3>BILLS TRANSACTION HISTORY</h3>
           <p>
-            Airtime, data, electricity, cable TV,
-            betting and education payments only.
+            Airtime, data, electricity, cable TV, betting and education payments only.
           </p>
         </div>
-
         <div className="mb-hub-links">
           <button
             type="button"
@@ -408,18 +265,13 @@ export default function Bills() {
       </div>
 
       {error && (
-        <div className="mb-hub-empty" role="alert">
-          {error}
-        </div>
+        <div className="mb-hub-empty" role="alert">{error}</div>
       )}
 
       {loading && (
         <div className="mb-recent-list">
           {[1, 2, 3].map(index => (
-            <div
-              className="mb-activity-skeleton"
-              key={index}
-            />
+            <div className="mb-activity-skeleton" key={index} />
           ))}
         </div>
       )}
@@ -427,12 +279,9 @@ export default function Bills() {
       {!loading && !error && !activity.length && (
         <div className="mb-hub-empty">
           <Receipt size={25} />
-
           <b>No Bills transactions yet</b>
-
           <span>
-            Your airtime, data, electricity, cable TV,
-            betting and education payments will appear here.
+            Your airtime, data, electricity, cable TV, betting and education payments will appear here.
           </span>
         </div>
       )}
@@ -454,49 +303,28 @@ export default function Bills() {
 
                 <div className="mb-activity-copy">
                   <b>{displayService(row.service)}</b>
-
-                  <small>
-                    {formatDate(row.created_at)}
-                    {" · "}
-                    Bills service
-                  </small>
-
-                  <span
-                    className={`mb-activity-status ${
-                      ok
-                        ? "ok"
-                        : bad
-                          ? "bad"
-                          : "pending"
-                    }`}
-                  >
+                  <small>{formatDate(row.created_at)} · Bills service</small>
+                  <span className={`mb-activity-status ${ok ? "ok" : bad ? "bad" : "pending"}`}>
                     {ok
                       ? <CheckCircle2 size={12} />
                       : bad
                         ? <XCircle size={12} />
-                        : <Clock size={12} />
-                    }
-
+                        : <Clock size={12} />}
                     {row.status || "Pending"}
                   </span>
-
                   {row.reference && (
-                    <small>
-                      Reference: {row.reference}
-                    </small>
+                    <small>Reference: {row.reference}</small>
                   )}
                 </div>
 
-                <strong>
-                  {money(row.price)}
-                </strong>
+                <strong>{money(row.price)}</strong>
 
                 <button
                   type="button"
                   className="mb-receipt-share"
                   onClick={() => shareReceipt(row)}
-                  aria-label="Share Bills receipt"
-                  title="Share receipt"
+                  aria-label="Preview Bills receipt"
+                  title="Preview receipt"
                 >
                   <Receipt size={15} />
                 </button>
@@ -504,6 +332,13 @@ export default function Bills() {
             );
           })}
         </div>
+      )}
+
+      {receiptPreview && (
+        <ReceiptPreview
+          receipt={receiptPreview}
+          onClose={() => setReceiptPreview(null)}
+        />
       )}
     </InnerPage>
   );
