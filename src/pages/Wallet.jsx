@@ -1,8 +1,6 @@
-
 import React, { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import InnerPage from "../components/InnerPage";
-import ManualDepositPanel from "../components/ManualDepositPanel";
 import {
   Wallet as WalletIcon,
   ArrowDownLeft,
@@ -12,7 +10,6 @@ import {
   Loader2,
   CheckCircle2,
   CreditCard,
-  Landmark,
   AlertTriangle
 } from "lucide-react";
 
@@ -54,7 +51,6 @@ export default function Wallet() {
   const [funding, setFunding] = useState({
     paystack_enabled: true,
     korapay_enabled: true,
-    manual_enabled: true,
     notice: ""
   });
 
@@ -86,7 +82,7 @@ export default function Wallet() {
           .limit(25),
 
         supabase.from("moscat_wallet_funding_settings")
-          .select("paystack_enabled,korapay_enabled,manual_enabled,notice")
+          .select("paystack_enabled,korapay_enabled,notice")
           .eq("id", true)
           .maybeSingle()
       ]);
@@ -102,7 +98,6 @@ export default function Wallet() {
         setFunding({
           paystack_enabled: f.data.paystack_enabled,
           korapay_enabled: f.data.korapay_enabled,
-          manual_enabled: f.data.manual_enabled,
           notice: f.data.notice || ""
         });
       }
@@ -363,43 +358,16 @@ export default function Wallet() {
                   : "Temporarily unavailable"}
             </button>
           </article>
-
-          {funding.manual_enabled && (
-            <article className="mw-method mw-manual-method">
-              <div className="mw-method-top">
-                <span className="mw-logo mw-opay">
-                  <Landmark size={20} />
-                </span>
-                <span className="mw-status">Admin verified</span>
-              </div>
-
-              <h3>Manual payment</h3>
-              <p>
-                Transfer to the displayed bank account and upload your receipt.
-              </p>
-
-              <a href="#manual-deposit" className="mw-primary">
-                Continue with manual payment
-                <ArrowDownLeft size={17} />
-              </a>
-            </article>
-          )}
         </div>
 
         <div className="mw-secure-note">
           <ShieldCheck size={18} />
           <span>
             Online payments are credited only after secure provider
-            verification. Manual transfers require admin approval.
+            verification. Only automated online payments are accepted.
           </span>
         </div>
       </section>
-
-      {funding.manual_enabled && (
-        <div id="manual-deposit">
-          <ManualDepositPanel />
-        </div>
-      )}
 
       <section className="mw-history">
         <div className="mw-history-head">
