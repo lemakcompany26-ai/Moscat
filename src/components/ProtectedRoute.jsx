@@ -1,73 +1,191 @@
-
 import React, { useEffect, useState } from "react";
-import { Navigate, useLocation } from "react-router-dom";
+import {
+  Navigate,
+  useLocation,
+} from "react-router-dom";
 import { supabase } from "../lib/supabase";
+
+const CUSTOMER_EXPIRY_KEY =
+  "moscat_customer_expires_at";
+
+const CUSTOMER_SESSION_DURATION =
+  20 * 60 * 1000;
 
 export default function ProtectedRoute({ children }) {
   const location = useLocation();
+
   const [status, setStatus] = useState("loading");
 
   useEffect(() => {
     let active = true;
     let resolved = false;
+    let expiryTimer = null;
 
-    const finishInitialCheck = (session) => {
+    const clearCustomerExpiry = () => {
+      localStorage.removeItem(CUSTOMER_EXPIRY_KEY);
+    };
+
+    const showLogin = () => {
+      if (!active) return;
+
+      resolved = true;
+      clearTimeout(expiryTimer);
+      setStatus("login");
+    };
+
+    const verifyCustomerSession = async (session) => {
+      if (!active || resolved) return;
+
+      try {
+        if (!session?.user) {
+          clearCustomerExpiry();
+          showLogin();
+          return;
+        }
+
+        const { data, error } = await supabase.auth.getUser(
+          session.access_token
+        );
+
+        if (error) throw error;
+
+        const user = data?.user;
+
+        // An administrator account must never be accepted
+        // as a customer session.
+        if (user?.app_metadata?.role === "admin") {
+          await supabase.auth.signOut();
+          clearCustomerExpiry();
+          showLogin();
+          return;
+        }
+
+        const expiresAt = Number(
+          localStorage.getItem(CUSTOMER_EXPIRY_KEY) || 0
+        );
+
+        // Do not silently create a new customer session
+        // simply because a Supabase token still exists.
+        if (!expiresAt) {
+          await supabase.auth.signOut();
+          clearCustomerExpiry();
+          showLogin();
+          return;
+        }
+
+        if (Date.now() >= expiresAt) {
+          clearCustomerExpiry();
+
+          // Sign out only the customer Supabase client.
+          await supabase.auth.signOut();
+
+          showLogin();
+          return;
+        }
+
+        resolved = true;
+        clearTimeout(expiryTimer);
+
+        expiryTimer = window.setTimeout(async () => {
+          if (!active) return;
+
+          clearCustomerExpiry();
+
+          try {
+            await supabase.auth.signOut();
+          } finally {
+            showLogin();
+          }
+        }, expiresAt - Date.now());
+
+        setStatus("ready");
+      } catch (error) {
+        console.error(
+          "Customer session verification failed:",
+          error
+        );
+
+        clearCustomerExpiry();
+
+        try {
+          await supabase.auth.signOut();
+        } catch {
+          // Keep the protected route closed if sign-out fails.
+        }
+
+        showLogin();
+      }
+    };
+
+    const initialTimeout = window.setTimeout(() => {
       if (!active || resolved) return;
 
       resolved = true;
-      clearTimeout(timer);
-      setStatus(session?.user ? "ready" : "login");
-    };
-
-    const timer = window.setTimeout(() => {
-      if (active && !resolved) {
-        resolved = true;
-        setStatus("login");
-      }
+      setStatus("login");
     }, 15000);
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      if (!active) return;
+    } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        if (!active) return;
 
-      if (event === "INITIAL_SESSION") {
-        finishInitialCheck(session);
-        return;
-      }
+        if (event === "INITIAL_SESSION") {
+          verifyCustomerSession(session);
+          return;
+        }
 
-      if (event === "SIGNED_OUT") {
-        resolved = true;
-        clearTimeout(timer);
-        setStatus("login");
-        return;
-      }
+        if (event === "SIGNED_OUT") {
+          clearCustomerExpiry();
+          showLogin();
+          return;
+        }
 
-      if (
-        event === "SIGNED_IN" ||
-        event === "TOKEN_REFRESHED" ||
-        event === "USER_UPDATED"
-      ) {
-        resolved = true;
-        clearTimeout(timer);
-        setStatus(session?.user ? "ready" : "login");
+        if (
+          event === "SIGNED_IN" ||
+          event === "TOKEN_REFRESHED" ||
+          event === "USER_UPDATED"
+        ) {
+          // Keep the existing expiry. Refreshing a token
+          // must not extend the 20-minute browser session.
+          resolved = false;
+
+          window.setTimeout(() => {
+            if (active) {
+              verifyCustomerSession(session);
+            }
+          }, 0);
+        }
       }
-    });
+    );
 
     supabase.auth
       .getSession()
       .then(({ data, error }) => {
-        if (!active) return;
+        if (!active || resolved) return;
 
-        finishInitialCheck(error ? null : data?.session);
+        clearTimeout(initialTimeout);
+
+        if (error) {
+          showLogin();
+          return;
+        }
+
+        verifyCustomerSession(data?.session);
       })
       .catch(() => {
-        finishInitialCheck(null);
+        if (!active) return;
+
+        clearTimeout(initialTimeout);
+        showLogin();
       });
 
     return () => {
       active = false;
-      clearTimeout(timer);
+
+      clearTimeout(initialTimeout);
+      clearTimeout(expiryTimer);
+
       subscription.unsubscribe();
     };
   }, []);
@@ -106,7 +224,9 @@ export default function ProtectedRoute({ children }) {
           <style>
             {`
               @keyframes moscat-spin {
-                to { transform: rotate(360deg); }
+                to {
+                  transform: rotate(360deg);
+                }
               }
             `}
           </style>
@@ -120,7 +240,9 @@ export default function ProtectedRoute({ children }) {
       <Navigate
         to="/login"
         replace
-        state={{ from: location.pathname }}
+        state={{
+          from: location.pathname,
+        }}
       />
     );
   }
