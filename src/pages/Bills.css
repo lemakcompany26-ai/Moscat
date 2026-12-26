@@ -144,3 +144,16 @@
 .mb-receipt-share:active {
   transform: scale(.96);
 }
+.mos-transaction-card[role="button"]:active,
+.mw-transaction[role="button"]:active,
+.mb-activity-card[role="button"]:active {
+  transform: scale(0.99);
+  border-color: rgba(185, 138, 255, 0.75);
+}
+
+.mos-transaction-card[role="button"]:focus-visible,
+.mw-transaction[role="button"]:focus-visible,
+.mb-activity-card[role="button"]:focus-visible {
+  outline: 2px solid #a6ff69;
+  outline-offset: 3px;
+}
