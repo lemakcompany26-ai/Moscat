@@ -16,159 +16,212 @@ const makeCanvas = receipt => {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Unable to create receipt image.");
 
-  const gradient = ctx.createLinearGradient(0, 0, 1200, 1600);
-  gradient.addColorStop(0, "#100a19");
-  gradient.addColorStop(1, "#241438");
+  // Full MOSCAT branded background
+  const bg = ctx.createLinearGradient(0, 0, 1200, 1600);
+  bg.addColorStop(0, "#090510");
+  bg.addColorStop(0.45, "#190d29");
+  bg.addColorStop(1, "#32164b");
 
-  ctx.fillStyle = gradient;
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 1200, 1600);
 
-  // Main white receipt paper
-  ctx.fillStyle = "#ffffff";
-  ctx.beginPath();
-  ctx.roundRect(75, 65, 1050, 1470, 38);
-  ctx.fill();
+  // Violet background glow
+  const glow = ctx.createRadialGradient(600, 500, 50, 600, 500, 850);
+  glow.addColorStop(0, "rgba(139, 65, 210, 0.30)");
+  glow.addColorStop(1, "rgba(10, 5, 18, 0)");
 
-  // Repeating transparent MOSCAT watermark
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 1200, 1600);
+
+  // Repeated watermark across the whole receipt
   ctx.save();
-
-  ctx.beginPath();
-  ctx.roundRect(75, 65, 1050, 1470, 38);
-  ctx.clip();
-
   ctx.translate(600, 800);
   ctx.rotate(-Math.PI / 5);
-
-  ctx.globalAlpha = 0.065;
-  ctx.fillStyle = "#673c91";
-  ctx.font = "bold 76px Arial";
+  ctx.globalAlpha = 0.105;
+  ctx.fillStyle = "#d7b4ff";
+  ctx.font = "bold 78px Arial";
   ctx.textAlign = "center";
 
-  for (let y = -1800; y <= 1800; y += 250) {
-    for (let x = -1500; x <= 1500; x += 520) {
+  for (let y = -2000; y <= 2000; y += 250) {
+    for (let x = -1800; x <= 1800; x += 620) {
       ctx.fillText("MOSCAT", x, y);
     }
   }
-
   ctx.restore();
 
-  // Header
-  ctx.fillStyle = "#190f29";
+  // Main receipt panel
+  ctx.fillStyle = "rgba(20, 12, 32, 0.94)";
   ctx.beginPath();
-  ctx.roundRect(75, 65, 1050, 340, 38);
+  ctx.roundRect(65, 55, 1070, 1490, 42);
   ctx.fill();
 
-  ctx.fillStyle = "#c9a5ff";
-  ctx.font = "bold 35px Arial";
-  ctx.fillText("MOSCAT", 135, 155);
+  ctx.strokeStyle = "rgba(190, 130, 255, 0.65)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(65, 55, 1070, 1490, 42);
+  ctx.stroke();
+
+  // Header panel
+  const header = ctx.createLinearGradient(65, 55, 1135, 410);
+  header.addColorStop(0, "#32154c");
+  header.addColorStop(1, "#170d27");
+
+  ctx.fillStyle = header;
+  ctx.beginPath();
+  ctx.roundRect(65, 55, 1070, 350, 42);
+  ctx.fill();
+
+  ctx.fillStyle = "#b98aff";
+  ctx.font = "bold 42px Arial";
+  ctx.fillText("MOSCAT", 130, 155);
 
   ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 55px Arial";
-  ctx.fillText("PAYMENT RECEIPT", 135, 245);
+  ctx.font = "bold 62px Arial";
+  ctx.fillText("PAYMENT RECEIPT", 130, 255);
 
-  ctx.fillStyle = "#cbbbdc";
-  ctx.font = "27px Arial";
-  ctx.fillText("Official transaction record", 135, 310);
+  ctx.fillStyle = "#d3c1e7";
+  ctx.font = "28px Arial";
+  ctx.fillText("Official transaction record", 130, 320);
 
-  // Transaction status
+  // Neon green header accent
+  ctx.fillStyle = "#a6ff69";
+  ctx.beginPath();
+  ctx.roundRect(130, 355, 180, 8, 4);
+  ctx.fill();
+
+  // Status
   const status = safeText(receipt.status).toUpperCase();
 
   const isSuccess = [
-    "SUCCESS",
-    "SUCCESSFUL",
-    "COMPLETED",
-    "PAID"
+    "SUCCESS", "SUCCESSFUL", "COMPLETED", "PAID"
   ].includes(status);
 
   const isFailed = [
-    "FAILED",
-    "CANCELLED",
-    "CANCELED",
-    "REJECTED"
+    "FAILED", "CANCELLED", "CANCELED", "REJECTED"
   ].includes(status);
 
-  ctx.fillStyle = isSuccess
-    ? "#e4f8ec"
+  const statusColor = isSuccess
+    ? "#a6ff69"
     : isFailed
-      ? "#ffe8ed"
-      : "#fff4d9";
+      ? "#ff758d"
+      : "#ffd36b";
 
+  const statusBg = isSuccess
+    ? "rgba(166, 255, 105, 0.13)"
+    : isFailed
+      ? "rgba(255, 117, 141, 0.13)"
+      : "rgba(255, 211, 107, 0.13)";
+
+  ctx.fillStyle = statusBg;
   ctx.beginPath();
-  ctx.roundRect(135, 455, 930, 105, 22);
+  ctx.roundRect(130, 455, 940, 105, 22);
   ctx.fill();
 
-  ctx.fillStyle = isSuccess
-    ? "#16834a"
-    : isFailed
-      ? "#c52e4a"
-      : "#94630a";
+  ctx.strokeStyle = statusColor;
+  ctx.lineWidth = 2;
+  ctx.stroke();
 
-  ctx.font = "bold 34px Arial";
-  ctx.fillText(status, 175, 520);
+  ctx.fillStyle = statusColor;
+  ctx.font = "bold 36px Arial";
+  ctx.fillText(status, 170, 520);
 
-  // Amount
-  ctx.fillStyle = "#74677f";
+  // Amount section
+  ctx.fillStyle = "#c9b7dc";
   ctx.font = "28px Arial";
-  ctx.fillText("TRANSACTION AMOUNT", 135, 665);
+  ctx.fillText("TRANSACTION AMOUNT", 130, 675);
 
-  ctx.fillStyle = "#20132f";
-  ctx.font = "bold 76px Arial";
-  ctx.fillText(money(receipt.amount), 135, 765);
+  ctx.fillStyle = "#a6ff69";
+  ctx.font = "bold 82px Arial";
+  ctx.fillText(money(receipt.amount), 130, 785);
 
   // Divider
-  ctx.strokeStyle = "#e9e3ef";
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = "rgba(205, 177, 230, 0.35)";
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(135, 825);
-  ctx.lineTo(1065, 825);
+  ctx.moveTo(130, 845);
+  ctx.lineTo(1070, 845);
   ctx.stroke();
 
-  // Transaction details
+  // Standard transaction details
   const rows = [
-    ["Service", safeText(receipt.service)],
-    ["Reference", safeText(receipt.reference)],
-    ["Date", safeText(receipt.date)],
+    ["Service", receipt.service],
+    ["Reference", receipt.reference],
+    ["Transaction ID", receipt.transactionId || receipt.transaction_id],
+    ["Date", receipt.date],
     ["Status", status],
-    ["Currency", "NGN"]
+    ["Currency", receipt.currency || "NGN"]
   ];
 
-  let y = 925;
+  // Include optional transaction details supplied by the calling page
+  if (receipt.customer) rows.push(["Customer", receipt.customer]);
+  if (receipt.customerId || receipt.customer_id) {
+    rows.push(["Customer ID", receipt.customerId || receipt.customer_id]);
+  }
+  if (receipt.phone) rows.push(["Phone", receipt.phone]);
+  if (receipt.network) rows.push(["Network", receipt.network]);
+  if (receipt.description) rows.push(["Description", receipt.description]);
+  if (receipt.fee !== undefined) rows.push(["Fee", money(receipt.fee)]);
+  if (receipt.walletBalance !== undefined) {
+    rows.push(["Wallet Balance", money(receipt.walletBalance)]);
+  }
 
-  rows.forEach(([label, value]) => {
-    ctx.fillStyle = "#81758b";
-    ctx.font = "27px Arial";
-    ctx.fillText(label, 140, y);
+  if (Array.isArray(receipt.details)) {
+    receipt.details.forEach(item => {
+      if (item && item.label) {
+        rows.push([safeText(item.label), safeText(item.value)]);
+      }
+    });
+  }
 
-    ctx.fillStyle = "#251934";
-    ctx.font = "bold 29px Arial";
+  let y = 930;
 
-    let display = value;
+  rows.filter(([, value]) => value !== undefined && value !== null)
+    .forEach(([label, rawValue]) => {
+      const value = safeText(rawValue);
 
-    while (
-      ctx.measureText(display).width > 600 &&
-      display.length > 12
-    ) {
-      display = display.slice(0, -4) + "...";
-    }
+      ctx.fillStyle = "#bba9cf";
+      ctx.font = "27px Arial";
+      ctx.fillText(safeText(label), 140, y);
 
-    ctx.textAlign = "right";
-    ctx.fillText(display, 1060, y);
-    ctx.textAlign = "left";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 28px Arial";
 
-    y += 112;
-  });
+      let display = value;
+      while (
+        ctx.measureText(display).width > 590 &&
+        display.length > 12
+      ) {
+        display = display.slice(0, -4) + "...";
+      }
 
-  // Footer
-  ctx.strokeStyle = "#e9e3ef";
+      ctx.textAlign = "right";
+      ctx.fillText(display, 1060, y);
+      ctx.textAlign = "left";
+
+      y += 85;
+    });
+
+  // Footer separator
+  const footerY = Math.min(y + 25, 1435);
+
+  ctx.strokeStyle = "rgba(205, 177, 230, 0.35)";
   ctx.beginPath();
-  ctx.moveTo(135, 1450);
-  ctx.lineTo(1065, 1450);
+  ctx.moveTo(130, footerY);
+  ctx.lineTo(1070, footerY);
   ctx.stroke();
 
-  ctx.fillStyle = "#786a83";
-  ctx.font = "25px Arial";
+  ctx.fillStyle = "#a6ff69";
+  ctx.font = "bold 29px Arial";
   ctx.textAlign = "center";
-  ctx.fillText("Thank you for using MOSCAT.", 600, 1500);
+  ctx.fillText("THANK YOU FOR USING MOSCAT", 600, footerY + 55);
+
+  ctx.fillStyle = "#bba9cf";
+  ctx.font = "23px Arial";
+  ctx.fillText("Secure • Simple • Reliable", 600, footerY + 100);
+
+  ctx.fillStyle = "rgba(205, 177, 230, 0.5)";
+  ctx.font = "19px Arial";
+  ctx.fillText("MOSCAT DIGITAL RECEIPT", 600, 1500);
 
   ctx.textAlign = "left";
 
@@ -178,17 +231,13 @@ const makeCanvas = receipt => {
 const canvasBlob = (canvas, type, quality) =>
   new Promise((resolve, reject) => {
     canvas.toBlob(blob => {
-      if (blob) resolve(blob);
+      if (blob && blob.size > 0) resolve(blob);
       else reject(new Error("Could not generate receipt file."));
     }, type, quality);
   });
 
 const joinBytes = chunks => {
-  const size = chunks.reduce(
-    (total, chunk) => total + chunk.length,
-    0
-  );
-
+  const size = chunks.reduce((total, chunk) => total + chunk.length, 0);
   const output = new Uint8Array(size);
   let offset = 0;
 
@@ -201,10 +250,7 @@ const joinBytes = chunks => {
 };
 
 const makePdf = async jpegBlob => {
-  const imageBytes = new Uint8Array(
-    await jpegBlob.arrayBuffer()
-  );
-
+  const imageBytes = new Uint8Array(await jpegBlob.arrayBuffer());
   const encoder = new TextEncoder();
   const objects = [];
   const offsets = [];
@@ -213,13 +259,8 @@ const makePdf = async jpegBlob => {
   const add = bytes => objects.push(bytes);
   const textBytes = value => encoder.encode(value);
 
-  add(textBytes(
-    "<< /Type /Catalog /Pages 2 0 R >>"
-  ));
-
-  add(textBytes(
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"
-  ));
+  add(textBytes("<< /Type /Catalog /Pages 2 0 R >>"));
+  add(textBytes("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"));
 
   add(textBytes(
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] " +
@@ -230,8 +271,7 @@ const makePdf = async jpegBlob => {
   const imageHeader = textBytes(
     "<< /Type /XObject /Subtype /Image /Width 1200 /Height 1600 " +
     "/ColorSpace /DeviceRGB /BitsPerComponent 8 " +
-    "/Filter /DCTDecode /Length " +
-    imageBytes.length +
+    "/Filter /DCTDecode /Length " + imageBytes.length +
     " >>\nstream\n"
   );
 
@@ -241,16 +281,10 @@ const makePdf = async jpegBlob => {
     textBytes("\nendstream")
   ]));
 
-  const content = textBytes(
-    "q\n595 0 0 842 0 0 cm\n/Receipt Do\nQ\n"
-  );
+  const content = textBytes("q\n595 0 0 842 0 0 cm\n/Receipt Do\nQ\n");
 
   add(joinBytes([
-    textBytes(
-      "<< /Length " +
-      content.length +
-      " >>\nstream\n"
-    ),
+    textBytes("<< /Length " + content.length + " >>\nstream\n"),
     content,
     textBytes("endstream")
   ]));
@@ -264,58 +298,34 @@ const makePdf = async jpegBlob => {
   objects.forEach((object, index) => {
     offsets.push(position);
 
-    const start = textBytes(
-      `${index + 1} 0 obj\n`
-    );
-
+    const start = textBytes(`${index + 1} 0 obj\n`);
     const end = textBytes("\nendobj\n");
 
     chunks.push(start, object, end);
-
-    position +=
-      start.length +
-      object.length +
-      end.length;
+    position += start.length + object.length + end.length;
   });
 
   const xrefPosition = position;
-
   let xref = "xref\n0 6\n0000000000 65535 f \n";
 
   offsets.forEach(offset => {
-    xref +=
-      String(offset).padStart(10, "0") +
-      " 00000 n \n";
+    xref += String(offset).padStart(10, "0") + " 00000 n \n";
   });
 
-  const trailer =
+  chunks.push(textBytes(
     xref +
     "trailer\n<< /Size 6 /Root 1 0 R >>\n" +
-    "startxref\n" +
-    xrefPosition +
-    "\n%%EOF";
+    "startxref\n" + xrefPosition + "\n%%EOF"
+  ));
 
-  chunks.push(textBytes(trailer));
-
-  return new Blob(chunks, {
-    type: "application/pdf"
-  });
+  return new Blob(chunks, { type: "application/pdf" });
 };
 
-export async function createReceiptFiles(receipt) {
+export async function createReceiptFiles(receipt = {}) {
   const canvas = makeCanvas(receipt);
 
-  const png = await canvasBlob(
-    canvas,
-    "image/png"
-  );
-
-  const jpeg = await canvasBlob(
-    canvas,
-    "image/jpeg",
-    0.95
-  );
-
+  const png = await canvasBlob(canvas, "image/png");
+  const jpeg = await canvasBlob(canvas, "image/jpeg", 0.95);
   const pdf = await makePdf(jpeg);
 
   const reference = safeText(receipt.reference)
@@ -324,38 +334,28 @@ export async function createReceiptFiles(receipt) {
 
   const filename = `MOSCAT-RECEIPT-${reference}`;
 
-  return [
-    new File(
-      [png],
-      `${filename}.png`,
-      { type: "image/png" }
-    ),
-
-    new File(
-      [pdf],
-      `${filename}.pdf`,
-      { type: "application/pdf" }
-    )
+  const files = [
+    new File([png], `${filename}.png`, { type: "image/png" }),
+    new File([pdf], `${filename}.pdf`, { type: "application/pdf" })
   ];
+
+  if (files.some(file => !file.size)) {
+    throw new Error("The receipt image or PDF is empty.");
+  }
+
+  return files;
 }
 
 export async function shareReceiptFiles(receipt) {
-  // Generate the real branded PNG and PDF files.
   const files = await createReceiptFiles(receipt);
 
-  const imageFile = files.find(file =>
-    file.type === "image/png"
-  );
+  const imageFile = files.find(file => file.type === "image/png");
+  const pdfFile = files.find(file => file.type === "application/pdf");
 
-  const pdfFile = files.find(file =>
-    file.type === "application/pdf"
-  );
-
-  if (!imageFile || !pdfFile) {
+  if (!imageFile || !pdfFile || !imageFile.size || !pdfFile.size) {
     throw new Error("Receipt image or PDF could not be generated.");
   }
 
-  // Share attachments only — never send raw receipt text.
   if (
     typeof navigator !== "undefined" &&
     typeof navigator.share === "function" &&
@@ -366,11 +366,10 @@ export async function shareReceiptFiles(receipt) {
       title: "MOSCAT Payment Receipt",
       files: [imageFile, pdfFile]
     });
-
     return;
   }
 
-  // Fallback: save both actual files for manual attachment.
+  // Download both actual receipt files if file sharing is unavailable.
   for (const file of [imageFile, pdfFile]) {
     const url = URL.createObjectURL(file);
     const link = document.createElement("a");
@@ -382,13 +381,8 @@ export async function shareReceiptFiles(receipt) {
     link.click();
     link.remove();
 
-    window.setTimeout(() => {
-      URL.revokeObjectURL(url);
-    }, 3000);
+    window.setTimeout(() => URL.revokeObjectURL(url), 3000);
   }
 
-  alert(
-    "Your branded MOSCAT receipt image and PDF have been saved. Attach either file when sharing."
-  );
+  alert("Your branded MOSCAT receipt image and PDF have been saved.");
 }
-
