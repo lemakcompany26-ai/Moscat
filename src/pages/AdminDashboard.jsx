@@ -1,4 +1,3 @@
-
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { supabase } from "../lib/supabase";
@@ -18,7 +17,6 @@ const navigation = [
   ["Customers", "/admin/users", "♙"],
   ["Transactions", "/admin/transactions", "⇄"],
   ["Services & Pricing", "/admin/services", "▦"],
-  ["Manual Deposits", "/admin/manual-deposits", "₦"],
   ["Support Inbox", "/admin/support", "✉"],
   ["Reviews", "/admin/reviews", "★"],
   ["Settings", "/admin/settings", "⚙"]
@@ -41,8 +39,7 @@ export default function AdminDashboard() {
     successfulCredits: 0,
     transactions: 0,
     bills: 0,
-    otpOrders: 0,
-    pendingDeposits: 0
+    otpOrders: 0
   });
 
   const [form, setForm] = useState({
@@ -83,10 +80,6 @@ export default function AdminDashboard() {
           .order("created_at", { ascending: false })
           .limit(100),
 
-        supabase.from("manual_wallet_deposits")
-          .select("id", { count: "exact", head: true })
-          .eq("status", "pending"),
-
         supabase.from("promo_codes")
           .select("*")
           .order("created_at", { ascending: false })
@@ -109,7 +102,6 @@ export default function AdminDashboard() {
         tx,
         bills,
         otp,
-        deposits,
         promoRows,
         reviews,
         support
@@ -153,8 +145,7 @@ export default function AdminDashboard() {
 
         transactions: transactions.length,
         bills: bills.data?.length || 0,
-        otpOrders: otp.data?.length || 0,
-        pendingDeposits: deposits.count || 0
+        otpOrders: otp.data?.length || 0
       });
 
       const ids = [
@@ -203,7 +194,6 @@ export default function AdminDashboard() {
     loadDashboard();
   }, [loadDashboard]);
 
-  // Refresh the support counter when new support messages arrive.
   useEffect(() => {
     const channel = supabase
       .channel("moscat-admin-dashboard-support-count")
@@ -334,11 +324,6 @@ export default function AdminDashboard() {
               <span>{symbol}</span>
               {label}
 
-              {path === "/admin/manual-deposits" &&
-                stats.pendingDeposits > 0 && (
-                  <em>{stats.pendingDeposits}</em>
-                )}
-
               {path === "/admin/reviews" &&
                 reviewCount > 0 && (
                   <em>{reviewCount}</em>
@@ -417,13 +402,6 @@ export default function AdminDashboard() {
             </p>
 
             <div className="ma-new-welcome-buttons">
-              <Link to="/admin/manual-deposits">
-                Review deposits{" "}
-                {stats.pendingDeposits
-                  ? `(${stats.pendingDeposits})`
-                  : "→"}
-              </Link>
-
               <Link to="/admin/transactions">
                 View transactions →
               </Link>
@@ -484,13 +462,6 @@ export default function AdminDashboard() {
               "Open ledger →"
             ],
             [
-              "PENDING MANUAL DEPOSITS",
-              loading ? "—" : stats.pendingDeposits,
-              "Awaiting administrator review",
-              "/admin/manual-deposits",
-              "Review deposits →"
-            ],
-            [
               "WALLET TRANSACTIONS",
               loading ? "—" : stats.transactions,
               "Latest 100 ledger records loaded",
@@ -537,7 +508,6 @@ export default function AdminDashboard() {
           ))}
         </section>
 
-        {/* Dedicated support inbox dashboard card */}
         <section className="ma-new-panel ma-new-support-panel">
           <div className="ma-new-panel-heading">
             <div>
@@ -648,12 +618,6 @@ export default function AdminDashboard() {
             </div>
 
             {[
-              [
-                "/admin/manual-deposits",
-                "₦",
-                "Manual deposits",
-                "Review receipts and approve funding"
-              ],
               [
                 "/admin/users",
                 "♙",
