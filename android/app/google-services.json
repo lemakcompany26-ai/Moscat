@@ -1,1 +1,29 @@
-
+{
+  "project_info": {
+    "project_number": "75651408491",
+    "project_id": "moscat-3e4c2",
+    "storage_bucket": "moscat-3e4c2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:75651408491:android:5a994899fbae6fef87072e",
+        "android_client_info": {
+          "package_name": "com.moscat.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDRqBKVs0IYpcHIynszEEMI0ny1dM9EqxA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
