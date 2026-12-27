@@ -3,11 +3,11 @@ self.addEventListener("install", () => {
   self.skipWaiting();
 });
 
-self.addEventListener("activate", event => {
+self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
-self.addEventListener("push", event => {
+self.addEventListener("push", (event) => {
   let payload = {};
 
   try {
@@ -45,7 +45,7 @@ self.addEventListener("push", event => {
   );
 });
 
-self.addEventListener("notificationclick", event => {
+self.addEventListener("notificationclick", (event) => {
   event.notification.close();
 
   let targetUrl = "/dashboard/notifications";
@@ -62,7 +62,9 @@ self.addEventListener("notificationclick", event => {
         parsed.search +
         parsed.hash;
     }
-  } catch {}
+  } catch {
+    targetUrl = "/dashboard/notifications";
+  }
 
   event.waitUntil(
     self.clients
@@ -70,7 +72,7 @@ self.addEventListener("notificationclick", event => {
         type: "window",
         includeUncontrolled: true
       })
-      .then(async clients => {
+      .then(async (clients) => {
         for (const client of clients) {
           if ("focus" in client) {
             await client.navigate(targetUrl);
