@@ -234,8 +234,8 @@ export async function notifyOtpMessage({
           body:
             body ||
             "A new message arrived in your OTP inbox.",
-          icon: "/moscat-notification.png",
-          badge: "/moscat-notification.png",
+          icon: "/IMG_20261224_101430.png",
+          badge: "/IMG_20261224_101430.png",
           tag: "moscat-otp-foreground",
           data: {
             url: url || window.location.pathname
