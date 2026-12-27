@@ -26,6 +26,8 @@ workflows:
           test -d node_modules/typescript
           test -d node_modules/@capacitor/cli
           test -d node_modules/@capacitor/android
+          test -d node_modules/@capacitor/browser
+          test -d node_modules/@capacitor/app
           npx cap --version
           npx tsc --version
 
@@ -35,7 +37,6 @@ workflows:
           npm run build:mobile
           test -f dist/index.html
 
-      
       - name: Validate and preserve Firebase configuration
         script: |
           set -e
@@ -90,6 +91,66 @@ workflows:
           fi
 
           echo "Android project generated successfully."
+
+      - name: Configure MOSCAT Google sign-in app return
+        script: |
+          set -e
+
+          python3 <<'PY'
+          from pathlib import Path
+          import re
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+
+          if not manifest.is_file():
+              raise SystemExit("ERROR: AndroidManifest.xml was not generated.")
+
+          content = manifest.read_text(encoding="utf-8")
+
+          activity_pattern = re.compile(
+              r'<activity\b(?=[^>]*android:name=["\'](?:\.MainActivity|com\.moscat\.app\.MainActivity)["\'])[\s\S]*?</activity>',
+              re.MULTILINE
+          )
+
+          match = activity_pattern.search(content)
+
+          if not match:
+              raise SystemExit("ERROR: Could not find MOSCAT MainActivity in AndroidManifest.xml.")
+
+          activity = match.group(0)
+
+          if 'android:scheme="com.moscat.app"' in activity:
+              print("MOSCAT app return intent filter already exists.")
+          else:
+              intent_filter = """
+                  <intent-filter>
+                      <action android:name="android.intent.action.VIEW" />
+                      <category android:name="android.intent.category.DEFAULT" />
+                      <category android:name="android.intent.category.BROWSABLE" />
+                      <data
+                          android:scheme="com.moscat.app"
+                          android:host="auth"
+                          android:path="/callback" />
+                  </intent-filter>
+              """
+
+              updated_activity = activity.replace(
+                  "</activity>",
+                  intent_filter + "\n            </activity>"
+              )
+
+              content = content[:match.start()] + updated_activity + content[match.end():]
+              manifest.write_text(content, encoding="utf-8")
+              print("MOSCAT Google sign-in return address configured.")
+
+          check = manifest.read_text(encoding="utf-8")
+
+          if 'android:scheme="com.moscat.app"' not in check:
+              raise SystemExit("ERROR: App return address was not written.")
+
+          print("Android app return address verified.")
+
+          PY
 
       - name: Restore Firebase configuration
         script: |
