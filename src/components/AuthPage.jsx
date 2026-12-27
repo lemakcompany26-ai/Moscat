@@ -1,7 +1,12 @@
+
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "../lib/supabase";
-import { startCustomerSession, isMobileBuild } from "../lib/mobileSession";
+import {
+  CUSTOMER_EXPIRY_KEY,
+  startCustomerSession,
+  isMobileBuild,
+} from "../lib/mobileSession";
 import {
   Eye,
   EyeOff,
@@ -14,23 +19,12 @@ import { MoscatLogo, MoscatAvatar } from "./MoscatBrand";
 import "./AuthPage.css";
 import "./AuthExperience.css";
 
-const CUSTOMER_EXPIRY_KEY = "moscat_customer_expires_at";
-const CUSTOMER_SESSION_DURATION = 20 * 60 * 1000;
-
 const rules = [
   ["length", (p) => p.length >= 8, "At least 8 characters"],
   ["number", (p) => /[0-9]/.test(p), "One number"],
   ["lower", (p) => /[a-z]/.test(p), "One lowercase letter"],
   ["upper", (p) => /[A-Z]/.test(p), "One uppercase letter"],
 ];
-
-function startCustomerSession() {
-  localStorage.setItem(
-    CUSTOMER_EXPIRY_KEY,
-    String(Date.now() + CUSTOMER_SESSION_DURATION)
-  );
-
-}
 
 export default function AuthPage({ type = "login" }) {
   const nav = useNavigate();
@@ -64,8 +58,9 @@ export default function AuthPage({ type = "login" }) {
 
   const verifying = step.startsWith("verify");
 
-  // Restore an existing customer browser session.
-  // Admin authentication uses a separate Supabase client.
+  // Restore an existing customer session.
+  // Mobile sessions persist; website sessions expire after 20 minutes.
+  // Admin authentication remains separate.
   useEffect(() => {
     if (type !== "login") return;
 
@@ -177,9 +172,7 @@ export default function AuthPage({ type = "login" }) {
           throw Error("Enter your full name.");
         }
 
-        if (
-          !/^[a-z0-9_]{3,30}$/i.test(form.username.trim())
-        ) {
+        if (!/^[a-z0-9_]{3,30}$/i.test(form.username.trim())) {
           throw Error(
             "Username must be 3–30 characters using letters, numbers or underscores."
           );
@@ -211,8 +204,7 @@ export default function AuthPage({ type = "login" }) {
               promo_code: promo.trim().toUpperCase(),
               referral_code: referralCode,
             },
-            emailRedirectTo:
-              window.location.origin + "/login",
+            emailRedirectTo: window.location.origin + "/login",
           },
         });
 
@@ -226,8 +218,7 @@ export default function AuthPage({ type = "login" }) {
         const { error } =
           await supabase.auth.resetPasswordForEmail(email, {
             redirectTo:
-              window.location.origin +
-              "/login?mode=recovery",
+              window.location.origin + "/login?mode=recovery",
           });
 
         if (error) throw error;
@@ -255,13 +246,10 @@ export default function AuthPage({ type = "login" }) {
 
         startCustomerSession();
 
-        nav(
-          location.state?.from || "/dashboard",
-          {
-            replace: true,
-            state: { welcome: true },
-          }
-        );
+        nav(location.state?.from || "/dashboard", {
+          replace: true,
+          state: { welcome: true },
+        });
       }
     } catch (err) {
       setMessage(err.message || "Unable to continue.");
@@ -277,9 +265,7 @@ export default function AuthPage({ type = "login" }) {
     setMessage("");
 
     try {
-      const token = form.token
-        .replace(/\D/g, "")
-        .slice(0, 6);
+      const token = form.token.replace(/\D/g, "").slice(0, 6);
 
       if (token.length !== 6) {
         throw Error("Enter the complete 6-digit code.");
@@ -305,9 +291,7 @@ export default function AuthPage({ type = "login" }) {
           confirm: "",
         }));
       } else {
-        if (
-          data.user?.app_metadata?.role === "admin"
-        ) {
+        if (data.user?.app_metadata?.role === "admin") {
           await supabase.auth.signOut();
           throw Error(
             "Administrator accounts must use administrator login."
@@ -322,9 +306,7 @@ export default function AuthPage({ type = "login" }) {
         });
       }
     } catch (err) {
-      setMessage(
-        err.message || "Code verification failed."
-      );
+      setMessage(err.message || "Code verification failed.");
     } finally {
       setBusy(false);
     }
@@ -339,8 +321,7 @@ export default function AuthPage({ type = "login" }) {
         step === "verify-recovery"
           ? await supabase.auth.resetPasswordForEmail(email, {
               redirectTo:
-                window.location.origin +
-                "/login?mode=recovery",
+                window.location.origin + "/login?mode=recovery",
             })
           : await supabase.auth.resend({
               type: "signup",
@@ -351,9 +332,7 @@ export default function AuthPage({ type = "login" }) {
 
       setMessage("A new code has been requested.");
     } catch (err) {
-      setMessage(
-        err.message || "Unable to resend code."
-      );
+      setMessage(err.message || "Unable to resend code.");
     } finally {
       setBusy(false);
     }
@@ -401,21 +380,16 @@ export default function AuthPage({ type = "login" }) {
 
     try {
       if (!supabase.auth.signInWithPasskey) {
-        throw Error(
-          "Biometric sign-in is not available."
-        );
+        throw Error("Biometric sign-in is not available.");
       }
 
-      const { error } =
-        await supabase.auth.signInWithPasskey();
+      const { error } = await supabase.auth.signInWithPasskey();
 
       if (error) throw error;
 
       const { data } = await supabase.auth.getUser();
 
-      if (
-        data.user?.app_metadata?.role === "admin"
-      ) {
+      if (data.user?.app_metadata?.role === "admin") {
         await supabase.auth.signOut();
 
         throw Error(
@@ -430,9 +404,7 @@ export default function AuthPage({ type = "login" }) {
         state: { welcome: true },
       });
     } catch (err) {
-      setMessage(
-        err.message || "Biometric sign-in failed."
-      );
+      setMessage(err.message || "Biometric sign-in failed.");
     } finally {
       setBusy(false);
     }
@@ -461,9 +433,7 @@ export default function AuthPage({ type = "login" }) {
 
       nav("/login", { replace: true });
     } catch (err) {
-      setMessage(
-        err.message || "Password update failed."
-      );
+      setMessage(err.message || "Password update failed.");
     } finally {
       setBusy(false);
     }
@@ -564,9 +534,7 @@ export default function AuthPage({ type = "login" }) {
                 <span className="auth-label-row">
                   PASSWORD{" "}
                   {!register && (
-                    <Link to="/forgot-password">
-                      FORGOT?
-                    </Link>
+                    <Link to="/forgot-password">FORGOT?</Link>
                   )}
                 </span>
 
@@ -579,9 +547,7 @@ export default function AuthPage({ type = "login" }) {
                     onChange={change}
                     type={show ? "text" : "password"}
                     autoComplete={
-                      register
-                        ? "new-password"
-                        : "current-password"
+                      register ? "new-password" : "current-password"
                     }
                     placeholder="Password"
                     required
@@ -635,43 +601,30 @@ export default function AuthPage({ type = "login" }) {
                     <input
                       value={promo}
                       onChange={(e) => {
-                        setPromo(
-                          e.target.value.toUpperCase()
-                        );
+                        setPromo(e.target.value.toUpperCase());
                         setPromoState("");
                       }}
-                      onBlur={() =>
-                        promo.trim() && validatePromo()
-                      }
+                      onBlur={() => promo.trim() && validatePromo()}
                       placeholder="Enter promo code"
                     />
 
                     {promoState === "valid" && (
-                      <b className="promo-valid">
-                        ✓ Active
-                      </b>
+                      <b className="promo-valid">✓ Active</b>
                     )}
 
                     {promoState === "invalid" && (
-                      <b className="promo-invalid">
-                        Invalid
-                      </b>
+                      <b className="promo-invalid">Invalid</b>
                     )}
 
                     {promoState === "checking" && (
-                      <b className="promo-checking">
-                        Checking…
-                      </b>
+                      <b className="promo-checking">Checking…</b>
                     )}
                   </div>
                 </label>
               </>
             )}
 
-            <button
-              className="mos-primary-btn"
-              disabled={busy}
-            >
+            <button className="mos-primary-btn" disabled={busy}>
               {busy
                 ? "Please wait…"
                 : register
@@ -726,9 +679,7 @@ export default function AuthPage({ type = "login" }) {
                 onChange={(e) =>
                   setForm((p) => ({
                     ...p,
-                    token: e.target.value
-                      .replace(/\D/g, "")
-                      .slice(0, 6),
+                    token: e.target.value.replace(/\D/g, "").slice(0, 6),
                   }))
                 }
                 inputMode="numeric"
@@ -739,10 +690,7 @@ export default function AuthPage({ type = "login" }) {
               />
             </label>
 
-            <button
-              className="mos-primary-btn"
-              disabled={busy}
-            >
+            <button className="mos-primary-btn" disabled={busy}>
               {busy ? "Verifying…" : "Verify Code"}
               <ArrowRight size={18} />
             </button>
@@ -782,10 +730,7 @@ export default function AuthPage({ type = "login" }) {
               />
             </label>
 
-            <button
-              className="mos-primary-btn"
-              disabled={busy}
-            >
+            <button className="mos-primary-btn" disabled={busy}>
               {busy ? "Updating…" : "Update Password"}
             </button>
           </form>
