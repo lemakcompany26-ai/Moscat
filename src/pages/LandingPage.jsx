@@ -1030,6 +1030,50 @@ function Footer() {
   );
 }
 
+function AppDownloadNotice() {
+  const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setVisible(false);
+    }, 60000);
+
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  if (!visible) return null;
+
+  return (
+    <div className="ml-download-notice">
+      <div className="ml-download-notice-brand">
+        <div className="ml-download-notice-icon">M</div>
+        <div>
+          <strong>Get the MOSCAT App</strong>
+          <span>Your digital services, right in your pocket.</span>
+        </div>
+      </div>
+
+      <a
+        href="/moscat.apk"
+        className="ml-download-notice-button"
+        download="MOSCAT.apk"
+      >
+        <Smartphone size={17} />
+        Download APK
+      </a>
+
+      <button
+        type="button"
+        className="ml-download-notice-close"
+        onClick={() => setVisible(false)}
+        aria-label="Close app download banner"
+      >
+        <X size={18} />
+      </button>
+    </div>
+  );
+}
+
 function SupportLauncher() {
   return (
     <a className="ml-support-launcher" href="https://wa.me/2349030108446" target="_blank" rel="noreferrer">
@@ -1042,7 +1086,8 @@ function SupportLauncher() {
 export default function LandingPage() {
   return (
     <div className="moscat-landing">
-      <Header />
+  <AppDownloadNotice />
+  <Header />
       <main>
         <Hero />
         <FundingOverview />
