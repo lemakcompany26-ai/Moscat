@@ -3,6 +3,7 @@ import React, { useEffect } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 
 import AndroidBackButton from "./components/AndroidBackButton";
+import NativeAuthRedirectHandler from "./components/NativeAuthRedirectHandler";
 import { initializeNativePushListeners } from "./lib/nativePushNotifications";
 
 import LandingPage from "./pages/LandingPage";
@@ -89,6 +90,7 @@ export default function App() {
   return (
     <>
       <AndroidBackButton />
+      <NativeAuthRedirectHandler />
 
       <Routes>
         <Route
@@ -100,10 +102,7 @@ export default function App() {
           }
         />
 
-        <Route
-          path="/services"
-          element={<ServicesPage />}
-        />
+        <Route path="/services" element={<ServicesPage />} />
 
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
@@ -197,7 +196,6 @@ export default function App() {
             </Service>
           }
         />
-
         <Route
           path="/services/email-otp"
           element={
@@ -206,7 +204,6 @@ export default function App() {
             </Service>
           }
         />
-
         <Route
           path="/services/number-rentals"
           element={
@@ -215,7 +212,6 @@ export default function App() {
             </Service>
           }
         />
-
         <Route
           path="/services/residential-proxies"
           element={
@@ -224,7 +220,6 @@ export default function App() {
             </Service>
           }
         />
-
         <Route
           path="/services/virtual-usd-cards"
           element={
@@ -238,7 +233,6 @@ export default function App() {
           path="/services/bills"
           element={<Private><Bills /></Private>}
         />
-
         <Route
           path="/services/airtime"
           element={
@@ -296,7 +290,6 @@ export default function App() {
             </Service>
           }
         />
-
         <Route
           path="/services/smm"
           element={
@@ -305,16 +298,12 @@ export default function App() {
             </Service>
           }
         />
-
         <Route
           path="/services/travel-tickets"
           element={<Private><TravelTickets /></Private>}
         />
 
-        <Route
-          path="/admin/login"
-          element={<AdminLogin />}
-        />
+        <Route path="/admin/login" element={<AdminLogin />} />
         <Route
           path="/admin"
           element={<Admin><AdminDashboard /></Admin>}
@@ -339,7 +328,6 @@ export default function App() {
           path="/admin/settings"
           element={<Admin><AdminSettings /></Admin>}
         />
-
         <Route
           path="/admin/manual-deposits"
           element={
@@ -348,7 +336,6 @@ export default function App() {
             </Admin>
           }
         />
-
         <Route
           path="/admin/reviews"
           element={<Admin><AdminReviews /></Admin>}
