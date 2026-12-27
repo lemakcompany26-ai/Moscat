@@ -1,6 +1,7 @@
 
 import { Capacitor } from "@capacitor/core";
 import { PushNotifications } from "@capacitor/push-notifications";
+import { LocalNotifications } from "@capacitor/local-notifications";
 import { supabase } from "./supabase";
 
 const TOKEN_KEY = "moscat_android_fcm_token";
@@ -49,6 +50,76 @@ async function saveToken(userId, token) {
   if (error) throw error;
 
   localStorage.setItem(TOKEN_KEY, token);
+}
+
+async function createMoscatNotificationChannel() {
+  try {
+    await PushNotifications.createChannel({
+      id: CHANNEL_ID,
+      name: "MOSCAT notifications",
+      description:
+        "Account, OTP, wallet and transaction notifications",
+      importance: 5,
+      visibility: 1,
+      sound: "default",
+      vibration: true
+    });
+  } catch (error) {
+    console.warn("MOSCAT push channel setup:", error);
+  }
+
+  try {
+    await LocalNotifications.createChannel({
+      id: CHANNEL_ID,
+      name: "MOSCAT notifications",
+      description:
+        "Account, OTP, wallet and transaction notifications",
+      importance: 5,
+      visibility: 1,
+      sound: "default",
+      vibration: true
+    });
+  } catch (error) {
+    console.warn("MOSCAT local channel setup:", error);
+  }
+}
+
+async function showForegroundNotification(notification) {
+  const title = notification?.title || "MOSCAT";
+  const body =
+    notification?.body ||
+    "You have a new update in your MOSCAT account.";
+
+  try {
+    await LocalNotifications.schedule({
+      notifications: [
+        {
+          id: Math.floor(Date.now() % 2147483647),
+          title,
+          body,
+          channelId: CHANNEL_ID,
+          smallIcon: "ic_stat_moscat",
+          largeIcon: "ic_launcher",
+          sound: "default",
+          schedule: {
+            at: new Date(Date.now() + 500)
+          },
+          extra: notification?.data || {}
+        }
+      ]
+    });
+  } catch (error) {
+    console.error(
+      "MOSCAT could not display foreground notification:",
+      error
+    );
+  }
+
+  window.dispatchEvent(
+    new CustomEvent("moscat:native-push-received", {
+      detail: notification
+    })
+  );
 }
 
 export async function getNativePushState() {
@@ -119,20 +190,7 @@ export async function enableNativePushNotifications() {
     );
   }
 
-  try {
-    await PushNotifications.createChannel({
-      id: CHANNEL_ID,
-      name: "MOSCAT notifications",
-      description:
-        "Account, OTP, wallet and transaction notifications",
-      importance: 5,
-      visibility: 1,
-      sound: "default",
-      vibration: true
-    });
-  } catch (error) {
-    console.warn("Notification channel setup:", error);
-  }
+  await createMoscatNotificationChannel();
 
   let registrationListener;
   let errorListener;
@@ -243,7 +301,7 @@ export async function disableNativePushNotifications() {
   try {
     await PushNotifications.unregister();
   } catch (error) {
-    console.warn("Device unregister:", error);
+    console.warn("MOSCAT device unregister:", error);
   }
 
   return { enabled: false };
@@ -255,14 +313,12 @@ export async function initializeNativePushListeners() {
   listenersInitialized = true;
 
   try {
+    await createMoscatNotificationChannel();
+
     await PushNotifications.addListener(
       "pushNotificationReceived",
       notification => {
-        window.dispatchEvent(
-          new CustomEvent("moscat:native-push-received", {
-            detail: notification
-          })
-        );
+        showForegroundNotification(notification);
       }
     );
 
@@ -285,6 +341,9 @@ export async function initializeNativePushListeners() {
     );
   } catch (error) {
     listenersInitialized = false;
-    console.error("MOSCAT notification listeners failed:", error);
+    console.error(
+      "MOSCAT notification listeners failed:",
+      error
+    );
   }
 }
