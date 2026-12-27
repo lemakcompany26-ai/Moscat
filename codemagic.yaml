@@ -64,8 +64,4 @@ workflows:
       - android/app/build/outputs/**/*.aab
       - android/app/build/outputs/**/mapping.txt
 
-    publishing:
-      email:
-        notify:
-          success: true
-          failure: true
+    
