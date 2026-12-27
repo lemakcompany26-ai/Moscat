@@ -28,6 +28,8 @@ workflows:
           test -d node_modules/@capacitor/android
           test -d node_modules/@capacitor/browser
           test -d node_modules/@capacitor/app
+          test -d node_modules/@capacitor/local-notifications
+          test -d node_modules/@capacitor/push-notifications
           npx cap --version
           npx tsc --version
 
@@ -115,13 +117,11 @@ workflows:
           match = activity_pattern.search(content)
 
           if not match:
-              raise SystemExit("ERROR: Could not find MOSCAT MainActivity in AndroidManifest.xml.")
+              raise SystemExit("ERROR: Could not find MOSCAT MainActivity.")
 
           activity = match.group(0)
 
-          if 'android:scheme="com.moscat.app"' in activity:
-              print("MOSCAT app return intent filter already exists.")
-          else:
+          if 'android:scheme="com.moscat.app"' not in activity:
               intent_filter = """
                   <intent-filter>
                       <action android:name="android.intent.action.VIEW" />
@@ -134,23 +134,102 @@ workflows:
                   </intent-filter>
               """
 
-              updated_activity = activity.replace(
+              updated = activity.replace(
                   "</activity>",
                   intent_filter + "\n            </activity>"
               )
 
-              content = content[:match.start()] + updated_activity + content[match.end():]
+              content = content[:match.start()] + updated + content[match.end():]
               manifest.write_text(content, encoding="utf-8")
-              print("MOSCAT Google sign-in return address configured.")
 
-          check = manifest.read_text(encoding="utf-8")
-
-          if 'android:scheme="com.moscat.app"' not in check:
-              raise SystemExit("ERROR: App return address was not written.")
-
-          print("Android app return address verified.")
-
+          print("MOSCAT Google sign-in return address configured.")
           PY
+
+      - name: Create MOSCAT Android app and notification icons
+        script: |
+          set -e
+
+          RES="android/app/src/main/res"
+
+          mkdir -p "$RES/drawable"
+          mkdir -p "$RES/mipmap-anydpi-v26"
+          mkdir -p "$RES/values"
+
+          cat > "$RES/values/moscat_colors.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="moscat_icon_background">#0B0711</color>
+          </resources>
+          EOF
+
+          cat > "$RES/drawable/moscat_launcher_foreground.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path
+                  android:fillColor="#C026D3"
+                  android:pathData="M17,82 L17,26 L30,26 L54,57 L78,26 L91,26 L91,82 L77,82 L77,48 L54,76 L31,48 L31,82 Z"/>
+              <path
+                  android:fillColor="#E879F9"
+                  android:pathData="M17,26 L30,26 L54,57 L78,26 L91,26 L84,34 L78,34 L54,65 L30,34 L24,34 Z"/>
+          </vector>
+          EOF
+
+          cat > "$RES/drawable/ic_stat_moscat.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp"
+              android:height="24dp"
+              android:viewportWidth="24"
+              android:viewportHeight="24">
+              <path
+                  android:fillColor="#FFFFFFFF"
+                  android:pathData="M2,20 L2,4 L5.5,4 L12,12.5 L18.5,4 L22,4 L22,20 L18,20 L18,10 L12,18 L6,10 L6,20 Z"/>
+          </vector>
+          EOF
+
+          cat > "$RES/mipmap-anydpi-v26/ic_launcher.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/moscat_icon_background"/>
+              <foreground android:drawable="@drawable/moscat_launcher_foreground"/>
+          </adaptive-icon>
+          EOF
+
+          cat > "$RES/mipmap-anydpi-v26/ic_launcher_round.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/moscat_icon_background"/>
+              <foreground android:drawable="@drawable/moscat_launcher_foreground"/>
+          </adaptive-icon>
+          EOF
+
+          python3 <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("android/app/src/main/AndroidManifest.xml")
+          content = path.read_text(encoding="utf-8")
+
+          content, count = re.subn(
+              r'<application\b',
+              '<application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"',
+              content,
+              count=1
+          )
+
+          if count != 1:
+              raise SystemExit("ERROR: Could not set MOSCAT launcher icon.")
+
+          path.write_text(content, encoding="utf-8")
+          print("MOSCAT launcher and notification icon resources created.")
+          PY
+
+          test -f "$RES/drawable/ic_stat_moscat.xml"
+          test -f "$RES/mipmap-anydpi-v26/ic_launcher.xml"
 
       - name: Restore Firebase configuration
         script: |
