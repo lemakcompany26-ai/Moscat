@@ -10,7 +10,7 @@ workflows:
       java: 21
 
     scripts:
-      - name: Check MOSCAT project files
+      - name: Verify MOSCAT project
         script: |
           set -e
           test -f package.json
@@ -19,27 +19,39 @@ workflows:
           test -f android/app/google-services.json
           echo "MOSCAT project files verified."
 
-      - name: Install project dependencies
+      - name: Install exact Capacitor 9 dependencies
         script: |
           set -e
-          npm install --no-audit --no-fund
-          test -d node_modules/typescript
-          test -d node_modules/@capacitor/cli
-          test -d node_modules/@capacitor/android
-          test -d node_modules/@capacitor/browser
-          test -d node_modules/@capacitor/app
-          test -d node_modules/@capacitor/local-notifications
-          test -d node_modules/@capacitor/push-notifications
-          npx cap --version
-          npx tsc --version
 
-      - name: Build MOSCAT mobile application
+          npm install --no-audit --no-fund --save-exact \
+            @capacitor/core@9.0.0 \
+            @capacitor/cli@9.0.0 \
+            @capacitor/android@9.0.0 \
+            @capacitor/app@9.0.0 \
+            @capacitor/browser@9.0.0 \
+            @capacitor/local-notifications@9.0.0 \
+            @capacitor/push-notifications@9.0.0 \
+            @capacitor/splash-screen@9.0.0 \
+            @capacitor/status-bar@9.0.0
+
+          npx cap --version
+          node --version
+          java -version
+
+          npm ls @capacitor/core @capacitor/cli \
+            @capacitor/android @capacitor/app \
+            @capacitor/browser \
+            @capacitor/local-notifications \
+            @capacitor/push-notifications
+
+      - name: Build MOSCAT web application
         script: |
           set -e
           npm run build:mobile
-          test -f dist/index.html
+          test -s dist/index.html
+          echo "Mobile web build passed."
 
-      - name: Validate and preserve Firebase configuration
+      - name: Validate Firebase configuration
         script: |
           set -e
 
@@ -50,51 +62,52 @@ workflows:
           const config = JSON.parse(fs.readFileSync(path, 'utf8'));
 
           if (config.project_info?.project_id !== 'moscat-3e4c2') {
-            throw new Error('Wrong Firebase project ID.');
+            throw new Error('Incorrect Firebase project.');
           }
 
           const client = config.client?.find(
-            item => item.client_info?.android_client_info?.package_name === 'com.moscat.app'
+            item =>
+              item.client_info?.android_client_info?.package_name ===
+              'com.moscat.app'
           );
 
           if (!client) {
-            throw new Error('No Firebase Android client for com.moscat.app.');
-          }
-
-          const validKey = client.api_key?.some(
-            item => typeof item.current_key === 'string' &&
-                    item.current_key.trim().length > 0
-          );
-
-          if (!validKey) {
-            throw new Error('Firebase api_key.current_key is missing.');
+            throw new Error('MOSCAT Firebase Android client not found.');
           }
 
           if (!client.client_info?.mobilesdk_app_id) {
-            throw new Error('Firebase Android App ID is missing.');
+            throw new Error('Firebase App ID missing.');
           }
 
-          console.log('MOSCAT Firebase configuration validated.');
+          if (!client.api_key?.some(
+            item => typeof item.current_key === 'string' &&
+                    item.current_key.trim()
+          )) {
+            throw new Error('Firebase API key missing.');
+          }
+
+          console.log('Firebase configuration passed.');
           NODE
 
           mkdir -p /tmp/moscat-firebase
-          cp android/app/google-services.json /tmp/moscat-firebase/google-services.json
-          test -s /tmp/moscat-firebase/google-services.json
+          cp android/app/google-services.json \
+            /tmp/moscat-firebase/google-services.json
 
-      - name: Generate Capacitor Android project
+      - name: Generate fresh Capacitor Android project
         script: |
           set -e
+
           rm -rf android
           npx cap add android
 
-          if [ ! -f android/app/build.gradle ] && [ ! -f android/app/build.gradle.kts ]; then
-            echo "ERROR: Android app Gradle file was not generated."
-            exit 1
-          fi
+          test -f android/gradlew
+          test -f android/build.gradle
+          test -f android/app/build.gradle
+          test -f android/app/src/main/AndroidManifest.xml
 
-          echo "Android project generated successfully."
+          echo "Capacitor Android project generated."
 
-      - name: Configure MOSCAT Google sign-in app return
+      - name: Configure Capacitor 9 Android toolchain
         script: |
           set -e
 
@@ -102,27 +115,111 @@ workflows:
           from pathlib import Path
           import re
 
-          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          root = Path("android")
 
-          if not manifest.is_file():
-              raise SystemExit("ERROR: AndroidManifest.xml was not generated.")
-
-          content = manifest.read_text(encoding="utf-8")
-
-          activity_pattern = re.compile(
-              r'<activity\b(?=[^>]*android:name=["\'](?:\.MainActivity|com\.moscat\.app\.MainActivity)["\'])[\s\S]*?</activity>',
-              re.MULTILINE
+          build_file = root / "build.gradle"
+          wrapper_file = (
+              root / "gradle/wrapper/gradle-wrapper.properties"
           )
 
-          match = activity_pattern.search(content)
+          if not build_file.exists():
+              raise SystemExit("ERROR: android/build.gradle missing.")
+
+          if not wrapper_file.exists():
+              raise SystemExit("ERROR: Gradle wrapper properties missing.")
+
+          content = build_file.read_text(encoding="utf-8")
+
+          agp_pattern = (
+              r"com\.android\.tools\.build:gradle:[0-9.]+"
+          )
+
+          google_pattern = (
+              r"com\.google\.gms:google-services:[0-9.]+"
+          )
+
+          content, agp_count = re.subn(
+              agp_pattern,
+              "com.android.tools.build:gradle:9.4.1",
+              content
+          )
+
+          content, google_count = re.subn(
+              google_pattern,
+              "com.google.gms:google-services:4.5.0",
+              content
+          )
+
+          if agp_count == 0:
+              raise SystemExit(
+                  "ERROR: Could not find Android Gradle Plugin "
+                  "version in android/build.gradle."
+              )
+
+          if google_count == 0:
+              raise SystemExit(
+                  "ERROR: Could not find Google Services plugin "
+                  "version in android/build.gradle."
+              )
+
+          build_file.write_text(content, encoding="utf-8")
+
+          wrapper = wrapper_file.read_text(encoding="utf-8")
+
+          wrapper, count = re.subn(
+              r"distributionUrl=.*",
+              "distributionUrl=https\\://services.gradle.org/"
+              "distributions/gradle-9.8.2-all.zip",
+              wrapper
+          )
+
+          if count != 1:
+              raise SystemExit(
+                  "ERROR: Could not update Gradle wrapper URL."
+              )
+
+          wrapper_file.write_text(wrapper, encoding="utf-8")
+
+          print("Android Gradle Plugin: 9.4.1")
+          print("Gradle wrapper: 9.8.2")
+          print("Google Services plugin: 4.5.0")
+          PY
+
+          chmod +x android/gradlew
+
+          cd android
+          ./gradlew --version
+
+      - name: Configure Google sign-in return to MOSCAT
+        script: |
+          set -e
+
+          python3 <<'PY'
+          from pathlib import Path
+          import re
+          import xml.etree.ElementTree as ET
+
+          path = Path(
+              "android/app/src/main/AndroidManifest.xml"
+          )
+
+          content = path.read_text(encoding="utf-8")
+
+          pattern = re.compile(
+              r'<activity\b(?=[^>]*android:name=["\']'
+              r'(?:\.MainActivity|com\.moscat\.app\.MainActivity)'
+              r'["\'])[\s\S]*?</activity>'
+          )
+
+          match = pattern.search(content)
 
           if not match:
-              raise SystemExit("ERROR: Could not find MOSCAT MainActivity.")
+              raise SystemExit("ERROR: MOSCAT MainActivity not found.")
 
           activity = match.group(0)
 
           if 'android:scheme="com.moscat.app"' not in activity:
-              intent_filter = """
+              callback = """
                   <intent-filter>
                       <action android:name="android.intent.action.VIEW" />
                       <category android:name="android.intent.category.DEFAULT" />
@@ -134,18 +231,24 @@ workflows:
                   </intent-filter>
               """
 
-              updated = activity.replace(
+              activity = activity.replace(
                   "</activity>",
-                  intent_filter + "\n            </activity>"
+                  callback + "\n            </activity>"
               )
 
-              content = content[:match.start()] + updated + content[match.end():]
-              manifest.write_text(content, encoding="utf-8")
+              content = (
+                  content[:match.start()]
+                  + activity
+                  + content[match.end():]
+              )
 
-          print("MOSCAT Google sign-in return address configured.")
+              path.write_text(content, encoding="utf-8")
+
+          ET.parse(path)
+          print("Google sign-in callback configured.")
           PY
 
-      - name: Create MOSCAT Android app and notification icons
+      - name: Create MOSCAT launcher and notification icons
         script: |
           set -e
 
@@ -210,22 +313,51 @@ workflows:
           python3 <<'PY'
           from pathlib import Path
           import re
+          import xml.etree.ElementTree as ET
 
-          path = Path("android/app/src/main/AndroidManifest.xml")
-          content = path.read_text(encoding="utf-8")
-
-          content, count = re.subn(
-              r'<application\b',
-              '<application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"',
-              content,
-              count=1
+          path = Path(
+              "android/app/src/main/AndroidManifest.xml"
           )
 
-          if count != 1:
-              raise SystemExit("ERROR: Could not set MOSCAT launcher icon.")
+          content = path.read_text(encoding="utf-8")
+
+          match = re.search(r"<application\b[^>]*>", content)
+
+          if not match:
+              raise SystemExit("ERROR: Application tag missing.")
+
+          tag = match.group(0)
+
+          for name, value in {
+              "icon": "@mipmap/ic_launcher",
+              "roundIcon": "@mipmap/ic_launcher_round",
+          }.items():
+
+              pattern = (
+                  rf'\s+android:{name}\s*=\s*["\'][^"\']*["\']'
+              )
+
+              if re.search(pattern, tag):
+                  tag = re.sub(
+                      pattern,
+                      f' android:{name}="{value}"',
+                      tag,
+                      count=1
+                  )
+              else:
+                  tag = tag[:-1] + f' android:{name}="{value}">'
+
+          content = (
+              content[:match.start()]
+              + tag
+              + content[match.end():]
+          )
 
           path.write_text(content, encoding="utf-8")
-          print("MOSCAT launcher and notification icon resources created.")
+
+          ET.parse(path)
+
+          print("MOSCAT manifest XML validated.")
           PY
 
           test -f "$RES/drawable/ic_stat_moscat.xml"
@@ -234,34 +366,81 @@ workflows:
       - name: Restore Firebase configuration
         script: |
           set -e
+
           mkdir -p android/app
-          cp /tmp/moscat-firebase/google-services.json android/app/google-services.json
+
+          cp /tmp/moscat-firebase/google-services.json \
+            android/app/google-services.json
+
           test -s android/app/google-services.json
 
-      - name: Synchronize Capacitor
+      - name: Synchronize Capacitor plugins
         script: |
           set -e
-          echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
-          chmod +x android/gradlew
+
+          echo "sdk.dir=$ANDROID_SDK_ROOT" \
+            > android/local.properties
+
           npx cap sync android
+
+          echo "Capacitor synchronization completed."
+
+      - name: Validate final Android manifest
+        script: |
+          set -e
+
+          python3 <<'PY'
+          import xml.etree.ElementTree as ET
+
+          path = "android/app/src/main/AndroidManifest.xml"
+
+          try:
+              ET.parse(path)
+          except ET.ParseError as error:
+              raise SystemExit(
+                  f"Android manifest XML error: {error}"
+              )
+
+          print("Final Android manifest is valid.")
+          PY
 
       - name: Build Android debug APK
         script: |
           set -e
+
           cd android
-          ./gradlew --no-daemon assembleDebug
+
+          ./gradlew --no-daemon \
+            :app:assembleDebug \
+            --stacktrace
+
+          test -s app/build/outputs/apk/debug/app-debug.apk
+
+          echo "MOSCAT debug APK created."
 
       - name: Build Android release APK
         script: |
           set -e
+
           cd android
-          ./gradlew --no-daemon assembleRelease
+
+          ./gradlew --no-daemon \
+            :app:assembleRelease \
+            --stacktrace
+
+          echo "MOSCAT release APK build completed."
 
       - name: Build Android AAB
         script: |
           set -e
+
           cd android
-          ./gradlew --no-daemon bundleRelease
+
+          ./gradlew --no-daemon \
+            :app:bundleRelease \
+            --stacktrace
+
+          echo "MOSCAT AAB build completed."
 
     artifacts:
       - android/app/build/outputs/apk/**/*.apk
