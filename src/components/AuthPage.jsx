@@ -12,6 +12,7 @@ import {
 import { MoscatLogo, MoscatAvatar } from "./MoscatBrand";
 import "./AuthPage.css";
 import "./AuthExperience.css";
+import { startCustomerSession, isMobileBuild } from "../lib/mobileSession";
 
 const CUSTOMER_EXPIRY_KEY = "moscat_customer_expires_at";
 const CUSTOMER_SESSION_DURATION = 20 * 60 * 1000;
@@ -28,6 +29,7 @@ function startCustomerSession() {
     CUSTOMER_EXPIRY_KEY,
     String(Date.now() + CUSTOMER_SESSION_DURATION)
   );
+
 }
 
 export default function AuthPage({ type = "login" }) {
@@ -86,7 +88,7 @@ export default function AuthPage({ type = "login" }) {
           localStorage.getItem(CUSTOMER_EXPIRY_KEY) || 0
         );
 
-        if (!expiry || Date.now() >= expiry) {
+        if (!isMobileBuild && (!expiry || Date.now() >= expiry)) {
           localStorage.removeItem(CUSTOMER_EXPIRY_KEY);
           await supabase.auth.signOut();
           return;
