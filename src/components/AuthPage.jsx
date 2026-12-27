@@ -340,7 +340,6 @@ export default function AuthPage({ type = "login" }) {
     }
   }
 
-  
   async function google() {
     setBusy(true);
     setMessage("");
@@ -389,14 +388,6 @@ export default function AuthPage({ type = "login" }) {
           presentationStyle: "popover",
         });
       }
-    } catch (err) {
-      setMessage(err.message || "Google sign-in failed.");
-      setBusy(false);
-    }
-  }
-  });
-
-      if (error) throw error;
     } catch (err) {
       setMessage(err.message || "Google sign-in failed.");
       setBusy(false);
