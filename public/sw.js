@@ -20,7 +20,7 @@ self.addEventListener("push", (event) => {
     };
   }
 
-  const icon = "/moscat-notification.png";
+  const icon = "/IMG_20261224_101430.png";
 
   event.waitUntil(
     self.registration.showNotification(
