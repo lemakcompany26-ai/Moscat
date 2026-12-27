@@ -2,6 +2,8 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "../lib/supabase";
+import { Capacitor } from "@capacitor/core";
+import { Browser } from "@capacitor/browser";
 import {
   CUSTOMER_EXPIRY_KEY,
   startCustomerSession,
@@ -338,6 +340,7 @@ export default function AuthPage({ type = "login" }) {
     }
   }
 
+  
   async function google() {
     setBusy(true);
     setMessage("");
@@ -356,16 +359,42 @@ export default function AuthPage({ type = "login" }) {
         );
       }
 
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo:
-            window.location.origin + "/complete-profile",
-          queryParams: {
-            prompt: "select_account",
+      const isNative = Capacitor.isNativePlatform();
+
+      const { data, error } =
+        await supabase.auth.signInWithOAuth({
+          provider: "google",
+          options: {
+            redirectTo: isNative
+              ? "com.moscat.app://auth/callback"
+              : `${window.location.origin}/complete-profile`,
+            skipBrowserRedirect: isNative,
+            queryParams: {
+              prompt: "select_account",
+            },
           },
-        },
-      });
+        });
+
+      if (error) throw error;
+
+      if (isNative) {
+        if (!data?.url) {
+          throw new Error(
+            "Google sign-in could not generate an authentication URL."
+          );
+        }
+
+        await Browser.open({
+          url: data.url,
+          presentationStyle: "popover",
+        });
+      }
+    } catch (err) {
+      setMessage(err.message || "Google sign-in failed.");
+      setBusy(false);
+    }
+  }
+  });
 
       if (error) throw error;
     } catch (err) {
