@@ -1,4 +1,7 @@
-self.addEventListener("install", () => self.skipWaiting());
+
+self.addEventListener("install", () => {
+  self.skipWaiting();
+});
 
 self.addEventListener("activate", event => {
   event.waitUntil(self.clients.claim());
@@ -11,17 +14,21 @@ self.addEventListener("push", event => {
     payload = event.data ? event.data.json() : {};
   } catch {
     payload = {
-      body: event.data?.text() || "A new MOSCAT update is available."
+      body:
+        event.data?.text() ||
+        "A new MOSCAT update is available."
     };
   }
-icon: "/IMG_20261224_101430.png",
-badge: "/IMG_20261224_101430.png",
+
+  const icon = "/moscat-notification.png";
 
   event.waitUntil(
     self.registration.showNotification(
       payload.title || "MOSCAT • New update",
       {
-        body: payload.body || "You have a new update in your MOSCAT account.",
+        body:
+          payload.body ||
+          "You have a new update in your MOSCAT account.",
         icon,
         badge: icon,
         tag: payload.tag || "moscat-notification",
@@ -50,23 +57,28 @@ self.addEventListener("notificationclick", event => {
     );
 
     if (parsed.origin === self.location.origin) {
-      targetUrl = parsed.pathname + parsed.search + parsed.hash;
+      targetUrl =
+        parsed.pathname +
+        parsed.search +
+        parsed.hash;
     }
   } catch {}
 
   event.waitUntil(
-    self.clients.matchAll({
-      type: "window",
-      includeUncontrolled: true
-    }).then(async clients => {
-      for (const client of clients) {
-        if ("focus" in client) {
-          await client.navigate(targetUrl);
-          return client.focus();
+    self.clients
+      .matchAll({
+        type: "window",
+        includeUncontrolled: true
+      })
+      .then(async clients => {
+        for (const client of clients) {
+          if ("focus" in client) {
+            await client.navigate(targetUrl);
+            return client.focus();
+          }
         }
-      }
 
-      return self.clients.openWindow(targetUrl);
-    })
+        return self.clients.openWindow(targetUrl);
+      })
   );
 });
