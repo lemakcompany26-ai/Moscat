@@ -8,6 +8,11 @@ import './styles.css';
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
+      <>
+  <AndroidBackButton />
+
+  {/* Keep all your existing routes here unchanged */}
+</>
       <App />
     </BrowserRouter>
   </React.StrictMode>
