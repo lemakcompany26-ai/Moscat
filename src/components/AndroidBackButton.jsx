@@ -1,3 +1,4 @@
+
 import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { App as CapacitorApp } from "@capacitor/app";
@@ -8,49 +9,63 @@ export default function AndroidBackButton() {
   const location = useLocation();
 
   useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
+    if (
+      !Capacitor.isNativePlatform() ||
+      Capacitor.getPlatform() !== "android"
+    ) {
+      return;
+    }
 
     let listener;
+    let active = true;
 
-    const registerBackButton = async () => {
-      listener = await CapacitorApp.addListener(
-        "backButton",
-        ({ canGoBack }) => {
-          const path = location.pathname;
+    async function registerBackButton() {
+      try {
+        listener = await CapacitorApp.addListener(
+          "backButton",
+          ({ canGoBack }) => {
+            if (!active) return;
 
-          // Main dashboard: pressing Back exits the app.
-          if (path === "/dashboard" || path === "/") {
-            CapacitorApp.exitApp();
-            return;
+            const path = location.pathname;
+
+            // Main dashboard: exit the Android application.
+            if (path === "/dashboard" || path === "/") {
+              CapacitorApp.exitApp();
+              return;
+            }
+
+            // Authentication pages return to login.
+            if (
+              path === "/register" ||
+              path === "/forgot-password"
+            ) {
+              navigate("/login", { replace: true });
+              return;
+            }
+
+            // Other pages return to the previous page.
+            if (canGoBack) {
+              navigate(-1);
+              return;
+            }
+
+            // Safe fallback inside the application.
+            navigate("/dashboard", { replace: true });
           }
-
-          // Registration and recovery screens return to login.
-          if (
-            path === "/register" ||
-            path === "/forgot-password"
-          ) {
-            navigate("/login", { replace: true });
-            return;
-          }
-
-          // Other pages return to the previous screen.
-          if (canGoBack) {
-            navigate(-1);
-            return;
-          }
-
-          // Safe fallback: never send users to the website landing page.
-          navigate("/dashboard", { replace: true });
-        }
-      );
-    };
+        );
+      } catch (error) {
+        console.error(
+          "MOSCAT Android back-button setup failed:",
+          error
+        );
+      }
+    }
 
     registerBackButton();
 
     return () => {
-      if (listener) {
-        listener.remove();
-      }
+      active = false;
+      listener?.remove();
     };
   }, [navigate, location.pathname]);
 
