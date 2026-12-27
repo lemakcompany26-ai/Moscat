@@ -1056,7 +1056,7 @@ function AppDownloadNotice() {
       <a
         href="/moscat.apk"
         className="ml-download-notice-button"
-        download="MOSCAT.apk"
+        download="app.debug.apk"
       >
         <Smartphone size={17} />
         Download APK
