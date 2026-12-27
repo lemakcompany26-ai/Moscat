@@ -14,6 +14,14 @@ workflows:
         script: |
           npm install --no-audit --no-fund
 
+                - name: Verify TypeScript installation
+        script: |
+          if [ ! -f node_modules/typescript/package.json ]; then
+            echo "ERROR: TypeScript is missing."
+            exit 1
+          fi
+          npx tsc --version
+
       - name: Build MOSCAT mobile web application
         script: |
           npm run build:mobile
