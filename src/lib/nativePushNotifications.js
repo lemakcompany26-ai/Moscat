@@ -4,7 +4,9 @@ import { PushNotifications } from "@capacitor/push-notifications";
 import { supabase } from "./supabase";
 
 const TOKEN_KEY = "moscat_android_fcm_token";
-let appListenersReady = false;
+const CHANNEL_ID = "moscat_notifications";
+
+let listenersInitialized = false;
 
 function isNativeAndroid() {
   return (
@@ -13,9 +15,21 @@ function isNativeAndroid() {
   );
 }
 
+async function getCurrentUser() {
+  const { data, error } = await supabase.auth.getUser();
+
+  if (error) throw error;
+
+  if (!data?.user) {
+    throw new Error("Please sign in to your MOSCAT account.");
+  }
+
+  return data.user;
+}
+
 async function saveToken(userId, token) {
   if (!userId || !token) {
-    throw new Error("Could not identify this MOSCAT device.");
+    throw new Error("Unable to register this device.");
   }
 
   const { error } = await supabase
@@ -27,7 +41,9 @@ async function saveToken(userId, token) {
         platform: "android",
         updated_at: new Date().toISOString()
       },
-      { onConflict: "token" }
+      {
+        onConflict: "token"
+      }
     );
 
   if (error) throw error;
@@ -45,9 +61,12 @@ export async function getNativePushState() {
   }
 
   const permission = await PushNotifications.checkPermissions();
-  const { data: authData } = await supabase.auth.getUser();
 
-  if (!authData?.user) {
+  let user;
+
+  try {
+    user = await getCurrentUser();
+  } catch {
     return {
       supported: true,
       enabled: false,
@@ -56,22 +75,25 @@ export async function getNativePushState() {
   }
 
   const token = localStorage.getItem(TOKEN_KEY);
-  let enabled = false;
 
-  if (token) {
-    const { data, error } = await supabase
-      .from("moscat_fcm_tokens")
-      .select("id")
-      .eq("user_id", authData.user.id)
-      .eq("token", token)
-      .maybeSingle();
-
-    if (!error) enabled = Boolean(data);
+  if (!token) {
+    return {
+      supported: true,
+      enabled: false,
+      permission: permission.receive
+    };
   }
+
+  const { data, error } = await supabase
+    .from("moscat_fcm_tokens")
+    .select("id")
+    .eq("user_id", user.id)
+    .eq("token", token)
+    .maybeSingle();
 
   return {
     supported: true,
-    enabled,
+    enabled: !error && Boolean(data),
     permission: permission.receive
   };
 }
@@ -79,20 +101,11 @@ export async function getNativePushState() {
 export async function enableNativePushNotifications() {
   if (!isNativeAndroid()) {
     throw new Error(
-      "Android push notifications are only available in the MOSCAT app."
+      "Android notifications are available inside the MOSCAT app."
     );
   }
 
-  const { data: authData, error: authError } =
-    await supabase.auth.getUser();
-
-  if (authError) throw authError;
-
-  if (!authData?.user) {
-    throw new Error(
-      "Please sign in before enabling notifications."
-    );
-  }
+  const user = await getCurrentUser();
 
   let permission = await PushNotifications.checkPermissions();
 
@@ -102,26 +115,23 @@ export async function enableNativePushNotifications() {
 
   if (permission.receive !== "granted") {
     throw new Error(
-      "Allow notifications for MOSCAT in your Android settings, then try again."
+      "Please allow MOSCAT notifications in your Android settings."
     );
   }
 
   try {
     await PushNotifications.createChannel({
-      id: "moscat_notifications",
+      id: CHANNEL_ID,
       name: "MOSCAT notifications",
       description:
-        "OTP, wallet, transaction and service notifications",
+        "Account, OTP, wallet and transaction notifications",
       importance: 5,
       visibility: 1,
       sound: "default",
       vibration: true
     });
   } catch (error) {
-    console.warn(
-      "MOSCAT notification channel setup:",
-      error
-    );
+    console.warn("Notification channel setup:", error);
   }
 
   let registrationListener;
@@ -133,8 +143,13 @@ export async function enableNativePushNotifications() {
     const cleanup = async () => {
       if (timeoutId) clearTimeout(timeoutId);
 
-      await registrationListener?.remove();
-      await errorListener?.remove();
+      try {
+        await registrationListener?.remove();
+      } catch {}
+
+      try {
+        await errorListener?.remove();
+      } catch {}
     };
 
     const finish = async (callback, value) => {
@@ -149,10 +164,10 @@ export async function enableNativePushNotifications() {
       finish(
         reject,
         new Error(
-          "Android notification registration timed out. Please try again."
+          "Device registration timed out. Check your internet connection and try again."
         )
       );
-    }, 25000);
+    }, 30000);
 
     Promise.all([
       PushNotifications.addListener(
@@ -169,7 +184,7 @@ export async function enableNativePushNotifications() {
             reject,
             new Error(
               error?.error ||
-              "Could not register this Android device."
+              "Firebase could not register this device."
             )
           );
         }
@@ -184,42 +199,35 @@ export async function enableNativePushNotifications() {
           return;
         }
 
-        PushNotifications.register().catch(error => {
-          finish(reject, error);
-        });
+        return PushNotifications.register();
       })
       .catch(error => {
         finish(reject, error);
       });
   });
 
-  await saveToken(authData.user.id, token);
+  await saveToken(user.id, token);
 
-  return { enabled: true };
+  return {
+    enabled: true,
+    permission: "granted"
+  };
 }
 
 export async function disableNativePushNotifications() {
   if (!isNativeAndroid()) {
     throw new Error(
-      "Android push notifications are only available in the MOSCAT app."
+      "Android notifications are available inside the MOSCAT app."
     );
   }
 
-  const { data: authData, error: authError } =
-    await supabase.auth.getUser();
-
-  if (authError) throw authError;
-
-  if (!authData?.user) {
-    throw new Error("Please sign in first.");
-  }
-
+  const user = await getCurrentUser();
   const token = localStorage.getItem(TOKEN_KEY);
 
   let query = supabase
     .from("moscat_fcm_tokens")
     .delete()
-    .eq("user_id", authData.user.id)
+    .eq("user_id", user.id)
     .eq("platform", "android");
 
   if (token) {
@@ -235,44 +243,48 @@ export async function disableNativePushNotifications() {
   try {
     await PushNotifications.unregister();
   } catch (error) {
-    console.warn(
-      "MOSCAT device unregister:",
-      error
-    );
+    console.warn("Device unregister:", error);
   }
 
   return { enabled: false };
 }
 
 export async function initializeNativePushListeners() {
-  if (!isNativeAndroid() || appListenersReady) return;
+  if (!isNativeAndroid() || listenersInitialized) return;
 
-  appListenersReady = true;
+  listenersInitialized = true;
 
-  await PushNotifications.addListener(
-    "pushNotificationReceived",
-    notification => {
-      window.dispatchEvent(
-        new CustomEvent("moscat:native-push-received", {
-          detail: notification
-        })
-      );
-    }
-  );
+  try {
+    await PushNotifications.addListener(
+      "pushNotificationReceived",
+      notification => {
+        window.dispatchEvent(
+          new CustomEvent("moscat:native-push-received", {
+            detail: notification
+          })
+        );
+      }
+    );
 
-  await PushNotifications.addListener(
-    "pushNotificationActionPerformed",
-    action => {
-      const target =
-        action?.notification?.data?.url ||
-        "/dashboard/notifications";
+    await PushNotifications.addListener(
+      "pushNotificationActionPerformed",
+      action => {
+        const target =
+          action?.notification?.data?.url ||
+          "/dashboard/notifications";
 
-      const safeTarget =
-        typeof target === "string" && target.startsWith("/")
-          ? target
-          : "/dashboard/notifications";
+        const safeTarget =
+          typeof target === "string" &&
+          target.startsWith("/") &&
+          !target.startsWith("//")
+            ? target
+            : "/dashboard/notifications";
 
-      window.location.assign(safeTarget);
-    }
-  );
+        window.location.assign(safeTarget);
+      }
+    );
+  } catch (error) {
+    listenersInitialized = false;
+    console.error("MOSCAT notification listeners failed:", error);
+  }
 }
