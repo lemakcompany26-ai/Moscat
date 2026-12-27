@@ -1,7 +1,7 @@
 
 workflows:
   moscat-android:
-    name: MOSCAT Android Build
+    name: MOSCAT Android APK and AAB
     max_build_duration: 120
     instance_type: mac_mini_m2
 
@@ -10,66 +10,84 @@ workflows:
       java: 21
 
     scripts:
+      - name: Check MOSCAT project files
+        script: |
+          set -e
+          test -f package.json
+          test -f capacitor.config.ts
+          test -f vite.config.js
+          test -f android/app/google-services.json
+          echo "MOSCAT project files verified."
+
       - name: Install project dependencies
         script: |
+          set -e
           npm install --no-audit --no-fund
-
-                - name: Verify TypeScript installation
-        script: |
-          if [ ! -f node_modules/typescript/package.json ]; then
-            echo "ERROR: TypeScript is missing."
-            exit 1
-          fi
+          test -d node_modules/typescript
+          test -d node_modules/@capacitor/cli
+          test -d node_modules/@capacitor/android
+          npx cap --version
           npx tsc --version
 
-      - name: Build MOSCAT mobile web application
+      - name: Build MOSCAT mobile application
         script: |
+          set -e
           npm run build:mobile
+          test -f dist/index.html
 
       - name: Preserve Firebase configuration
         script: |
-          if [ ! -f "android/app/google-services.json" ]; then
-            echo "ERROR: android/app/google-services.json is missing."
-            echo "Add the MOSCAT Firebase configuration before building."
-            exit 1
-          fi
-
+          set -e
           mkdir -p /tmp/moscat-firebase
           cp android/app/google-services.json /tmp/moscat-firebase/google-services.json
+          test -s /tmp/moscat-firebase/google-services.json
 
-      - name: Generate fresh Capacitor Android project
+      - name: Generate Capacitor Android project
         script: |
+          set -e
           rm -rf android
           npx cap add android
 
+          if [ ! -f android/app/build.gradle ] && [ ! -f android/app/build.gradle.kts ]; then
+            echo "ERROR: Android app Gradle file was not generated."
+            exit 1
+          fi
+
+          echo "Android project generated successfully."
+
       - name: Restore Firebase configuration
         script: |
+          set -e
           mkdir -p android/app
           cp /tmp/moscat-firebase/google-services.json android/app/google-services.json
+          test -s android/app/google-services.json
 
-      - name: Synchronize Capacitor Android
+      - name: Synchronize Capacitor
         script: |
-          npx cap sync android
+          set -e
           echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
+          chmod +x android/gradlew
+          npx cap sync android
 
-      - name: Build Android APK for installation testing
+      - name: Build Android debug APK
         script: |
+          set -e
           cd android
-          ./gradlew assembleDebug
-
-      - name: Build Android App Bundle
-        script: |
-          cd android
-          ./gradlew bundleRelease
+          ./gradlew --no-daemon assembleDebug
 
       - name: Build Android release APK
         script: |
+          set -e
           cd android
-          ./gradlew assembleRelease
+          ./gradlew --no-daemon assembleRelease
+
+      - name: Build Android AAB
+        script: |
+          set -e
+          cd android
+          ./gradlew --no-daemon bundleRelease
 
     artifacts:
-      - android/app/build/outputs/**/*.apk
-      - android/app/build/outputs/**/*.aab
+      - android/app/build/outputs/apk/**/*.apk
+      - android/app/build/outputs/bundle/**/*.aab
       - android/app/build/outputs/**/mapping.txt
-
-    
