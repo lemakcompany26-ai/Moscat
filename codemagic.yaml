@@ -1,0 +1,71 @@
+
+workflows:
+  moscat-android:
+    name: MOSCAT Android Build
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+
+    environment:
+      node: 24
+      java: 21
+
+    scripts:
+      - name: Install project dependencies
+        script: |
+          npm install --no-audit --no-fund
+
+      - name: Build MOSCAT mobile web application
+        script: |
+          npm run build:mobile
+
+      - name: Preserve Firebase configuration
+        script: |
+          if [ ! -f "android/app/google-services.json" ]; then
+            echo "ERROR: android/app/google-services.json is missing."
+            echo "Add the MOSCAT Firebase configuration before building."
+            exit 1
+          fi
+
+          mkdir -p /tmp/moscat-firebase
+          cp android/app/google-services.json /tmp/moscat-firebase/google-services.json
+
+      - name: Generate fresh Capacitor Android project
+        script: |
+          rm -rf android
+          npx cap add android
+
+      - name: Restore Firebase configuration
+        script: |
+          mkdir -p android/app
+          cp /tmp/moscat-firebase/google-services.json android/app/google-services.json
+
+      - name: Synchronize Capacitor Android
+        script: |
+          npx cap sync android
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
+
+      - name: Build Android APK for installation testing
+        script: |
+          cd android
+          ./gradlew assembleDebug
+
+      - name: Build Android App Bundle
+        script: |
+          cd android
+          ./gradlew bundleRelease
+
+      - name: Build Android release APK
+        script: |
+          cd android
+          ./gradlew assembleRelease
+
+    artifacts:
+      - android/app/build/outputs/**/*.apk
+      - android/app/build/outputs/**/*.aab
+      - android/app/build/outputs/**/mapping.txt
+
+    publishing:
+      email:
+        notify:
+          success: true
+          failure: true
