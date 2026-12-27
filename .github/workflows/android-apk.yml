@@ -29,12 +29,17 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-
-      - name: Accept Android licenses
-        run: yes | sdkmanager --licenses
+        with:
+          cmdline-tools-version: 12266719
+          accept-android-sdk-licenses: true
+          packages: |
+            platform-tools
+            platforms;android-36
+            build-tools;36.0.0
 
       - name: Preserve Firebase configuration
         run: |
+          test -f android/app/google-services.json
           mkdir -p /tmp/moscat-firebase
           cp android/app/google-services.json /tmp/moscat-firebase/google-services.json
           python -m json.tool /tmp/moscat-firebase/google-services.json > /dev/null
