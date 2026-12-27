@@ -1,19 +1,15 @@
+
 import React, { useEffect, useState } from "react";
-import {
-  Navigate,
-  useLocation,
-} from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { supabase } from "../lib/supabase";
-
-const CUSTOMER_EXPIRY_KEY =
-  "moscat_customer_expires_at";
-
-const CUSTOMER_SESSION_DURATION =
-  20 * 60 * 1000;
+import {
+  isMobileBuild,
+  isCustomerSessionExpired,
+  clearCustomerSession,
+} from "../lib/mobileSession";
 
 export default function ProtectedRoute({ children }) {
   const location = useLocation();
-
   const [status, setStatus] = useState("loading");
 
   useEffect(() => {
@@ -21,24 +17,19 @@ export default function ProtectedRoute({ children }) {
     let resolved = false;
     let expiryTimer = null;
 
-    const clearCustomerExpiry = () => {
-      localStorage.removeItem(CUSTOMER_EXPIRY_KEY);
-    };
-
     const showLogin = () => {
       if (!active) return;
-
       resolved = true;
       clearTimeout(expiryTimer);
       setStatus("login");
     };
 
-    const verifyCustomerSession = async (session) => {
+    const verifySession = async (session) => {
       if (!active || resolved) return;
 
       try {
         if (!session?.user) {
-          clearCustomerExpiry();
+          clearCustomerSession();
           showLogin();
           return;
         }
@@ -51,141 +42,108 @@ export default function ProtectedRoute({ children }) {
 
         const user = data?.user;
 
-        // An administrator account must never be accepted
-        // as a customer session.
-        if (user?.app_metadata?.role === "admin") {
+        if (!user || user.app_metadata?.role === "admin") {
           await supabase.auth.signOut();
-          clearCustomerExpiry();
+          clearCustomerSession();
           showLogin();
           return;
         }
 
-        const expiresAt = Number(
-          localStorage.getItem(CUSTOMER_EXPIRY_KEY) || 0
-        );
+        // Mobile sessions persist. Browser sessions retain
+        // the existing 20-minute expiry.
+        if (!isMobileBuild) {
+          if (isCustomerSessionExpired()) {
+            clearCustomerSession();
+            await supabase.auth.signOut();
+            showLogin();
+            return;
+          }
 
-        // Do not silently create a new customer session
-        // simply because a Supabase token still exists.
-        if (!expiresAt) {
-          await supabase.auth.signOut();
-          clearCustomerExpiry();
-          showLogin();
-          return;
-        }
+          const expiry = Number(
+            localStorage.getItem("moscat_customer_expires_at") || 0
+          );
 
-        if (Date.now() >= expiresAt) {
-          clearCustomerExpiry();
+          expiryTimer = window.setTimeout(async () => {
+            if (!active) return;
 
-          // Sign out only the customer Supabase client.
-          await supabase.auth.signOut();
+            clearCustomerSession();
 
-          showLogin();
-          return;
+            try {
+              await supabase.auth.signOut();
+            } finally {
+              showLogin();
+            }
+          }, Math.max(0, expiry - Date.now()));
         }
 
         resolved = true;
-        clearTimeout(expiryTimer);
-
-        expiryTimer = window.setTimeout(async () => {
-          if (!active) return;
-
-          clearCustomerExpiry();
-
-          try {
-            await supabase.auth.signOut();
-          } finally {
-            showLogin();
-          }
-        }, expiresAt - Date.now());
-
         setStatus("ready");
       } catch (error) {
-        console.error(
-          "Customer session verification failed:",
-          error
-        );
+        console.error("MOSCAT customer session verification failed:", error);
 
-        clearCustomerExpiry();
+        clearCustomerSession();
 
         try {
           await supabase.auth.signOut();
         } catch {
-          // Keep the protected route closed if sign-out fails.
+          // Protected content remains closed.
         }
 
         showLogin();
       }
     };
 
-    const initialTimeout = window.setTimeout(() => {
+    const timeout = window.setTimeout(() => {
       if (!active || resolved) return;
-
-      resolved = true;
-      setStatus("login");
+      showLogin();
     }, 15000);
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        if (!active) return;
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
 
-        if (event === "INITIAL_SESSION") {
-          verifyCustomerSession(session);
-          return;
-        }
-
-        if (event === "SIGNED_OUT") {
-          clearCustomerExpiry();
-          showLogin();
-          return;
-        }
-
-        if (
-          event === "SIGNED_IN" ||
-          event === "TOKEN_REFRESHED" ||
-          event === "USER_UPDATED"
-        ) {
-          // Keep the existing expiry. Refreshing a token
-          // must not extend the 20-minute browser session.
-          resolved = false;
-
-          window.setTimeout(() => {
-            if (active) {
-              verifyCustomerSession(session);
-            }
-          }, 0);
-        }
-      }
-    );
-
-    supabase.auth
-      .getSession()
-      .then(({ data, error }) => {
-        if (!active || resolved) return;
-
-        clearTimeout(initialTimeout);
-
-        if (error) {
-          showLogin();
-          return;
-        }
-
-        verifyCustomerSession(data?.session);
-      })
-      .catch(() => {
-        if (!active) return;
-
-        clearTimeout(initialTimeout);
+      if (event === "SIGNED_OUT") {
+        clearCustomerSession();
         showLogin();
-      });
+        return;
+      }
+
+      if (
+        event === "INITIAL_SESSION" ||
+        event === "SIGNED_IN" ||
+        event === "TOKEN_REFRESHED" ||
+        event === "USER_UPDATED"
+      ) {
+        resolved = false;
+
+        window.setTimeout(() => {
+          if (active) verifySession(session);
+        }, 0);
+      }
+    });
+
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!active || resolved) return;
+
+      clearTimeout(timeout);
+
+      if (error) {
+        showLogin();
+        return;
+      }
+
+      verifySession(data?.session);
+    }).catch(() => {
+      if (!active) return;
+      clearTimeout(timeout);
+      showLogin();
+    });
 
     return () => {
       active = false;
-
-      clearTimeout(initialTimeout);
+      clearTimeout(timeout);
       clearTimeout(expiryTimer);
-
       subscription.unsubscribe();
     };
   }, []);
@@ -198,37 +156,27 @@ export default function ProtectedRoute({ children }) {
           display: "grid",
           placeItems: "center",
           background: "#090611",
-          color: "#ffffff",
+          color: "#fff",
           fontFamily: "Arial, sans-serif",
-          padding: "24px",
-          textAlign: "center",
         }}
       >
-        <div>
+        <div style={{ textAlign: "center" }}>
           <div
             style={{
-              width: "34px",
-              height: "34px",
-              border: "3px solid rgba(255,255,255,0.15)",
+              width: 34,
+              height: 34,
+              border: "3px solid rgba(255,255,255,.15)",
               borderTopColor: "#a855f7",
               borderRadius: "50%",
-              animation: "moscat-spin 0.8s linear infinite",
+              animation: "moscat-spin .8s linear infinite",
               margin: "0 auto 18px",
             }}
           />
-
-          <p style={{ margin: 0, fontSize: "14px" }}>
-            Restoring your MOSCAT session...
-          </p>
-
+          <p>Restoring your MOSCAT session...</p>
           <style>
-            {`
-              @keyframes moscat-spin {
-                to {
-                  transform: rotate(360deg);
-                }
-              }
-            `}
+            {`@keyframes moscat-spin {
+              to { transform: rotate(360deg); }
+            }`}
           </style>
         </div>
       </main>
@@ -240,9 +188,7 @@ export default function ProtectedRoute({ children }) {
       <Navigate
         to="/login"
         replace
-        state={{
-          from: location.pathname,
-        }}
+        state={{ from: location.pathname }}
       />
     );
   }
