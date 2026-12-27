@@ -75,7 +75,14 @@ const Admin = ({ children }) => (
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<LandingPage />} />
+<Route
+  path="/"
+  element={
+    import.meta.env.MODE === "mobile"
+      ? <Navigate to="/login" replace />
+      : <LandingPage />
+  }
+/>
       <Route path="/services" element={<ServicesPage />} />
 
       <Route path="/login" element={<Login />} />
