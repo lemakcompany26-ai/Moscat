@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "../lib/supabase";
+import { startCustomerSession, isMobileBuild } from "../lib/mobileSession";
 import {
   Eye,
   EyeOff,
@@ -12,7 +13,6 @@ import {
 import { MoscatLogo, MoscatAvatar } from "./MoscatBrand";
 import "./AuthPage.css";
 import "./AuthExperience.css";
-import { startCustomerSession, isMobileBuild } from "../lib/mobileSession";
 
 const CUSTOMER_EXPIRY_KEY = "moscat_customer_expires_at";
 const CUSTOMER_SESSION_DURATION = 20 * 60 * 1000;
