@@ -1,5 +1,8 @@
 
 import React, { useCallback, useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
+import { Browser } from "@capacitor/browser";
+import { Capacitor } from "@capacitor/core";
 import { supabase } from "../lib/supabase";
 import InnerPage from "../components/InnerPage";
 import ReceiptPreview from "../components/ReceiptPreview";
@@ -58,6 +61,8 @@ async function errorMessage(error, data) {
 }
 
 export default function Wallet() {
+  const location = useLocation();
+
   const [amount, setAmount] = useState("");
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -135,7 +140,7 @@ export default function Wallet() {
   const verify = useCallback(async (provider, reference) => {
     if (!reference) return;
 
-    notify("Checking your payment...");
+    notify("Checking your payment securely...");
 
     try {
       const fn = provider === "paystack"
@@ -159,25 +164,32 @@ export default function Wallet() {
       }
     } catch (error) {
       notify(error.message || "Payment verification is pending.", true);
+      await load();
     }
   }, [load]);
 
   useEffect(() => {
     load();
 
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(location.search);
+    const provider = String(params.get("provider") || "").toLowerCase();
+    const genericReference = params.get("reference");
+
+    // Never interpret a Korapay reference as a Paystack reference.
     const paystackRef =
-      params.get("paystack_reference") || params.get("reference");
+      params.get("paystack_reference") ||
+      (provider === "paystack" ? genericReference : null);
 
     const koraRef =
       params.get("korapay_reference") ||
       params.get("payment_reference") ||
-      (params.get("provider") === "korapay"
-        ? params.get("reference")
-        : null);
+      (provider === "korapay" ? genericReference : null);
 
-    if (paystackRef) verify("paystack", paystackRef);
-    else if (koraRef) verify("korapay", koraRef);
+    if (paystackRef) {
+      verify("paystack", paystackRef);
+    } else if (koraRef) {
+      verify("korapay", koraRef);
+    }
 
     if (paystackRef || koraRef) {
       window.history.replaceState(
@@ -186,7 +198,21 @@ export default function Wallet() {
         window.location.pathname
       );
     }
-  }, [load, verify]);
+  }, [load, verify, location.search]);
+
+  useEffect(() => {
+    let listener;
+
+    Browser.addListener("browserFinished", () => {
+      setPaying("");
+    }).then(handle => {
+      listener = handle;
+    });
+
+    return () => {
+      listener?.remove();
+    };
+  }, []);
 
   async function checkout(provider) {
     const enabled = provider === "paystack"
@@ -261,7 +287,15 @@ export default function Wallet() {
         throw Error("Invalid payment checkout address.");
       }
 
-      window.location.assign(parsed.href);
+      if (Capacitor.isNativePlatform()) {
+        await Browser.open({
+          url: parsed.href,
+          presentationStyle: "fullscreen"
+        });
+        setPaying("");
+      } else {
+        window.location.assign(parsed.href);
+      }
     } catch (error) {
       notify(error.message || "Could not open checkout.", true);
       setPaying("");
@@ -474,49 +508,48 @@ export default function Wallet() {
           </div>
         ) : (
           history.map(transaction => (
-  <article
-  className="mw-transaction"
-  key={transaction.id}
-  role="button"
-  tabIndex={0}
-  aria-label={`Open wallet funding receipt for ${money(transaction.amount)}`}
-  onClick={() => shareFundingReceipt(transaction)}
-  onKeyDown={event => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      shareFundingReceipt(transaction);
-    }
-  }}
-  style={{
-    cursor: "pointer",
-    transition: "transform 120ms ease, border-color 120ms ease"
-  }}
->
-  <div className="mw-tx-icon mw-positive">
-    <ArrowDownLeft size={19} />
-  </div>
+            <article
+              className="mw-transaction"
+              key={transaction.id}
+              role="button"
+              tabIndex={0}
+              aria-label={`Open wallet funding receipt for ${money(transaction.amount)}`}
+              onClick={() => shareFundingReceipt(transaction)}
+              onKeyDown={event => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  shareFundingReceipt(transaction);
+                }
+              }}
+              style={{
+                cursor: "pointer",
+                transition: "transform 120ms ease, border-color 120ms ease"
+              }}
+            >
+              <div className="mw-tx-icon mw-positive">
+                <ArrowDownLeft size={19} />
+              </div>
 
-  <div className="mw-tx-info">
-    <strong>{transaction.description || "Wallet funding"}</strong>
+              <div className="mw-tx-info">
+                <strong>{transaction.description || "Wallet funding"}</strong>
 
-    <small>
-      {transaction.created_at
-        ? new Date(transaction.created_at).toLocaleString()
-        : "Date unavailable"}
-    </small>
+                <small>
+                  {transaction.created_at
+                    ? new Date(transaction.created_at).toLocaleString()
+                    : "Date unavailable"}
+                </small>
 
-    <small>{transaction.status || "Recorded"}</small>
+                <small>{transaction.status || "Recorded"}</small>
 
-    {transaction.reference && (
-      <small>Reference: {transaction.reference}</small>
-    )}
-  </div>
+                {transaction.reference && (
+                  <small>Reference: {transaction.reference}</small>
+                )}
+              </div>
 
-  <strong className="mw-green">
-    +{money(transaction.amount)}
-  </strong>
-</article>
-
+              <strong className="mw-green">
+                +{money(transaction.amount)}
+              </strong>
+            </article>
           ))
         )}
       </section>
