@@ -6,6 +6,16 @@ import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
 import { supabase } from "../lib/supabase";
 
+const CUSTOMER_EXPIRY_KEY = "moscat_customer_expires_at";
+const CUSTOMER_SESSION_DURATION = 20 * 60 * 1000;
+
+function startCustomerSession() {
+  localStorage.setItem(
+    CUSTOMER_EXPIRY_KEY,
+    String(Date.now() + CUSTOMER_SESSION_DURATION)
+  );
+}
+
 export default function NativeAuthRedirectHandler() {
   const navigate = useNavigate();
   const [showPaymentFallback, setShowPaymentFallback] = useState(false);
@@ -14,6 +24,15 @@ export default function NativeAuthRedirectHandler() {
   useEffect(() => {
     let active = true;
     let lastHandledUrl = "";
+    let listenerHandle = null;
+
+    const closeBrowser = async () => {
+      try {
+        await Browser.close();
+      } catch {
+        // Browser may already be closed.
+      }
+    };
 
     const openWallet = async (provider, reference) => {
       if (!active || !reference) return;
@@ -25,11 +44,9 @@ export default function NativeAuthRedirectHandler() {
 
       if (!safeProvider) return;
 
-      try {
-        await Browser.close();
-      } catch {
-        // The browser may already be closed.
-      }
+      await closeBrowser();
+
+      if (!active) return;
 
       const query = new URLSearchParams({
         provider: safeProvider,
@@ -37,6 +54,91 @@ export default function NativeAuthRedirectHandler() {
       });
 
       navigate(`/dashboard/wallet?${query.toString()}`, {
+        replace: true
+      });
+    };
+
+    const finishGoogleSignIn = async (code) => {
+      const { error: exchangeError } =
+        await supabase.auth.exchangeCodeForSession(code);
+
+      if (exchangeError) throw exchangeError;
+
+      const {
+        data: { user },
+        error: userError
+      } = await supabase.auth.getUser();
+
+      if (userError) throw userError;
+
+      if (!user) {
+        throw new Error("Your Google account could not be loaded.");
+      }
+
+      if (user.app_metadata?.role === "admin") {
+        await supabase.auth.signOut();
+        throw new Error("Please use the administrator login.");
+      }
+
+      // Check the existing customer profile immediately.
+      const { data: profile, error: profileError } =
+        await supabase
+          .from("profiles")
+          .select("id, full_name, username, profile_completed")
+          .eq("id", user.id)
+          .maybeSingle();
+
+      if (profileError) {
+        console.error("MOSCAT profile lookup failed:", profileError);
+        throw new Error(
+          "We signed you in, but could not verify your profile. Please try again."
+        );
+      }
+
+      if (!active) return;
+
+      const metadata = user.user_metadata || {};
+
+      const savedName =
+        profile?.full_name ||
+        metadata.full_name ||
+        metadata.name ||
+        "";
+
+      const savedUsername =
+        profile?.username ||
+        metadata.username ||
+        "";
+
+      const profileComplete =
+        profile?.profile_completed === true ||
+        Boolean(
+          savedName.trim() &&
+          savedUsername.trim()
+        );
+
+      await closeBrowser();
+
+      if (!active) return;
+
+      if (profileComplete) {
+        // Existing customer: start session and skip profile completion.
+        startCustomerSession();
+
+        sessionStorage.removeItem(
+          "moscat_pending_referral_code"
+        );
+
+        navigate("/dashboard", {
+          replace: true,
+          state: { welcome: false }
+        });
+
+        return;
+      }
+
+      // New customer or incomplete profile.
+      navigate("/complete-profile", {
         replace: true
       });
     };
@@ -62,7 +164,7 @@ export default function NativeAuthRedirectHandler() {
 
       lastHandledUrl = rawUrl;
 
-      // Payment return: do not run the Google OAuth code exchange.
+      // Payment callback is separate from Google authentication.
       if (callback.searchParams.get("moscat_payment") === "1") {
         await openWallet(
           callback.searchParams.get("provider"),
@@ -71,7 +173,6 @@ export default function NativeAuthRedirectHandler() {
         return;
       }
 
-      // Existing Google sign-in callback.
       try {
         const authError =
           callback.searchParams.get("error_description") ||
@@ -87,31 +188,11 @@ export default function NativeAuthRedirectHandler() {
           );
         }
 
-        const { error } =
-          await supabase.auth.exchangeCodeForSession(code);
-
-        if (error) throw error;
-
-        try {
-          await Browser.close();
-        } catch {
-          // Browser may already be closed.
-        }
-
-        if (active) {
-          navigate("/complete-profile", { replace: true });
-        }
+        await finishGoogleSignIn(code);
       } catch (error) {
-        console.error(
-          "MOSCAT native Google sign-in failed:",
-          error
-        );
+        console.error("MOSCAT Google sign-in failed:", error);
 
-        try {
-          await Browser.close();
-        } catch {
-          // Browser may already be closed.
-        }
+        await closeBrowser();
 
         if (active) {
           navigate("/login", {
@@ -126,41 +207,47 @@ export default function NativeAuthRedirectHandler() {
       }
     };
 
-    // Payment provider returned to the app's webview directly.
-    const currentUrl = new URL(window.location.href);
+    // Handle payment returns that arrive at the website URL.
+    try {
+      const currentUrl = new URL(window.location.href);
 
-    if (currentUrl.searchParams.get("moscat_payment_return") === "1") {
-      const provider = currentUrl.searchParams.get("provider");
-      const reference = currentUrl.searchParams.get("reference");
-
-      if (Capacitor.isNativePlatform()) {
-        openWallet(provider, reference);
-      } else if (
-        (provider === "paystack" || provider === "korapay") &&
-        reference
+      if (
+        currentUrl.searchParams.get("moscat_payment_return") === "1"
       ) {
-        // Website fallback: ask Android to reopen the installed MOSCAT app.
-        const deepLink = new URL("com.moscat.app://auth/callback");
-        deepLink.searchParams.set("moscat_payment", "1");
-        deepLink.searchParams.set("provider", provider);
-        deepLink.searchParams.set("reference", reference);
+        const provider = currentUrl.searchParams.get("provider");
+        const reference = currentUrl.searchParams.get("reference");
 
-        setPaymentDeepLink(deepLink.toString());
-        window.location.href = deepLink.toString();
+        if (Capacitor.isNativePlatform()) {
+          openWallet(provider, reference);
+        } else if (
+          (provider === "paystack" || provider === "korapay") &&
+          reference
+        ) {
+          const deepLink = new URL("com.moscat.app://auth/callback");
 
-        window.setTimeout(() => {
-          if (active) setShowPaymentFallback(true);
-        }, 1800);
+          deepLink.searchParams.set("moscat_payment", "1");
+          deepLink.searchParams.set("provider", provider);
+          deepLink.searchParams.set("reference", reference);
+
+          setPaymentDeepLink(deepLink.toString());
+          window.location.href = deepLink.toString();
+
+          window.setTimeout(() => {
+            if (active) setShowPaymentFallback(true);
+          }, 1800);
+        }
       }
+    } catch (error) {
+      console.warn("MOSCAT payment return URL could not be read:", error);
     }
-
-    let listenerHandle;
 
     if (Capacitor.isNativePlatform()) {
       CapacitorApp.addListener("appUrlOpen", ({ url }) => {
         handleCallback(url);
       }).then((handle) => {
         listenerHandle = handle;
+
+        if (!active) handle.remove();
       });
 
       CapacitorApp.getLaunchUrl()
@@ -207,10 +294,15 @@ export default function NativeAuthRedirectHandler() {
         }}
       >
         <div style={{ fontSize: 34, marginBottom: 12 }}>✓</div>
-        <h2 style={{ margin: "0 0 10px" }}>Payment return received</h2>
+
+        <h2 style={{ margin: "0 0 10px" }}>
+          Payment return received
+        </h2>
+
         <p style={{ color: "#c9bfd5", lineHeight: 1.6 }}>
           Reopen the MOSCAT app to verify your payment and update your wallet.
         </p>
+
         <a
           href={paymentDeepLink}
           style={{
@@ -226,6 +318,7 @@ export default function NativeAuthRedirectHandler() {
         >
           Return to MOSCAT app
         </a>
+
         <p style={{ color: "#988ba5", fontSize: 12, marginTop: 16 }}>
           Your wallet is credited only after payment verification succeeds.
         </p>
