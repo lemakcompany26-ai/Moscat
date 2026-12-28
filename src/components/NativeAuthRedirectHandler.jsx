@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { App as CapacitorApp } from "@capacitor/app";
@@ -80,7 +79,6 @@ export default function NativeAuthRedirectHandler() {
         throw new Error("Please use the administrator login.");
       }
 
-      // Check the existing customer profile immediately.
       const { data: profile, error: profileError } =
         await supabase
           .from("profiles")
@@ -112,17 +110,13 @@ export default function NativeAuthRedirectHandler() {
 
       const profileComplete =
         profile?.profile_completed === true ||
-        Boolean(
-          savedName.trim() &&
-          savedUsername.trim()
-        );
+        Boolean(savedName.trim() && savedUsername.trim());
 
       await closeBrowser();
 
       if (!active) return;
 
       if (profileComplete) {
-        // Existing customer: start session and skip profile completion.
         startCustomerSession();
 
         sessionStorage.removeItem(
@@ -137,7 +131,6 @@ export default function NativeAuthRedirectHandler() {
         return;
       }
 
-      // New customer or incomplete profile.
       navigate("/complete-profile", {
         replace: true
       });
@@ -164,7 +157,6 @@ export default function NativeAuthRedirectHandler() {
 
       lastHandledUrl = rawUrl;
 
-      // Payment callback is separate from Google authentication.
       if (callback.searchParams.get("moscat_payment") === "1") {
         await openWallet(
           callback.searchParams.get("provider"),
@@ -207,7 +199,7 @@ export default function NativeAuthRedirectHandler() {
       }
     };
 
-    // Handle payment returns that arrive at the website URL.
+    // Handle payment returns without mixing website and app destinations.
     try {
       const currentUrl = new URL(window.location.href);
 
@@ -216,29 +208,47 @@ export default function NativeAuthRedirectHandler() {
       ) {
         const provider = currentUrl.searchParams.get("provider");
         const reference = currentUrl.searchParams.get("reference");
+        const returnTo =
+          currentUrl.searchParams.get("return_to") || "web";
 
-        if (Capacitor.isNativePlatform()) {
-          openWallet(provider, reference);
-        } else if (
+        if (
           (provider === "paystack" || provider === "korapay") &&
           reference
         ) {
-          const deepLink = new URL("com.moscat.app://auth/callback");
+          if (Capacitor.isNativePlatform()) {
+            openWallet(provider, reference);
+          } else if (returnTo === "app") {
+            const deepLink = new URL(
+              "com.moscat.app://auth/callback"
+            );
 
-          deepLink.searchParams.set("moscat_payment", "1");
-          deepLink.searchParams.set("provider", provider);
-          deepLink.searchParams.set("reference", reference);
+            deepLink.searchParams.set("moscat_payment", "1");
+            deepLink.searchParams.set("provider", provider);
+            deepLink.searchParams.set("reference", reference);
 
-          setPaymentDeepLink(deepLink.toString());
-          window.location.href = deepLink.toString();
+            setPaymentDeepLink(deepLink.toString());
+            window.location.href = deepLink.toString();
 
-          window.setTimeout(() => {
-            if (active) setShowPaymentFallback(true);
-          }, 1800);
+            window.setTimeout(() => {
+              if (active) setShowPaymentFallback(true);
+            }, 1800);
+          } else {
+            const query = new URLSearchParams({
+              provider,
+              reference
+            });
+
+            navigate(`/dashboard/wallet?${query.toString()}`, {
+              replace: true
+            });
+          }
         }
       }
     } catch (error) {
-      console.warn("MOSCAT payment return URL could not be read:", error);
+      console.warn(
+        "MOSCAT payment return URL could not be read:",
+        error
+      );
     }
 
     if (Capacitor.isNativePlatform()) {
