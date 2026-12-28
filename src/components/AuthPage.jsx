@@ -1,9 +1,10 @@
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { Capacitor } from "@capacitor/core";
 import { Browser } from "@capacitor/browser";
+import { App as CapacitorApp } from "@capacitor/app";
 import {
   CUSTOMER_EXPIRY_KEY,
   startCustomerSession,
@@ -34,6 +35,8 @@ export default function AuthPage({ type = "login" }) {
 
   const register = type === "register";
   const forgot = type === "forgot";
+  const nativeGooglePending = useRef(false);
+  const routingUser = useRef(false);
 
   const [step, setStep] = useState("form");
   const [busy, setBusy] = useState(false);
@@ -60,19 +63,82 @@ export default function AuthPage({ type = "login" }) {
 
   const verifying = step.startsWith("verify");
 
-  // Restore an existing customer session.
-  // Mobile sessions persist; website sessions expire after 20 minutes.
-  // Admin authentication remains separate.
+  // Determine whether a Google-authenticated customer needs
+  // to complete their profile before entering the dashboard.
+  async function routeAuthenticatedUser(user, welcome = false) {
+    if (!user || routingUser.current) return;
+
+    if (user.app_metadata?.role === "admin") {
+      await supabase.auth.signOut();
+      setBusy(false);
+      setMessage(
+        "Use the administrator login page to access the admin dashboard."
+      );
+      return;
+    }
+
+    routingUser.current = true;
+
+    try {
+      startCustomerSession();
+
+      let profileComplete = false;
+
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("username, full_name")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      if (!profileError && profile) {
+        profileComplete =
+          Boolean(profile.username?.trim()) &&
+          Boolean(profile.full_name?.trim());
+      } else {
+        const metadata = user.user_metadata || {};
+
+        profileComplete =
+          Boolean(metadata.username?.trim()) &&
+          Boolean(
+            (metadata.full_name || metadata.name || "").trim()
+          );
+      }
+
+      if (profileComplete) {
+        nav("/dashboard", {
+          replace: true,
+          state: { welcome },
+        });
+      } else {
+        nav("/complete-profile", {
+          replace: true,
+          state: { googleSignup: true },
+        });
+      }
+    } catch (error) {
+      console.error("MOSCAT authentication routing failed:", error);
+      setMessage(
+        "Your account is signed in, but your profile could not be checked. Please try again."
+      );
+      routingUser.current = false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Restore sessions and listen for Google OAuth completion.
   useEffect(() => {
     if (type !== "login") return;
 
     let active = true;
+    let authSubscription;
 
     async function restoreCustomerSession() {
       try {
         const { data, error } = await supabase.auth.getSession();
 
         if (error) throw error;
+        if (!active) return;
 
         const session = data?.session;
 
@@ -95,31 +161,95 @@ export default function AuthPage({ type = "login" }) {
           await supabase.auth.getUser(session.access_token);
 
         if (userError) throw userError;
+        if (!active || !userData?.user) return;
 
-        if (
-          !userData?.user ||
-          userData.user.app_metadata?.role === "admin"
-        ) {
-          localStorage.removeItem(CUSTOMER_EXPIRY_KEY);
-          await supabase.auth.signOut();
-          return;
-        }
-
-        if (active) {
-          nav("/dashboard", {
-            replace: true,
-            state: { welcome: false },
-          });
-        }
+        await routeAuthenticatedUser(userData.user, false);
       } catch (error) {
         console.error("Customer session restore failed:", error);
       }
     }
 
+    const { data } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        if (!active) return;
+
+        if (
+          session?.user &&
+          (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") &&
+          (nativeGooglePending.current ||
+            new URLSearchParams(window.location.search).has("code"))
+        ) {
+          nativeGooglePending.current = false;
+
+          setTimeout(() => {
+            if (active) {
+              routeAuthenticatedUser(session.user, true);
+            }
+          }, 0);
+        }
+      }
+    );
+
+    authSubscription = data?.subscription;
+
     restoreCustomerSession();
+
+    let appListener;
+
+    if (Capacitor.isNativePlatform()) {
+      CapacitorApp.addListener("appStateChange", async ({ isActive }) => {
+        if (!isActive || !active) return;
+
+        setBusy(false);
+
+        const { data: sessionData } = await supabase.auth.getSession();
+
+        if (
+          active &&
+          nativeGooglePending.current &&
+          sessionData?.session?.user
+        ) {
+          nativeGooglePending.current = false;
+          await routeAuthenticatedUser(
+            sessionData.session.user,
+            true
+          );
+        }
+      }).then((listener) => {
+        appListener = listener;
+      }).catch((error) => {
+        console.error("Native app listener failed:", error);
+      });
+    }
+
+    const onVisibilityChange = async () => {
+      if (document.visibilityState !== "visible" || !active) return;
+
+      if (nativeGooglePending.current) {
+        setBusy(false);
+
+        const { data: sessionData } = await supabase.auth.getSession();
+
+        if (sessionData?.session?.user) {
+          nativeGooglePending.current = false;
+          await routeAuthenticatedUser(
+            sessionData.session.user,
+            true
+          );
+        }
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
       active = false;
+      authSubscription?.unsubscribe();
+      appListener?.remove();
+      document.removeEventListener(
+        "visibilitychange",
+        onVisibilityChange
+      );
     };
   }, [type, nav]);
 
@@ -154,7 +284,6 @@ export default function AuthPage({ type = "login" }) {
           data?.result?.is_valid === true);
 
       setPromoState(valid ? "valid" : "invalid");
-
       return valid;
     } catch {
       setPromoState("invalid");
@@ -343,6 +472,7 @@ export default function AuthPage({ type = "login" }) {
   async function google() {
     setBusy(true);
     setMessage("");
+    routingUser.current = false;
 
     try {
       const ref =
@@ -359,6 +489,8 @@ export default function AuthPage({ type = "login" }) {
       }
 
       const isNative = Capacitor.isNativePlatform();
+
+      nativeGooglePending.current = isNative;
 
       const { data, error } =
         await supabase.auth.signInWithOAuth({
@@ -387,8 +519,12 @@ export default function AuthPage({ type = "login" }) {
           url: data.url,
           presentationStyle: "popover",
         });
+
+        // Do not leave the login button permanently loading.
+        setBusy(false);
       }
     } catch (err) {
+      nativeGooglePending.current = false;
       setMessage(err.message || "Google sign-in failed.");
       setBusy(false);
     }
