@@ -22,7 +22,6 @@ workflows:
       - name: Install exact Capacitor 9 dependencies
         script: |
           set -e
-
           npm install --no-audit --no-fund --save-exact \
             @capacitor/core@9.0.0 \
             @capacitor/cli@9.0.0 \
@@ -116,11 +115,8 @@ workflows:
           import re
 
           root = Path("android")
-
           build_file = root / "build.gradle"
-          wrapper_file = (
-              root / "gradle/wrapper/gradle-wrapper.properties"
-          )
+          wrapper_file = root / "gradle/wrapper/gradle-wrapper.properties"
 
           if not build_file.exists():
               raise SystemExit("ERROR: android/build.gradle missing.")
@@ -130,37 +126,23 @@ workflows:
 
           content = build_file.read_text(encoding="utf-8")
 
-          agp_pattern = (
-              r"com\.android\.tools\.build:gradle:[0-9.]+"
-          )
-
-          google_pattern = (
-              r"com\.google\.gms:google-services:[0-9.]+"
-          )
-
           content, agp_count = re.subn(
-              agp_pattern,
+              r"com\.android\.tools\.build:gradle:[0-9.]+",
               "com.android.tools.build:gradle:9.4.1",
               content
           )
 
           content, google_count = re.subn(
-              google_pattern,
+              r"com\.google\.gms:google-services:[0-9.]+",
               "com.google.gms:google-services:4.5.0",
               content
           )
 
           if agp_count == 0:
-              raise SystemExit(
-                  "ERROR: Could not find Android Gradle Plugin "
-                  "version in android/build.gradle."
-              )
+              raise SystemExit("ERROR: Android Gradle Plugin version not found.")
 
           if google_count == 0:
-              raise SystemExit(
-                  "ERROR: Could not find Google Services plugin "
-                  "version in android/build.gradle."
-              )
+              raise SystemExit("ERROR: Google Services plugin version not found.")
 
           build_file.write_text(content, encoding="utf-8")
 
@@ -174,9 +156,7 @@ workflows:
           )
 
           if count != 1:
-              raise SystemExit(
-                  "ERROR: Could not update Gradle wrapper URL."
-              )
+              raise SystemExit("ERROR: Could not update Gradle wrapper URL.")
 
           wrapper_file.write_text(wrapper, encoding="utf-8")
 
@@ -199,10 +179,7 @@ workflows:
           import re
           import xml.etree.ElementTree as ET
 
-          path = Path(
-              "android/app/src/main/AndroidManifest.xml"
-          )
-
+          path = Path("android/app/src/main/AndroidManifest.xml")
           content = path.read_text(encoding="utf-8")
 
           pattern = re.compile(
@@ -315,10 +292,7 @@ workflows:
           import re
           import xml.etree.ElementTree as ET
 
-          path = Path(
-              "android/app/src/main/AndroidManifest.xml"
-          )
-
+          path = Path("android/app/src/main/AndroidManifest.xml")
           content = path.read_text(encoding="utf-8")
 
           match = re.search(r"<application\b[^>]*>", content)
@@ -332,7 +306,6 @@ workflows:
               "icon": "@mipmap/ic_launcher",
               "roundIcon": "@mipmap/ic_launcher_round",
           }.items():
-
               pattern = (
                   rf'\s+android:{name}\s*=\s*["\'][^"\']*["\']'
               )
@@ -347,16 +320,10 @@ workflows:
               else:
                   tag = tag[:-1] + f' android:{name}="{value}">'
 
-          content = (
-              content[:match.start()]
-              + tag
-              + content[match.end():]
-          )
-
+          content = content[:match.start()] + tag + content[match.end():]
           path.write_text(content, encoding="utf-8")
 
           ET.parse(path)
-
           print("MOSCAT manifest XML validated.")
           PY
 
@@ -378,9 +345,7 @@ workflows:
         script: |
           set -e
 
-          echo "sdk.dir=$ANDROID_SDK_ROOT" \
-            > android/local.properties
-
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
           npx cap sync android
 
           echo "Capacitor synchronization completed."
@@ -397,9 +362,7 @@ workflows:
           try:
               ET.parse(path)
           except ET.ParseError as error:
-              raise SystemExit(
-                  f"Android manifest XML error: {error}"
-              )
+              raise SystemExit(f"Android manifest XML error: {error}")
 
           print("Final Android manifest is valid.")
           PY
@@ -409,13 +372,9 @@ workflows:
           set -e
 
           cd android
-
-          ./gradlew --no-daemon \
-            :app:assembleDebug \
-            --stacktrace
+          ./gradlew --no-daemon :app:assembleDebug --stacktrace
 
           test -s app/build/outputs/apk/debug/app-debug.apk
-
           echo "MOSCAT debug APK created."
 
       - name: Build Android release APK
@@ -423,11 +382,7 @@ workflows:
           set -e
 
           cd android
-
-          ./gradlew --no-daemon \
-            :app:assembleRelease \
-            --stacktrace
-
+          ./gradlew --no-daemon :app:assembleRelease --stacktrace
           echo "MOSCAT release APK build completed."
 
       - name: Build Android AAB
@@ -435,14 +390,81 @@ workflows:
           set -e
 
           cd android
-
-          ./gradlew --no-daemon \
-            :app:bundleRelease \
-            --stacktrace
-
+          ./gradlew --no-daemon :app:bundleRelease --stacktrace
           echo "MOSCAT AAB build completed."
 
     artifacts:
       - android/app/build/outputs/apk/**/*.apk
       - android/app/build/outputs/bundle/**/*.aab
       - android/app/build/outputs/**/mapping.txt
+
+  moscat-keystore-bootstrap:
+    name: MOSCAT Release Keystore Generation
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+
+    environment:
+      java: 21
+      groups:
+        - moscat-signing-bootstrap
+
+    scripts:
+      - name: Verify signing passwords
+        script: |
+          set -e
+
+          test -n "$MOSCAT_KEYSTORE_PASSWORD"
+          test -n "$MOSCAT_KEY_PASSWORD"
+
+          if [ "${#MOSCAT_KEYSTORE_PASSWORD}" -lt 12 ]; then
+            echo "ERROR: Keystore password must be at least 12 characters."
+            exit 1
+          fi
+
+          if [ "${#MOSCAT_KEY_PASSWORD}" -lt 12 ]; then
+            echo "ERROR: Key password must be at least 12 characters."
+            exit 1
+          fi
+
+      - name: Generate MOSCAT release keystore
+        script: |
+          set -e
+          umask 077
+
+          mkdir -p signing
+          chmod 700 signing
+
+          keytool -genkeypair \
+            -v \
+            -keystore signing/moscat-release.jks \
+            -storetype JKS \
+            -storepass "$MOSCAT_KEYSTORE_PASSWORD" \
+            -keypass "$MOSCAT_KEY_PASSWORD" \
+            -alias moscat-release \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=MOSCAT, OU=Mobile, O=MOSCAT, L=Ibadan, ST=Oyo, C=NG"
+
+          test -s signing/moscat-release.jks
+
+          FINGERPRINT="$(keytool -list -v \
+            -keystore signing/moscat-release.jks \
+            -alias moscat-release \
+            -storepass "$MOSCAT_KEYSTORE_PASSWORD" \
+            2>/dev/null | awk -F': ' '/SHA256:/{print $2; exit}')"
+
+          if [ -z "$FINGERPRINT" ]; then
+            echo "ERROR: Could not retrieve SHA-256 fingerprint."
+            exit 1
+          fi
+
+          chmod 600 signing/moscat-release.jks
+
+          echo "MOSCAT release keystore generated."
+          echo "SHA-256 certificate fingerprint: $FINGERPRINT"
+          echo "Alias: moscat-release"
+          echo "Keystore file: signing/moscat-release.jks"
+
+    artifacts:
+      - signing/moscat-release.jks
