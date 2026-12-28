@@ -1,4 +1,3 @@
-
 import React, { useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Browser } from "@capacitor/browser";
@@ -175,7 +174,6 @@ export default function Wallet() {
     const provider = String(params.get("provider") || "").toLowerCase();
     const genericReference = params.get("reference");
 
-    // Never interpret a Korapay reference as a Paystack reference.
     const paystackRef =
       params.get("paystack_reference") ||
       (provider === "paystack" ? genericReference : null);
@@ -253,8 +251,16 @@ export default function Wallet() {
         ? "paystack-wallet"
         : "korapay-wallet";
 
+      const returnTo = Capacitor.isNativePlatform()
+        ? "app"
+        : "web";
+
       const { data, error } = await supabase.functions.invoke(fn, {
-        body: { action: "init", amount: value }
+        body: {
+          action: "init",
+          amount: value,
+          return_to: returnTo
+        }
       });
 
       if (error) throw Error(await errorMessage(error, data));
