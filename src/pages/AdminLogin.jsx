@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { adminSupabase as supabase } from "../lib/adminSupabase";
+import { supabase } from "../lib/supabase";
 
 import {
   ShieldCheck,
