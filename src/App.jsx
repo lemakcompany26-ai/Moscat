@@ -38,6 +38,7 @@ const Notifications = lazy(() => import("./pages/Notifications"));
 const Support = lazy(() => import("./pages/Support"));
 const AffiliateApplication = lazy(() => import("./pages/AffiliateApplication"));
 const LoginSettings = lazy(() => import("./pages/LoginSettings"));
+const AffiliateDashboard = lazy(() => import("./pages/AffiliateDashboard"));
 
 const SmsOtp = lazy(() => import("./pages/SmsOtp"));
 const OrdersPage = lazy(() => import("./pages/OrdersPage"));
@@ -288,6 +289,10 @@ function AppRoutes() {
             path="/dashboard/referrals"
             element={<Private><Referrals /></Private>}
           />
+          <Route
+  path="/dashboard/affiliate"
+  element={<Private><AffiliateDashboard /></Private>}
+/>
           <Route
             path="/dashboard/notifications"
             element={<Private><Notifications /></Private>}
