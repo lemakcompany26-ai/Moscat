@@ -58,6 +58,53 @@ const EMPTY = {
   nin: ""
 };
 
+/**
+ * Normalize phone numbers before sending them to Supabase.
+ *
+ * Nigeria:
+ * 08031234567    -> +2348031234567
+ * 8031234567     -> +2348031234567
+ * 2348031234567  -> +2348031234567
+ * +2348031234567 -> +2348031234567
+ *
+ * Other countries must provide their international country code.
+ */
+function normalizeAffiliatePhone(value, country = "Nigeria") {
+  const raw = String(value || "").trim();
+  const digits = raw.replace(/\D/g, "");
+
+  if (!digits) return "";
+
+  if (raw.startsWith("+")) {
+    if (digits.length >= 10 && digits.length <= 15) {
+      return `+${digits}`;
+    }
+    return "";
+  }
+
+  if (String(country).trim().toLowerCase() === "nigeria") {
+    if (digits.startsWith("234") && digits.length === 13) {
+      return `+${digits}`;
+    }
+
+    if (digits.startsWith("0") && digits.length === 11) {
+      return `+234${digits.slice(1)}`;
+    }
+
+    if (digits.length === 10) {
+      return `+234${digits}`;
+    }
+
+    return "";
+  }
+
+  if (digits.length >= 10 && digits.length <= 15) {
+    return `+${digits}`;
+  }
+
+  return "";
+}
+
 const css = `
 .affiliate-page{color:#f5f0ff;padding-bottom:28px}
 .affiliate-page *{box-sizing:border-box}
@@ -115,22 +162,31 @@ function Field({ label, children }) {
 }
 
 function friendlyError(error) {
+  const message = String(error?.message || "");
+
   if (error?.code === "23505") {
     return "An application has already been submitted for this account. Your application status has been refreshed.";
   }
 
   if (
+    error?.code === "23514" &&
+    message.includes("affiliate_phone_format")
+  ) {
+    return "Your phone number format is invalid. Enter a valid number with country code.";
+  }
+
+  if (
     error?.code === "42501" ||
-    /permission denied|row.level security|rls/i.test(error?.message || "")
+    /permission denied|row.level security|rls/i.test(message)
   ) {
     return "Your application could not be saved because account access needs attention. Please contact MOSCAT support. You do not need to submit multiple applications.";
   }
 
-  if (/network|fetch/i.test(error?.message || "")) {
+  if (/network|fetch/i.test(message)) {
     return "A connection problem prevented submission. Check your internet connection and try again.";
   }
 
-  return error?.message || "Your application could not be submitted. Please try again.";
+  return message || "Your application could not be submitted. Please try again.";
 }
 
 export default function AffiliateApplication() {
@@ -162,8 +218,6 @@ export default function AffiliateApplication() {
         return statusData;
       }
 
-      // Fallback: read the applicant's own application if the
-      // synchronized status record has not been created yet.
       const { data: applicationData, error: applicationError } =
         await supabase
           .from("affiliate_applications")
@@ -275,6 +329,8 @@ export default function AffiliateApplication() {
     event.preventDefault();
     setNotice("");
 
+    if (submitting) return;
+
     if (!user) {
       setNotice("Please sign in again before submitting.");
       return;
@@ -285,7 +341,7 @@ export default function AffiliateApplication() {
       return;
     }
 
-    const phone = form.phone.replace(/[^\d+]/g, "");
+    const phone = normalizeAffiliatePhone(form.phone, form.country);
     const whatsappDigits = form.whatsapp.replace(/\D/g, "");
     const accountNumber = form.account_number.replace(/\D/g, "");
     const bvn = form.bvn.replace(/\D/g, "");
@@ -301,10 +357,10 @@ export default function AffiliateApplication() {
       return;
     }
 
-    const phoneDigits = phone.replace(/\D/g, "");
-
-    if (phoneDigits.length < 10 || phoneDigits.length > 15) {
-      setNotice("Enter a valid phone number with country code.");
+    if (!/^\+[1-9]\d{9,14}$/.test(phone)) {
+      setNotice(
+        "Enter a valid phone number. For Nigeria, use 08031234567 or +2348031234567."
+      );
       return;
     }
 
@@ -348,14 +404,20 @@ export default function AffiliateApplication() {
       return;
     }
 
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      setNotice("Enter a valid email address.");
+      return;
+    }
+
     setSubmitting(true);
 
     try {
-      // Check once more before insert to avoid duplicate submissions.
       const existing = await loadStatus(user.id, true);
 
       if (existing) {
-        setNotice("An application already exists. Your status has been refreshed.");
+        setNotice(
+          "An application already exists. Your application status has been refreshed."
+        );
         return;
       }
 
@@ -388,7 +450,6 @@ export default function AffiliateApplication() {
 
       if (error) throw error;
 
-      // Keep the form hidden even if the status-sync table is delayed.
       setApplication(
         data || {
           status: "pending",
@@ -400,8 +461,6 @@ export default function AffiliateApplication() {
       setAccepted(false);
       setNotice("");
 
-      // Refresh from the database, but preserve the pending view if
-      // the status synchronization has not completed yet.
       const refreshed = await loadStatus(user.id, true);
 
       if (!refreshed) {
@@ -412,6 +471,7 @@ export default function AffiliateApplication() {
         });
       }
     } catch (error) {
+      console.error("Affiliate application submission failed:", error);
       setNotice(friendlyError(error));
     } finally {
       setSubmitting(false);
@@ -557,6 +617,7 @@ export default function AffiliateApplication() {
                 value={form.full_name}
                 onChange={e => update("full_name", e.target.value)}
                 placeholder="Enter your full name"
+                autoComplete="name"
               />
             </Field>
 
@@ -567,6 +628,7 @@ export default function AffiliateApplication() {
                 value={form.email}
                 onChange={e => update("email", e.target.value)}
                 placeholder="you@example.com"
+                autoComplete="email"
               />
             </Field>
 
@@ -575,9 +637,11 @@ export default function AffiliateApplication() {
                 <input
                   required
                   type="tel"
+                  inputMode="tel"
                   value={form.phone}
                   onChange={e => update("phone", e.target.value)}
                   placeholder="+2348012345678"
+                  autoComplete="tel"
                 />
               </Field>
 
@@ -611,6 +675,7 @@ export default function AffiliateApplication() {
                 required
                 value={form.country}
                 onChange={e => update("country", e.target.value)}
+                placeholder="Enter your country"
               />
             </Field>
 
@@ -687,6 +752,7 @@ export default function AffiliateApplication() {
                   required
                   value={form.manual_bank}
                   onChange={e => update("manual_bank", e.target.value)}
+                  placeholder="Enter your bank name"
                 />
               </Field>
             )}
@@ -699,6 +765,7 @@ export default function AffiliateApplication() {
                   update("payout_account_name", e.target.value)
                 }
                 placeholder="Name registered with your bank"
+                autoComplete="name"
               />
             </Field>
 
@@ -715,6 +782,7 @@ export default function AffiliateApplication() {
                   )
                 }
                 placeholder="0123456789"
+                autoComplete="off"
               />
             </Field>
 
@@ -727,6 +795,7 @@ export default function AffiliateApplication() {
                   update("bvn", e.target.value.replace(/\D/g, "").slice(0, 11))
                 }
                 placeholder="Enter BVN"
+                autoComplete="off"
               />
             </Field>
 
@@ -739,6 +808,7 @@ export default function AffiliateApplication() {
                   update("nin", e.target.value.replace(/\D/g, "").slice(0, 11))
                 }
                 placeholder="Enter NIN"
+                autoComplete="off"
               />
             </Field>
 
