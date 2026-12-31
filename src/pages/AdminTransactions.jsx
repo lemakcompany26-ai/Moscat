@@ -1,6 +1,6 @@
 
 import React,{useCallback,useEffect,useState} from "react";
-import {supabase} from "../lib/supabase";
+import { adminSupabase as supabase } from "../lib/adminSupabase";
 import InnerPage from "../components/InnerPage";
 
 const money=n=>"₦"+Number(n||0).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});
