@@ -2,8 +2,12 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  CheckCircle2, Clock3, ShieldCheck, ChevronRight,
-  RefreshCw, Handshake
+  CheckCircle2,
+  Clock3,
+  ShieldCheck,
+  ChevronRight,
+  RefreshCw,
+  Handshake
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import InnerPage from "../components/InnerPage";
@@ -101,6 +105,34 @@ const css = `
 @media(max-width:430px){.affiliate-grid{grid-template-columns:1fr}.affiliate-benefits{grid-template-columns:1fr 1fr}.affiliate-form-section{padding:14px}}
 `;
 
+function Field({ label, children }) {
+  return (
+    <label className="affiliate-field">
+      <span>{label} *</span>
+      {children}
+    </label>
+  );
+}
+
+function friendlyError(error) {
+  if (error?.code === "23505") {
+    return "An application has already been submitted for this account. Your application status has been refreshed.";
+  }
+
+  if (
+    error?.code === "42501" ||
+    /permission denied|row.level security|rls/i.test(error?.message || "")
+  ) {
+    return "Your application could not be saved because account access needs attention. Please contact MOSCAT support. You do not need to submit multiple applications.";
+  }
+
+  if (/network|fetch/i.test(error?.message || "")) {
+    return "A connection problem prevented submission. Check your internet connection and try again.";
+  }
+
+  return error?.message || "Your application could not be submitted. Please try again.";
+}
+
 export default function AffiliateApplication() {
   const [user, setUser] = useState(null);
   const [form, setForm] = useState(EMPTY);
@@ -112,31 +144,47 @@ export default function AffiliateApplication() {
   const [notice, setNotice] = useState("");
 
   const loadStatus = useCallback(async (userId, silent = false) => {
-    if (!userId) return;
+    if (!userId) return null;
 
     if (!silent) setRefreshing(true);
 
     try {
-      const { data, error } = await supabase
+      const { data: statusData, error: statusError } = await supabase
         .from("affiliate_application_status")
         .select("status,affiliate_code,reviewed_at,updated_at")
         .eq("user_id", userId)
         .maybeSingle();
 
-      if (error) throw error;
+      if (statusError) throw statusError;
 
-      if (data) {
-        setApplication(data);
-      } else {
-        setApplication(null);
+      if (statusData) {
+        setApplication(statusData);
+        return statusData;
       }
+
+      // Fallback: read the applicant's own application if the
+      // synchronized status record has not been created yet.
+      const { data: applicationData, error: applicationError } =
+        await supabase
+          .from("affiliate_applications")
+          .select("status,affiliate_code,reviewed_at,updated_at")
+          .eq("user_id", userId)
+          .maybeSingle();
+
+      if (applicationError) throw applicationError;
+
+      setApplication(applicationData || null);
+      return applicationData || null;
     } catch (error) {
-      console.warn("Affiliate status lookup:", error.message);
+      console.warn("Affiliate application status lookup failed:", error);
+
       if (!silent) {
         setNotice(
           "We could not refresh your application status. Please try again."
         );
       }
+
+      return null;
     } finally {
       if (!silent) setRefreshing(false);
     }
@@ -148,6 +196,7 @@ export default function AffiliateApplication() {
     async function initialise() {
       try {
         const { data, error } = await supabase.auth.getUser();
+
         if (error) throw error;
         if (!data?.user) throw new Error("Please sign in to apply.");
 
@@ -156,13 +205,18 @@ export default function AffiliateApplication() {
         setUser(data.user);
         setForm(previous => ({
           ...previous,
-          full_name: data.user.user_metadata?.full_name || "",
+          full_name:
+            data.user.user_metadata?.full_name ||
+            data.user.user_metadata?.name ||
+            "",
           email: data.user.email || ""
         }));
 
         await loadStatus(data.user.id, true);
       } catch (error) {
-        if (active) setNotice(error.message || "Unable to load your application.");
+        if (active) {
+          setNotice(error.message || "Unable to load your application.");
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -175,9 +229,13 @@ export default function AffiliateApplication() {
     };
   }, [loadStatus]);
 
-  // Refresh status when the admin changes the application.
   useEffect(() => {
-    if (!user?.id || !application || application.status !== "pending") {
+    if (!user?.id || !application) return;
+
+    if (
+      application.status !== "pending" &&
+      application.status !== "under_review"
+    ) {
       return;
     }
 
@@ -197,17 +255,20 @@ export default function AffiliateApplication() {
 
     const timer = window.setInterval(
       () => loadStatus(user.id, true),
-      15000
+      20000
     );
 
     return () => {
       window.clearInterval(timer);
       supabase.removeChannel(channel);
     };
-  }, [user, application, loadStatus]);
+  }, [user?.id, application?.status, loadStatus]);
 
   function update(field, value) {
-    setForm(previous => ({ ...previous, [field]: value }));
+    setForm(previous => ({
+      ...previous,
+      [field]: value
+    }));
   }
 
   async function submit(event) {
@@ -224,8 +285,8 @@ export default function AffiliateApplication() {
       return;
     }
 
-    const phone = form.phone.replace(/\D/g, "");
-    const whatsapp = form.whatsapp.replace(/\D/g, "");
+    const phone = form.phone.replace(/[^\d+]/g, "");
+    const whatsappDigits = form.whatsapp.replace(/\D/g, "");
     const accountNumber = form.account_number.replace(/\D/g, "");
     const bvn = form.bvn.replace(/\D/g, "");
     const nin = form.nin.replace(/\D/g, "");
@@ -240,12 +301,14 @@ export default function AffiliateApplication() {
       return;
     }
 
-    if (phone.length < 10 || phone.length > 15) {
+    const phoneDigits = phone.replace(/\D/g, "");
+
+    if (phoneDigits.length < 10 || phoneDigits.length > 15) {
       setNotice("Enter a valid phone number with country code.");
       return;
     }
 
-    if (whatsapp.length !== 10) {
+    if (whatsappDigits.length !== 10) {
       setNotice("Enter the 10 digits of your WhatsApp number after +234.");
       return;
     }
@@ -259,7 +322,9 @@ export default function AffiliateApplication() {
       form.reason.trim().length < 20 ||
       form.interest.trim().length < 10
     ) {
-      setNotice("Please provide more details about your application and promotion plans.");
+      setNotice(
+        "Please provide more details about your application and promotion plans."
+      );
       return;
     }
 
@@ -286,11 +351,19 @@ export default function AffiliateApplication() {
     setSubmitting(true);
 
     try {
+      // Check once more before insert to avoid duplicate submissions.
+      const existing = await loadStatus(user.id, true);
+
+      if (existing) {
+        setNotice("An application already exists. Your status has been refreshed.");
+        return;
+      }
+
       const payload = {
         user_id: user.id,
         full_name: form.full_name.trim(),
         phone,
-        whatsapp: "+234" + whatsapp,
+        whatsapp: "+234" + whatsappDigits,
         email: form.email.trim().toLowerCase(),
         reason: form.reason.trim(),
         interest: form.interest.trim(),
@@ -307,36 +380,39 @@ export default function AffiliateApplication() {
         status: "pending"
       };
 
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("affiliate_applications")
-        .insert(payload);
+        .insert(payload)
+        .select("status,affiliate_code,reviewed_at,updated_at")
+        .single();
 
-      if (error) {
-        if (error.code === "23505") {
-          await loadStatus(user.id, true);
-          throw new Error(
-            "An application already exists. Your saved application status has been refreshed."
-          );
+      if (error) throw error;
+
+      // Keep the form hidden even if the status-sync table is delayed.
+      setApplication(
+        data || {
+          status: "pending",
+          affiliate_code: null,
+          updated_at: new Date().toISOString()
         }
-        throw error;
-      }
+      );
 
-      // Hide the form immediately after a successful database insert.
-      setApplication({
-        status: "pending",
-        affiliate_code: null,
-        updated_at: new Date().toISOString()
-      });
       setAccepted(false);
-      setForm({ ...EMPTY, email: user.email || "" });
       setNotice("");
 
-      // The database trigger synchronizes the status table.
-      await loadStatus(user.id, true);
+      // Refresh from the database, but preserve the pending view if
+      // the status synchronization has not completed yet.
+      const refreshed = await loadStatus(user.id, true);
+
+      if (!refreshed) {
+        setApplication({
+          status: "pending",
+          affiliate_code: null,
+          updated_at: new Date().toISOString()
+        });
+      }
     } catch (error) {
-      setNotice(
-        error.message || "Application could not be submitted. Please try again."
-      );
+      setNotice(friendlyError(error));
     } finally {
       setSubmitting(false);
     }
@@ -344,9 +420,14 @@ export default function AffiliateApplication() {
 
   if (loading) {
     return (
-      <InnerPage title="Affiliate Programme" desc="Your affiliate application.">
+      <InnerPage
+        title="Affiliate Programme"
+        desc="Your affiliate application."
+      >
         <style>{css}</style>
-        <div className="affiliate-notice">Loading your application…</div>
+        <div className="affiliate-notice">
+          Loading your application…
+        </div>
       </InnerPage>
     );
   }
@@ -356,8 +437,12 @@ export default function AffiliateApplication() {
     const rejected = application.status === "rejected";
 
     return (
-      <InnerPage title="Affiliate Programme" desc="Your application status.">
+      <InnerPage
+        title="Affiliate Programme"
+        desc="Your application status."
+      >
         <style>{css}</style>
+
         <div className="affiliate-page">
           <section className={"affiliate-status-card " + application.status}>
             {approved ? (
@@ -436,6 +521,7 @@ export default function AffiliateApplication() {
           </div>
 
           <h2>Become a MOSCAT Affiliate</h2>
+
           <p>
             Introduce people to MOSCAT, share your approved referral link
             and earn a reward when each referred user completes their first
@@ -447,6 +533,7 @@ export default function AffiliateApplication() {
               <b>₦100</b>
               <small>For every qualified referral.</small>
             </div>
+
             <div className="affiliate-benefit">
               <b>₦1,000</b>
               <small>Minimum withdrawal request.</small>
@@ -454,29 +541,63 @@ export default function AffiliateApplication() {
           </div>
         </section>
 
-        {notice && <div className="affiliate-notice" role="alert">{notice}</div>}
+        {notice && (
+          <div className="affiliate-notice" role="alert">
+            {notice}
+          </div>
+        )}
 
         <form onSubmit={submit}>
           <section className="affiliate-form-section">
             <h3>01 · PERSONAL INFORMATION</h3>
 
             <Field label="Full legal name">
-              <input required value={form.full_name} onChange={e => update("full_name", e.target.value)} placeholder="Enter your full name" />
+              <input
+                required
+                value={form.full_name}
+                onChange={e => update("full_name", e.target.value)}
+                placeholder="Enter your full name"
+              />
             </Field>
 
             <Field label="Email address">
-              <input required type="email" value={form.email} onChange={e => update("email", e.target.value)} placeholder="you@example.com" />
+              <input
+                required
+                type="email"
+                value={form.email}
+                onChange={e => update("email", e.target.value)}
+                placeholder="you@example.com"
+              />
             </Field>
 
             <div className="affiliate-grid">
               <Field label="Phone number">
-                <input required type="tel" value={form.phone} onChange={e => update("phone", e.target.value)} placeholder="+2348012345678" />
+                <input
+                  required
+                  type="tel"
+                  value={form.phone}
+                  onChange={e => update("phone", e.target.value)}
+                  placeholder="+2348012345678"
+                />
               </Field>
 
               <Field label="WhatsApp number">
                 <div className="affiliate-phone">
                   <strong>+234</strong>
-                  <input required type="tel" inputMode="numeric" maxLength={10} value={form.whatsapp} onChange={e => update("whatsapp", e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="8012345678" />
+                  <input
+                    required
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    value={form.whatsapp}
+                    onChange={e =>
+                      update(
+                        "whatsapp",
+                        e.target.value.replace(/\D/g, "").slice(0, 10)
+                      )
+                    }
+                    placeholder="8012345678"
+                  />
                 </div>
               </Field>
             </div>
@@ -486,18 +607,35 @@ export default function AffiliateApplication() {
             <h3>02 · LOCATION</h3>
 
             <Field label="Country">
-              <input required value={form.country} onChange={e => update("country", e.target.value)} />
+              <input
+                required
+                value={form.country}
+                onChange={e => update("country", e.target.value)}
+              />
             </Field>
 
             <Field label="State / Territory">
-              <select required value={form.state} onChange={e => update("state", e.target.value)}>
+              <select
+                required
+                value={form.state}
+                onChange={e => update("state", e.target.value)}
+              >
                 <option value="">Select your state</option>
-                {STATES.map(state => <option key={state}>{state}</option>)}
+                {STATES.map(state => (
+                  <option key={state} value={state}>
+                    {state}
+                  </option>
+                ))}
               </select>
             </Field>
 
             <Field label="Local government / Area">
-              <input required value={form.local_area} onChange={e => update("local_area", e.target.value)} placeholder="Enter your local area" />
+              <input
+                required
+                value={form.local_area}
+                onChange={e => update("local_area", e.target.value)}
+                placeholder="Enter your local area"
+              />
             </Field>
           </section>
 
@@ -505,11 +643,23 @@ export default function AffiliateApplication() {
             <h3>03 · AFFILIATE INTEREST</h3>
 
             <Field label="Why do you want to become a MOSCAT affiliate?">
-              <textarea required minLength={20} value={form.reason} onChange={e => update("reason", e.target.value)} placeholder="Tell us why you want to join…" />
+              <textarea
+                required
+                minLength={20}
+                value={form.reason}
+                onChange={e => update("reason", e.target.value)}
+                placeholder="Tell us why you want to join…"
+              />
             </Field>
 
             <Field label="How do you plan to promote MOSCAT?">
-              <textarea required minLength={10} value={form.interest} onChange={e => update("interest", e.target.value)} placeholder="Describe your promotion plans…" />
+              <textarea
+                required
+                minLength={10}
+                value={form.interest}
+                onChange={e => update("interest", e.target.value)}
+                placeholder="Describe your promotion plans…"
+              />
             </Field>
           </section>
 
@@ -517,42 +667,91 @@ export default function AffiliateApplication() {
             <h3>04 · PAYOUT ACCOUNT DETAILS</h3>
 
             <Field label="Bank">
-              <select required value={form.bank_name} onChange={e => update("bank_name", e.target.value)}>
+              <select
+                required
+                value={form.bank_name}
+                onChange={e => update("bank_name", e.target.value)}
+              >
                 <option value="">Select your bank</option>
-                {BANKS.map(bank => <option key={bank}>{bank}</option>)}
+                {BANKS.map(bank => (
+                  <option key={bank} value={bank}>
+                    {bank}
+                  </option>
+                ))}
               </select>
             </Field>
 
             {form.bank_name === "Other / Enter bank manually" && (
               <Field label="Enter bank name">
-                <input required value={form.manual_bank} onChange={e => update("manual_bank", e.target.value)} />
+                <input
+                  required
+                  value={form.manual_bank}
+                  onChange={e => update("manual_bank", e.target.value)}
+                />
               </Field>
             )}
 
             <Field label="Account name">
-              <input required value={form.payout_account_name} onChange={e => update("payout_account_name", e.target.value)} placeholder="Name registered with your bank" />
+              <input
+                required
+                value={form.payout_account_name}
+                onChange={e =>
+                  update("payout_account_name", e.target.value)
+                }
+                placeholder="Name registered with your bank"
+              />
             </Field>
 
             <Field label="10-digit account number">
-              <input required inputMode="numeric" maxLength={10} value={form.account_number} onChange={e => update("account_number", e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="0123456789" />
+              <input
+                required
+                inputMode="numeric"
+                maxLength={10}
+                value={form.account_number}
+                onChange={e =>
+                  update(
+                    "account_number",
+                    e.target.value.replace(/\D/g, "").slice(0, 10)
+                  )
+                }
+                placeholder="0123456789"
+              />
             </Field>
 
             <Field label="BVN (11 digits) — optional if NIN is provided">
-              <input inputMode="numeric" maxLength={11} value={form.bvn} onChange={e => update("bvn", e.target.value.replace(/\D/g, "").slice(0, 11))} placeholder="Enter BVN" />
+              <input
+                inputMode="numeric"
+                maxLength={11}
+                value={form.bvn}
+                onChange={e =>
+                  update("bvn", e.target.value.replace(/\D/g, "").slice(0, 11))
+                }
+                placeholder="Enter BVN"
+              />
             </Field>
 
             <Field label="NIN (11 digits) — optional if BVN is provided">
-              <input inputMode="numeric" maxLength={11} value={form.nin} onChange={e => update("nin", e.target.value.replace(/\D/g, "").slice(0, 11))} placeholder="Enter NIN" />
+              <input
+                inputMode="numeric"
+                maxLength={11}
+                value={form.nin}
+                onChange={e =>
+                  update("nin", e.target.value.replace(/\D/g, "").slice(0, 11))
+                }
+                placeholder="Enter NIN"
+              />
             </Field>
 
             <p className="affiliate-small-note">
-              Only provide identity details if MOSCAT has an appropriately
-              secured and access-restricted process for collecting them.
+              Provide only the identity information required for your
+              application. These details should be accessible only to
+              authorized personnel.
             </p>
           </section>
 
           <section className="affiliate-form-section">
             <h3>05 · PROGRAMME TERMS</h3>
+
             <div className="affiliate-terms">
               By submitting, you confirm that the information you provide is
               accurate, that you will promote MOSCAT honestly, and that rewards
@@ -564,8 +763,14 @@ export default function AffiliateApplication() {
             </div>
 
             <label className="affiliate-check">
-              <input type="checkbox" checked={accepted} onChange={e => setAccepted(e.target.checked)} />
-              <span>I have read and agree to the affiliate programme terms.</span>
+              <input
+                type="checkbox"
+                checked={accepted}
+                onChange={e => setAccepted(e.target.checked)}
+              />
+              <span>
+                I have read and agree to the affiliate programme terms.
+              </span>
             </label>
           </section>
 
@@ -574,19 +779,12 @@ export default function AffiliateApplication() {
             className="affiliate-submit"
             disabled={submitting || !accepted}
           >
-            {submitting ? "Submitting application…" : "Submit Affiliate Application"}
+            {submitting
+              ? "Submitting application…"
+              : "Submit Affiliate Application"}
           </button>
         </form>
       </div>
     </InnerPage>
-  );
-}
-
-function Field({ label, children }) {
-  return (
-    <label className="affiliate-field">
-      <span>{label} *</span>
-      {children}
-    </label>
   );
 }
