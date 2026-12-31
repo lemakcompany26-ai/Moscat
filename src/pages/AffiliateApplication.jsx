@@ -1,11 +1,9 @@
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  CheckCircle2,
-  Clock3,
-  ShieldCheck,
-  ChevronRight
+  CheckCircle2, Clock3, ShieldCheck, ChevronRight,
+  RefreshCw, Handshake
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import InnerPage from "../components/InnerPage";
@@ -58,6 +56,7 @@ const EMPTY = {
 
 const css = `
 .affiliate-page{color:#f5f0ff;padding-bottom:28px}
+.affiliate-page *{box-sizing:border-box}
 .affiliate-intro{background:linear-gradient(135deg,#211333,#120b1d);border:1px solid #39234f;border-radius:20px;padding:20px;margin-bottom:18px}
 .affiliate-icon{width:48px;height:48px;border-radius:15px;background:#3b2454;color:#c5a1ff;display:grid;place-items:center;margin-bottom:13px}
 .affiliate-intro h2{font-size:21px;margin:0 0 8px}
@@ -68,32 +67,37 @@ const css = `
 .affiliate-benefit small{color:#b9abc9;font-size:11px;line-height:1.5}
 .affiliate-form-section{background:#140e1c;border:1px solid #30213d;border-radius:18px;padding:17px;margin:14px 0}
 .affiliate-form-section h3{font-size:13px;letter-spacing:.8px;margin:0 0 15px;color:#d9c5f4}
-.affiliate-form-section>p{font-size:12px;color:#ad9dbd;line-height:1.6}
 .affiliate-field{display:block;margin:13px 0}
 .affiliate-field>span{display:block;font-size:12px;color:#cbbdd9;margin-bottom:7px}
-.affiliate-field input,.affiliate-field select,.affiliate-field textarea{width:100%;box-sizing:border-box;background:#0d0913;border:1px solid #3a2a49;border-radius:11px;color:#fff;padding:13px;font:inherit;font-size:13px;outline:none}
-.affiliate-field input:focus,.affiliate-field select:focus,.affiliate-field textarea:focus{border-color:#a66cff;box-shadow:0 0 0 2px #a66cff22}
+.affiliate-field input,.affiliate-field select,.affiliate-field textarea{width:100%;background:#0d0913;border:1px solid #3a2a49;border-radius:11px;color:#fff;padding:13px;font:inherit;font-size:13px;outline:none}
+.affiliate-field input:focus,.affiliate-field select:focus,.affiliate-field textarea:focus{border-color:#a66cff}
 .affiliate-field input::placeholder,.affiliate-field textarea::placeholder{color:#776b84}
-.affiliate-field textarea{min-height:100px;resize:vertical}
-.affiliate-field select option{background:#171020;color:white}
+.affiliate-field textarea{min-height:95px;resize:vertical}
+.affiliate-field select option{background:#171020}
 .affiliate-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .affiliate-phone{display:flex;align-items:center;background:#0d0913;border:1px solid #3a2a49;border-radius:11px;overflow:hidden}
 .affiliate-phone strong{padding:0 11px;color:#a8ff80;font-size:13px;border-right:1px solid #3a2a49}
-.affiliate-phone input{border:0!important;box-shadow:none!important;border-radius:0!important;min-width:0}
-.affiliate-terms{max-height:260px;overflow-y:auto;background:#0d0913;border:1px solid #3a2a49;border-radius:12px;padding:14px;color:#bcaecb;font-size:12px;line-height:1.75}
-.affiliate-terms h4{color:#e9ddf7;font-size:13px;margin:12px 0 5px}
-.affiliate-terms p{margin:5px 0 12px}
+.affiliate-phone input{border:0;border-radius:0;min-width:0}
 .affiliate-check{display:flex;align-items:flex-start;gap:10px;margin-top:14px;color:#d8cbe5;font-size:12px;line-height:1.6}
 .affiliate-check input{width:18px;height:18px;accent-color:#a66cff;flex-shrink:0;margin-top:2px}
-.affiliate-submit{width:100%;border:0;border-radius:13px;padding:15px;background:linear-gradient(100deg,#8c48df,#b15cff);color:white;font-size:14px;font-weight:800;cursor:pointer;margin-top:8px}
+.affiliate-submit{width:100%;border:0;border-radius:13px;padding:15px;background:linear-gradient(100deg,#8c48df,#b15cff);color:white;font-size:14px;font-weight:800;cursor:pointer;margin-top:12px}
 .affiliate-submit:disabled{opacity:.5;cursor:not-allowed}
 .affiliate-notice{padding:13px;border-radius:12px;margin:14px 0;font-size:12px;line-height:1.6;background:#21152d;border:1px solid #68458a;color:#e5d4f7;overflow-wrap:anywhere}
-.affiliate-success{padding:22px;background:#132018;border:1px solid #315a3d;border-radius:18px;text-align:center;margin:18px 0}
-.affiliate-success svg{color:#a8ff80}
-.affiliate-success h2{font-size:20px;margin:12px 0 8px}
-.affiliate-success p{font-size:13px;color:#c2d4c4;line-height:1.7}
-.affiliate-status{display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border-radius:30px;background:#30213d;color:#d9baff;font-size:11px;font-weight:800;text-transform:uppercase}
+.affiliate-status-card{padding:24px;background:#171020;border:1px solid #49345e;border-radius:18px;text-align:center;margin:18px 0}
+.affiliate-status-card.pending{background:#211a12;border-color:#66502c}
+.affiliate-status-card.approved{background:#132018;border-color:#315a3d}
+.affiliate-status-card.rejected{background:#25151a;border-color:#633541}
+.affiliate-status-card svg{color:#b99aff}
+.affiliate-status-card.approved svg{color:#a8ff80}
+.affiliate-status-card h2{font-size:20px;margin:13px 0 8px}
+.affiliate-status-card p{font-size:13px;color:#c5b8d1;line-height:1.7}
+.affiliate-status-pill{display:inline-flex;padding:8px 14px;border-radius:30px;background:#30213d;color:#e4d2ff;font-size:11px;font-weight:900;text-transform:uppercase}
+.affiliate-status-card.approved .affiliate-status-pill{background:#173326;color:#a8ff80}
+.affiliate-status-card.pending .affiliate-status-pill{background:#3a2d1c;color:#f6d58a}
+.affiliate-dashboard-link{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 18px;margin-top:12px;border-radius:11px;background:#8c48df;color:white;text-decoration:none;font-size:12px;font-weight:800}
 .affiliate-small-note{font-size:11px;color:#9e90ad;line-height:1.6}
+.affiliate-refresh{display:inline-flex;align-items:center;gap:7px;margin-top:12px;padding:9px 13px;border:1px solid #59436f;border-radius:9px;background:#21152d;color:#e5d4f7;font-size:11px}
+.affiliate-terms{padding:13px;background:#0d0913;border:1px solid #3a2a49;border-radius:12px;color:#bcaecb;font-size:11px;line-height:1.7}
 @media(max-width:430px){.affiliate-grid{grid-template-columns:1fr}.affiliate-benefits{grid-template-columns:1fr 1fr}.affiliate-form-section{padding:14px}}
 `;
 
@@ -103,8 +107,40 @@ export default function AffiliateApplication() {
   const [accepted, setAccepted] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [existingStatus, setExistingStatus] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [application, setApplication] = useState(null);
   const [notice, setNotice] = useState("");
+
+  const loadStatus = useCallback(async (userId, silent = false) => {
+    if (!userId) return;
+
+    if (!silent) setRefreshing(true);
+
+    try {
+      const { data, error } = await supabase
+        .from("affiliate_application_status")
+        .select("status,affiliate_code,reviewed_at,updated_at")
+        .eq("user_id", userId)
+        .maybeSingle();
+
+      if (error) throw error;
+
+      if (data) {
+        setApplication(data);
+      } else {
+        setApplication(null);
+      }
+    } catch (error) {
+      console.warn("Affiliate status lookup:", error.message);
+      if (!silent) {
+        setNotice(
+          "We could not refresh your application status. Please try again."
+        );
+      }
+    } finally {
+      if (!silent) setRefreshing(false);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -117,40 +153,16 @@ export default function AffiliateApplication() {
 
         if (!active) return;
 
-        const currentUser = data.user;
-        setUser(currentUser);
-
+        setUser(data.user);
         setForm(previous => ({
           ...previous,
-          full_name: currentUser.user_metadata?.full_name || "",
-          email: currentUser.email || ""
+          full_name: data.user.user_metadata?.full_name || "",
+          email: data.user.email || ""
         }));
 
-        // Status lookup is optional. A status-table permission error
-        // must never prevent an applicant from seeing the form.
-        const result = await supabase
-          .from("affiliate_application_status")
-          .select("status,affiliate_code,reviewed_at")
-          .eq("user_id", currentUser.id)
-          .maybeSingle();
-
-        if (!active) return;
-
-        if (!result.error && result.data) {
-          setExistingStatus(result.data);
-        } else if (
-          result.error &&
-          result.error.code !== "PGRST116"
-        ) {
-          console.warn(
-            "Affiliate status lookup unavailable:",
-            result.error.message
-          );
-        }
+        await loadStatus(data.user.id, true);
       } catch (error) {
-        if (active) {
-          setNotice(error.message || "Unable to load application.");
-        }
+        if (active) setNotice(error.message || "Unable to load your application.");
       } finally {
         if (active) setLoading(false);
       }
@@ -161,13 +173,41 @@ export default function AffiliateApplication() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [loadStatus]);
+
+  // Refresh status when the admin changes the application.
+  useEffect(() => {
+    if (!user?.id || !application || application.status !== "pending") {
+      return;
+    }
+
+    const channel = supabase
+      .channel("affiliate-status-" + user.id)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "affiliate_application_status",
+          filter: "user_id=eq." + user.id
+        },
+        () => loadStatus(user.id, true)
+      )
+      .subscribe();
+
+    const timer = window.setInterval(
+      () => loadStatus(user.id, true),
+      15000
+    );
+
+    return () => {
+      window.clearInterval(timer);
+      supabase.removeChannel(channel);
+    };
+  }, [user, application, loadStatus]);
 
   function update(field, value) {
-    setForm(previous => ({
-      ...previous,
-      [field]: value
-    }));
+    setForm(previous => ({ ...previous, [field]: value }));
   }
 
   async function submit(event) {
@@ -180,7 +220,7 @@ export default function AffiliateApplication() {
     }
 
     if (!accepted) {
-      setNotice("Please read and accept the affiliate programme terms.");
+      setNotice("Please accept the affiliate programme terms.");
       return;
     }
 
@@ -219,7 +259,7 @@ export default function AffiliateApplication() {
       form.reason.trim().length < 20 ||
       form.interest.trim().length < 10
     ) {
-      setNotice("Please provide more information about your application and promotion plans.");
+      setNotice("Please provide more details about your application and promotion plans.");
       return;
     }
 
@@ -238,13 +278,8 @@ export default function AffiliateApplication() {
       return;
     }
 
-    if (bvn && bvn.length !== 11) {
-      setNotice("BVN must contain exactly 11 digits.");
-      return;
-    }
-
-    if (nin && nin.length !== 11) {
-      setNotice("NIN must contain exactly 11 digits.");
+    if ((bvn && bvn.length !== 11) || (nin && nin.length !== 11)) {
+      setNotice("BVN and NIN must contain exactly 11 digits when provided.");
       return;
     }
 
@@ -278,31 +313,29 @@ export default function AffiliateApplication() {
 
       if (error) {
         if (error.code === "23505") {
+          await loadStatus(user.id, true);
           throw new Error(
-            "An application already exists for your account. Please refresh this page to check its status."
+            "An application already exists. Your saved application status has been refreshed."
           );
         }
-
         throw error;
       }
 
-      // The insert succeeded. Do not perform a second status-table
-      // query here; the database trigger updates that table.
-      setExistingStatus({
+      // Hide the form immediately after a successful database insert.
+      setApplication({
         status: "pending",
-        affiliate_code: null
+        affiliate_code: null,
+        updated_at: new Date().toISOString()
       });
-
       setAccepted(false);
-      setForm({
-        ...EMPTY,
-        email: user.email || ""
-      });
+      setForm({ ...EMPTY, email: user.email || "" });
       setNotice("");
+
+      // The database trigger synchronizes the status table.
+      await loadStatus(user.id, true);
     } catch (error) {
       setNotice(
-        error.message ||
-        "Application could not be submitted. Please try again."
+        error.message || "Application could not be submitted. Please try again."
       );
     } finally {
       setSubmitting(false);
@@ -311,78 +344,78 @@ export default function AffiliateApplication() {
 
   if (loading) {
     return (
-      <InnerPage
-        title="Affiliate Programme"
-        desc="Apply to become a MOSCAT affiliate."
-      >
+      <InnerPage title="Affiliate Programme" desc="Your affiliate application.">
         <style>{css}</style>
-        <div className="affiliate-notice">
-          Loading your application…
-        </div>
+        <div className="affiliate-notice">Loading your application…</div>
       </InnerPage>
     );
   }
 
-  if (existingStatus) {
-    const approved = existingStatus.status === "approved";
-    const rejected = existingStatus.status === "rejected";
+  if (application) {
+    const approved = application.status === "approved";
+    const rejected = application.status === "rejected";
 
     return (
-      <InnerPage
-        title="Affiliate Programme"
-        desc="Your application status."
-      >
+      <InnerPage title="Affiliate Programme" desc="Your application status.">
         <style>{css}</style>
-
         <div className="affiliate-page">
-          <section className="affiliate-success">
-            {approved
-              ? <CheckCircle2 size={42} />
-              : <Clock3 size={42} />
-            }
+          <section className={"affiliate-status-card " + application.status}>
+            {approved ? (
+              <CheckCircle2 size={45} />
+            ) : rejected ? (
+              <ShieldCheck size={45} />
+            ) : (
+              <Clock3 size={45} />
+            )}
 
             <h2>
               {approved
-                ? "Your affiliate application is approved"
+                ? "Your application is approved!"
                 : rejected
-                  ? "Application not approved"
-                  : "Application received"
-              }
+                  ? "Application review completed"
+                  : "Application successfully submitted"}
             </h2>
 
             <p>
               {approved
-                ? "You can now access your affiliate dashboard and share your approved referral link."
+                ? "Congratulations. Your affiliate access has been approved. You can now open your affiliate dashboard."
                 : rejected
-                  ? "Your application was not approved. Please contact MOSCAT support for further information."
-                  : "Your application is awaiting admin review. Your referral link will become available after approval."
-              }
+                  ? "Your application was not approved. Please contact MOSCAT support if you need clarification."
+                  : "Your application is now with our review team. You do not need to submit another application. This page will update when a decision is made."}
             </p>
 
-            <div className="affiliate-status">
-              {existingStatus.status}
-            </div>
+            <span className="affiliate-status-pill">
+              {application.status}
+            </span>
 
             {approved && (
-              <p>
+              <div>
                 <Link
-                  to="/dashboard/referrals"
-                  style={{
-                    color: "#a8ff80",
-                    fontWeight: 800
-                  }}
+                  to="/dashboard/affiliate"
+                  className="affiliate-dashboard-link"
                 >
-                  Open affiliate dashboard{" "}
-                  <ChevronRight size={15} />
+                  Open Affiliate Dashboard
+                  <ChevronRight size={17} />
                 </Link>
-              </p>
+              </div>
+            )}
+
+            {!approved && (
+              <button
+                type="button"
+                className="affiliate-refresh"
+                disabled={refreshing}
+                onClick={() => loadStatus(user?.id)}
+              >
+                <RefreshCw size={14} />
+                {refreshing ? "Checking…" : "Check application status"}
+              </button>
             )}
           </section>
 
           <p className="affiliate-small-note">
-            Your submitted identity and bank details are not
-            displayed on this page. Contact MOSCAT support
-            for account assistance.
+            Your application form is hidden after submission. Your saved
+            application status will remain available here when you return.
           </p>
         </div>
       </InnerPage>
@@ -399,394 +432,161 @@ export default function AffiliateApplication() {
       <div className="affiliate-page">
         <section className="affiliate-intro">
           <div className="affiliate-icon">
-            <ShieldCheck size={25} />
+            <Handshake size={25} />
           </div>
 
           <h2>Become a MOSCAT Affiliate</h2>
-
           <p>
-            Introduce people to MOSCAT, share your approved
-            referral link and earn a reward when each referred
-            user completes their first successful wallet funding.
+            Introduce people to MOSCAT, share your approved referral link
+            and earn a reward when each referred user completes their first
+            successful wallet funding.
           </p>
 
           <div className="affiliate-benefits">
             <div className="affiliate-benefit">
               <b>₦100</b>
-              <small>
-                For each qualified referral after first successful funding.
-              </small>
+              <small>For every qualified referral.</small>
             </div>
-
             <div className="affiliate-benefit">
               <b>₦1,000</b>
-              <small>Minimum affiliate withdrawal request.</small>
+              <small>Minimum withdrawal request.</small>
             </div>
           </div>
         </section>
+
+        {notice && <div className="affiliate-notice" role="alert">{notice}</div>}
 
         <form onSubmit={submit}>
           <section className="affiliate-form-section">
             <h3>01 · PERSONAL INFORMATION</h3>
 
-            <label className="affiliate-field">
-              <span>Full legal name *</span>
-              <input
-                value={form.full_name}
-                onChange={e => update("full_name", e.target.value)}
-                placeholder="Enter your full name"
-                autoComplete="name"
-                required
-              />
-            </label>
+            <Field label="Full legal name">
+              <input required value={form.full_name} onChange={e => update("full_name", e.target.value)} placeholder="Enter your full name" />
+            </Field>
 
-            <label className="affiliate-field">
-              <span>Email address *</span>
-              <input
-                type="email"
-                value={form.email}
-                onChange={e => update("email", e.target.value)}
-                placeholder="you@example.com"
-                autoComplete="email"
-                required
-              />
-            </label>
+            <Field label="Email address">
+              <input required type="email" value={form.email} onChange={e => update("email", e.target.value)} placeholder="you@example.com" />
+            </Field>
 
             <div className="affiliate-grid">
-              <label className="affiliate-field">
-                <span>Phone number *</span>
-                <input
-                  type="tel"
-                  value={form.phone}
-                  onChange={e => update("phone", e.target.value)}
-                  placeholder="+2348012345678"
-                  autoComplete="tel"
-                  required
-                />
-              </label>
+              <Field label="Phone number">
+                <input required type="tel" value={form.phone} onChange={e => update("phone", e.target.value)} placeholder="+2348012345678" />
+              </Field>
 
-              <label className="affiliate-field">
-                <span>WhatsApp number *</span>
+              <Field label="WhatsApp number">
                 <div className="affiliate-phone">
                   <strong>+234</strong>
-                  <input
-                    type="tel"
-                    inputMode="numeric"
-                    maxLength={10}
-                    value={form.whatsapp}
-                    onChange={e =>
-                      update(
-                        "whatsapp",
-                        e.target.value.replace(/\D/g, "").slice(0, 10)
-                      )
-                    }
-                    placeholder="8012345678"
-                    required
-                  />
+                  <input required type="tel" inputMode="numeric" maxLength={10} value={form.whatsapp} onChange={e => update("whatsapp", e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="8012345678" />
                 </div>
-              </label>
+              </Field>
             </div>
           </section>
 
           <section className="affiliate-form-section">
             <h3>02 · LOCATION</h3>
 
-            <label className="affiliate-field">
-              <span>Country *</span>
-              <input
-                value={form.country}
-                onChange={e => update("country", e.target.value)}
-                required
-              />
-            </label>
+            <Field label="Country">
+              <input required value={form.country} onChange={e => update("country", e.target.value)} />
+            </Field>
 
-            <label className="affiliate-field">
-              <span>State / Territory *</span>
-              <select
-                value={form.state}
-                onChange={e => update("state", e.target.value)}
-                required
-              >
+            <Field label="State / Territory">
+              <select required value={form.state} onChange={e => update("state", e.target.value)}>
                 <option value="">Select your state</option>
-                {STATES.map(state => (
-                  <option key={state} value={state}>
-                    {state}
-                  </option>
-                ))}
+                {STATES.map(state => <option key={state}>{state}</option>)}
               </select>
-            </label>
+            </Field>
 
-            <label className="affiliate-field">
-              <span>Local government / Area *</span>
-              <input
-                value={form.local_area}
-                onChange={e => update("local_area", e.target.value)}
-                placeholder="Enter your LGA or area"
-                required
-              />
-            </label>
+            <Field label="Local government / Area">
+              <input required value={form.local_area} onChange={e => update("local_area", e.target.value)} placeholder="Enter your local area" />
+            </Field>
           </section>
 
           <section className="affiliate-form-section">
-            <h3>03 · YOUR APPLICATION</h3>
+            <h3>03 · AFFILIATE INTEREST</h3>
 
-            <label className="affiliate-field">
-              <span>Why do you want to become a MOSCAT affiliate? *</span>
-              <textarea
-                value={form.reason}
-                onChange={e => update("reason", e.target.value)}
-                placeholder="Tell us why you want to join the programme…"
-                minLength={20}
-                required
-              />
-            </label>
+            <Field label="Why do you want to become a MOSCAT affiliate?">
+              <textarea required minLength={20} value={form.reason} onChange={e => update("reason", e.target.value)} placeholder="Tell us why you want to join…" />
+            </Field>
 
-            <label className="affiliate-field">
-              <span>How do you plan to promote MOSCAT? *</span>
-              <textarea
-                value={form.interest}
-                onChange={e => update("interest", e.target.value)}
-                placeholder="Social media, community, business network…"
-                minLength={10}
-                required
-              />
-            </label>
+            <Field label="How do you plan to promote MOSCAT?">
+              <textarea required minLength={10} value={form.interest} onChange={e => update("interest", e.target.value)} placeholder="Describe your promotion plans…" />
+            </Field>
           </section>
 
           <section className="affiliate-form-section">
-            <h3>04 · PAYOUT ACCOUNT</h3>
+            <h3>04 · PAYOUT ACCOUNT DETAILS</h3>
 
-            <p>
-              Provide your bank details for payout administration.
-            </p>
-
-            <label className="affiliate-field">
-              <span>Bank name *</span>
-              <select
-                value={form.bank_name}
-                onChange={e => update("bank_name", e.target.value)}
-                required
-              >
-                <option value="">Choose your bank</option>
-                {BANKS.map(bank => (
-                  <option key={bank} value={bank}>
-                    {bank}
-                  </option>
-                ))}
+            <Field label="Bank">
+              <select required value={form.bank_name} onChange={e => update("bank_name", e.target.value)}>
+                <option value="">Select your bank</option>
+                {BANKS.map(bank => <option key={bank}>{bank}</option>)}
               </select>
-            </label>
+            </Field>
 
             {form.bank_name === "Other / Enter bank manually" && (
-              <label className="affiliate-field">
-                <span>Enter bank name *</span>
-                <input
-                  value={form.manual_bank}
-                  onChange={e => update("manual_bank", e.target.value)}
-                  placeholder="Enter bank name"
-                  required
-                />
-              </label>
+              <Field label="Enter bank name">
+                <input required value={form.manual_bank} onChange={e => update("manual_bank", e.target.value)} />
+              </Field>
             )}
 
-            <label className="affiliate-field">
-              <span>Account name *</span>
-              <input
-                value={form.payout_account_name}
-                onChange={e =>
-                  update("payout_account_name", e.target.value)
-                }
-                placeholder="Name registered on bank account"
-                required
-              />
-            </label>
+            <Field label="Account name">
+              <input required value={form.payout_account_name} onChange={e => update("payout_account_name", e.target.value)} placeholder="Name registered with your bank" />
+            </Field>
 
-            <label className="affiliate-field">
-              <span>Account number *</span>
-              <input
-                inputMode="numeric"
-                maxLength={10}
-                value={form.account_number}
-                onChange={e =>
-                  update(
-                    "account_number",
-                    e.target.value.replace(/\D/g, "").slice(0, 10)
-                  )
-                }
-                placeholder="10-digit account number"
-                required
-              />
-            </label>
-          </section>
+            <Field label="10-digit account number">
+              <input required inputMode="numeric" maxLength={10} value={form.account_number} onChange={e => update("account_number", e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="0123456789" />
+            </Field>
 
-          <section className="affiliate-form-section">
-            <h3>05 · IDENTITY VERIFICATION</h3>
+            <Field label="BVN (11 digits) — optional if NIN is provided">
+              <input inputMode="numeric" maxLength={11} value={form.bvn} onChange={e => update("bvn", e.target.value.replace(/\D/g, "").slice(0, 11))} placeholder="Enter BVN" />
+            </Field>
 
-            <p>
-              Enter either your BVN or NIN. At least one is
-              required for verification and payout review.
-            </p>
-
-            <label className="affiliate-field">
-              <span>Bank Verification Number (BVN)</span>
-              <input
-                type="password"
-                inputMode="numeric"
-                autoComplete="off"
-                maxLength={11}
-                value={form.bvn}
-                onChange={e =>
-                  update(
-                    "bvn",
-                    e.target.value.replace(/\D/g, "").slice(0, 11)
-                  )
-                }
-                placeholder="11 digits"
-              />
-            </label>
-
-            <label className="affiliate-field">
-              <span>National Identification Number (NIN)</span>
-              <input
-                type="password"
-                inputMode="numeric"
-                autoComplete="off"
-                maxLength={11}
-                value={form.nin}
-                onChange={e =>
-                  update(
-                    "nin",
-                    e.target.value.replace(/\D/g, "").slice(0, 11)
-                  )
-                }
-                placeholder="11 digits"
-              />
-            </label>
+            <Field label="NIN (11 digits) — optional if BVN is provided">
+              <input inputMode="numeric" maxLength={11} value={form.nin} onChange={e => update("nin", e.target.value.replace(/\D/g, "").slice(0, 11))} placeholder="Enter NIN" />
+            </Field>
 
             <p className="affiliate-small-note">
-              Only submit identity information belonging to you.
+              Only provide identity details if MOSCAT has an appropriately
+              secured and access-restricted process for collecting them.
             </p>
           </section>
 
           <section className="affiliate-form-section">
-            <h3>06 · AFFILIATE PROGRAMME TERMS</h3>
-
+            <h3>05 · PROGRAMME TERMS</h3>
             <div className="affiliate-terms">
-              <h4>1. Application and approval</h4>
-              <p>
-                Submitting an application does not automatically
-                make you an approved MOSCAT affiliate. Applications
-                are subject to administrative review.
-              </p>
-
-              <h4>2. Referral reward</h4>
-              <p>
-                An approved affiliate earns ₦100 for each eligible
-                referred user after that user completes their first
-                successful wallet funding. Registration alone does
-                not qualify for a reward.
-              </p>
-
-              <h4>3. Referral tracking</h4>
-              <p>
-                Referrals must register through the affiliate's
-                assigned referral link or code. Self-referrals,
-                duplicate accounts and fraudulent activity are
-                not eligible.
-              </p>
-
-              <h4>4. Pending referrals</h4>
-              <p>
-                A referred user who has registered but has not
-                completed their first successful wallet funding
-                may remain pending.
-              </p>
-
-              <h4>5. Commission and withdrawals</h4>
-              <p>
-                Eligible rewards are subject to the MOSCAT
-                commission records. The minimum withdrawal request
-                is ₦1,000 and the maximum is ₦100,000 per request.
-                Withdrawal requests require administrative review.
-              </p>
-
-              <h4>6. Payout information</h4>
-              <p>
-                You must provide accurate payout account information.
-                Incorrect details may delay or prevent payment.
-              </p>
-
-              <h4>7. Identity verification and privacy</h4>
-              <p>
-                Identity and payout information must be handled
-                confidentially and accessed only by authorised
-                personnel for legitimate verification and payout
-                administration.
-              </p>
-
-              <h4>8. Prohibited conduct</h4>
-              <p>
-                Affiliates must not make misleading claims, send
-                unsolicited spam, impersonate MOSCAT, create fake
-                accounts or use deceptive methods to generate
-                referrals.
-              </p>
-
-              <h4>9. Programme changes</h4>
-              <p>
-                MOSCAT may investigate suspicious referrals,
-                correct errors, reject ineligible rewards or
-                suspend an affiliate account where necessary.
-                Material programme changes will be communicated
-                through appropriate channels.
-              </p>
-
-              <h4>10. Acceptance</h4>
-              <p>
-                By accepting these terms and submitting your
-                application, you confirm that the information
-                you provide is accurate and that you understand
-                the programme conditions described above.
-              </p>
+              By submitting, you confirm that the information you provide is
+              accurate, that you will promote MOSCAT honestly, and that rewards
+              are subject to verified qualifying referrals and the programme
+              rules. Applications are reviewed by MOSCAT administrators.
+              Approval is required before an affiliate referral link becomes
+              active. The minimum withdrawal request is ₦1,000. Payout requests
+              remain pending until reviewed and paid by an administrator.
             </div>
 
             <label className="affiliate-check">
-              <input
-                type="checkbox"
-                checked={accepted}
-                onChange={e => setAccepted(e.target.checked)}
-              />
-
-              <span>
-                I have read and agree to the MOSCAT Affiliate
-                Programme Terms and confirm that the information
-                I supplied is accurate.
-              </span>
+              <input type="checkbox" checked={accepted} onChange={e => setAccepted(e.target.checked)} />
+              <span>I have read and agree to the affiliate programme terms.</span>
             </label>
           </section>
-
-          {notice && (
-            <div className="affiliate-notice" role="alert">
-              {notice}
-            </div>
-          )}
 
           <button
             type="submit"
             className="affiliate-submit"
             disabled={submitting || !accepted}
           >
-            {submitting
-              ? "Submitting application…"
-              : "Submit affiliate application"
-            }
+            {submitting ? "Submitting application…" : "Submit Affiliate Application"}
           </button>
-
-          <p className="affiliate-small-note">
-            Your application will be reviewed by MOSCAT administration.
-            Your referral link will only be issued after approval.
-          </p>
         </form>
       </div>
     </InnerPage>
+  );
+}
+
+function Field({ label, children }) {
+  return (
+    <label className="affiliate-field">
+      <span>{label} *</span>
+      {children}
+    </label>
   );
 }
