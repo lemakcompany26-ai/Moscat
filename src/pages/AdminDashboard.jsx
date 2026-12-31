@@ -1,15 +1,20 @@
+src/pages/AdminDashboardNew.css
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import "./AdminDashboardNew.css";
 
 const money = value => "₦" + Number(value || 0).toLocaleString("en-NG", {
-  minimumFractionDigits: 2, maximumFractionDigits: 2
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
 });
 
 const date = value => value ? new Date(value).toLocaleString("en-NG", {
-  day: "2-digit", month: "short", year: "numeric",
-  hour: "2-digit", minute: "2-digit"
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit"
 }) : "—";
 
 const navigation = [
@@ -19,6 +24,7 @@ const navigation = [
   ["Services & Pricing", "/admin/services", "▦"],
   ["Support Inbox", "/admin/support", "✉"],
   ["Reviews", "/admin/reviews", "★"],
+  ["Affiliate Applications", "/admin/affiliates", "♧"],
   ["Settings", "/admin/settings", "⚙"]
 ];
 
@@ -32,6 +38,7 @@ export default function AdminDashboard() {
   const [promos, setPromos] = useState([]);
   const [reviewCount, setReviewCount] = useState(0);
   const [supportCount, setSupportCount] = useState(0);
+  const [affiliateCount, setAffiliateCount] = useState(0);
 
   const [stats, setStats] = useState({
     customers: 0,
@@ -92,7 +99,11 @@ export default function AdminDashboard() {
         supabase.from("moscat_support_messages")
           .select("id", { count: "exact", head: true })
           .eq("sender_role", "user")
-          .eq("status", "escalated_to_admin")
+          .eq("status", "escalated_to_admin"),
+
+        supabase.from("affiliate_applications")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "pending")
       ]);
 
       const [
@@ -104,7 +115,8 @@ export default function AdminDashboard() {
         otp,
         promoRows,
         reviews,
-        support
+        support,
+        affiliates
       ] = results;
 
       if (auth.error) throw auth.error;
@@ -126,6 +138,7 @@ export default function AdminDashboard() {
 
       setReviewCount(reviews.count || 0);
       setSupportCount(support.count || 0);
+      setAffiliateCount(affiliates.count || 0);
 
       setStats({
         customers: customers.count || 0,
@@ -333,6 +346,11 @@ export default function AdminDashboard() {
                 supportCount > 0 && (
                   <em>{supportCount}</em>
                 )}
+
+              {path === "/admin/affiliates" &&
+                affiliateCount > 0 && (
+                  <em>{affiliateCount}</em>
+                )}
             </Link>
           ))}
         </nav>
@@ -387,6 +405,9 @@ export default function AdminDashboard() {
               {path === "/admin/support" && supportCount > 0
                 ? ` (${supportCount})`
                 : ""}
+              {path === "/admin/affiliates" && affiliateCount > 0
+                ? ` (${affiliateCount})`
+                : ""}
             </Link>
           ))}
         </nav>
@@ -414,6 +435,13 @@ export default function AdminDashboard() {
                 Support Inbox
                 {supportCount > 0
                   ? ` (${supportCount} waiting)`
+                  : " →"}
+              </Link>
+
+              <Link to="/admin/affiliates">
+                Affiliate Applications
+                {affiliateCount > 0
+                  ? ` (${affiliateCount} pending)`
                   : " →"}
               </Link>
             </div>
@@ -488,6 +516,13 @@ export default function AdminDashboard() {
               "Awaiting review approval",
               "/admin/reviews",
               "Moderate reviews →"
+            ],
+            [
+              "PENDING AFFILIATES",
+              loading ? "—" : affiliateCount,
+              "Affiliate applications awaiting review",
+              "/admin/affiliates",
+              "Review applications →"
             ]
           ].map(([label, value, desc, path, action]) => (
             <article className="ma-new-stat" key={label}>
@@ -634,7 +669,7 @@ export default function AdminDashboard() {
                 "/admin/services",
                 "▦",
                 "Services & pricing",
-                "Manage provider prices and margins"
+                "Manage service prices and margins"
               ],
               [
                 "/admin/support",
@@ -649,6 +684,14 @@ export default function AdminDashboard() {
                 "★",
                 "Customer reviews",
                 "Create, approve, reject and verify reviews"
+              ],
+              [
+                "/admin/affiliates",
+                "♧",
+                "Affiliate applications",
+                affiliateCount
+                  ? `${affiliateCount} applications waiting for review`
+                  : "Review and approve affiliate applications"
               ],
               [
                 "/admin/settings",
@@ -672,6 +715,8 @@ export default function AdminDashboard() {
                 <strong>
                   {path === "/admin/support" && supportCount > 0
                     ? supportCount
+                    : path === "/admin/affiliates" && affiliateCount > 0
+                    ? affiliateCount
                     : "→"}
                 </strong>
               </Link>
