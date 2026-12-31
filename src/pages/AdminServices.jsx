@@ -1,7 +1,7 @@
 
 import React, { useEffect, useState, useCallback } from "react";
 import InnerPage from "../components/InnerPage";
-import { supabase } from "../lib/supabase";
+import { adminSupabase as supabase } from "../lib/adminSupabase";
 import { services as localServices } from "../data/services";
 import AdminProviderMarkup from "../components/AdminProviderMarkup";
 
