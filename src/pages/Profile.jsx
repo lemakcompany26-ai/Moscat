@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 
 import { supabase } from "../lib/supabase";
+import { moscatAvatar } from "../lib/avatar";
 import InnerPage from "../components/InnerPage";
 import PushNotificationSettings from "../components/PushNotificationSettings";
 
@@ -178,6 +179,7 @@ function SwitchTrack({ checked, loading, onClick, label }) {
 
 export default function Profile() {
   const [user, setUser] = useState(null);
+  const [profile, setProfile] = useState(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [passkeys, setPasskeys] = useState([]);
   const [checkingPasskeys, setCheckingPasskeys] = useState(true);
@@ -193,9 +195,23 @@ export default function Profile() {
         if (error) throw error;
         if (!active) return;
 
-        setUser(data?.user || null);
+        const currentUser = data?.user || null;
+        setUser(currentUser);
 
-        if (data?.user && supabase.auth.passkey?.list) {
+        if (currentUser) {
+          const { data: profileData, error: profileError } =
+            await supabase
+              .from("profiles")
+              .select("username, full_name, avatar_url")
+              .eq("id", currentUser.id)
+              .maybeSingle();
+
+          if (!profileError && active) {
+            setProfile(profileData || null);
+          }
+        }
+
+        if (currentUser && supabase.auth.passkey?.list) {
           const { data: passkeyData, error: passkeyError } =
             await supabase.auth.passkey.list();
 
@@ -258,13 +274,18 @@ export default function Profile() {
   }
 
   const displayName =
+    profile?.username ||
+    user?.user_metadata?.username ||
+    profile?.full_name ||
     user?.user_metadata?.full_name ||
     user?.user_metadata?.name ||
     user?.email?.split("@")[0] ||
     "MOSCAT Member";
 
   const biometricEnabled = passkeys.length > 0;
-  const avatarLetter = displayName.trim().charAt(0).toUpperCase() || "M";
+
+  // Use the same deterministic cartoon avatar generator as the dashboard.
+  const avatarSource = moscatAvatar(displayName);
 
   return (
     <InnerPage
@@ -287,7 +308,7 @@ export default function Profile() {
         .mos-settings-profile {
           display: flex;
           align-items: center;
-          gap: 13px;
+          gap: 14px;
           padding: 17px;
           margin-bottom: 16px;
           width: 100%;
@@ -298,22 +319,40 @@ export default function Profile() {
         }
 
         .mos-settings-avatar {
-          width: 52px;
-          height: 52px;
-          min-width: 52px;
-          max-width: 52px;
-          flex: 0 0 52px;
+          width: 64px;
+          height: 64px;
+          min-width: 64px;
+          max-width: 64px;
+          min-height: 64px;
+          max-height: 64px;
+          flex: 0 0 64px;
           aspect-ratio: 1 / 1;
+          display: block;
+          object-fit: cover;
           border-radius: 50%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
           overflow: hidden;
-          background: linear-gradient(135deg,#a45ee9,#572d89);
-          color: #fff;
-          font-size: 20px;
-          font-weight: 900;
-          line-height: 1;
+          border: 2px solid #a64cff;
+          background: #211034;
+          box-shadow:
+            0 0 0 4px #a64cff18,
+            0 7px 22px #0007;
+          animation: mos-profile-avatar-float 3.2s ease-in-out infinite;
+          transform-origin: center;
+        }
+
+        @keyframes mos-profile-avatar-float {
+          0%, 100% {
+            transform: translateY(0) scale(1);
+          }
+          50% {
+            transform: translateY(-4px) scale(1.035);
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .mos-settings-avatar {
+            animation: none;
+          }
         }
 
         .mos-settings-user {
@@ -325,6 +364,7 @@ export default function Profile() {
         .mos-settings-user b {
           display: block;
           max-width: 100%;
+          color: #ffffff;
           font-size: 14px;
           line-height: 1.4;
           white-space: nowrap;
@@ -519,7 +559,9 @@ export default function Profile() {
         }
 
         @keyframes mos-spin {
-          to { transform: rotate(360deg); }
+          to {
+            transform: rotate(360deg);
+          }
         }
 
         .mos-settings-logout {
@@ -574,71 +616,46 @@ export default function Profile() {
           }
 
           .mos-settings-avatar {
-            width: 48px;
-            height: 48px;
-            min-width: 48px;
-            max-width: 48px;
-            flex-basis: 48px;
+            width: 64px;
+            height: 64px;
+            min-width: 64px;
+            max-width: 64px;
+            flex-basis: 64px;
           }
-      
-/* MOSCAT profile header layout lock */
-.mos-settings-profile {
-  display: flex !important;
-  align-items: center !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  gap: 14px !important;
-}
+        }
 
-.mos-settings-profile .mos-settings-avatar {
-  width: 64px !important;
-  height: 64px !important;
-  min-width: 64px !important;
-  min-height: 64px !important;
-  max-width: 64px !important;
-  max-height: 64px !important;
-  flex: 0 0 64px !important;
-  aspect-ratio: 1 / 1 !important;
-  display: grid !important;
-  place-items: center !important;
-  padding: 0 !important;
-  border-radius: 50% !important;
-  overflow: hidden !important;
-  line-height: 1 !important;
-}
+        .mos-settings-profile .mos-settings-avatar {
+          display: block !important;
+          object-fit: cover !important;
+          border-radius: 50% !important;
+          overflow: hidden !important;
+        }
 
-.mos-settings-profile .mos-settings-avatar img {
-  display: block !important;
-  width: 100% !important;
-  height: 100% !important;
-  object-fit: cover !important;
-  border-radius: 50% !important;
-}
+        .mos-settings-profile .mos-settings-user {
+          min-width: 0 !important;
+          flex: 1 1 0% !important;
+          overflow: hidden !important;
+        }
 
-.mos-settings-profile .mos-settings-user {
-  min-width: 0 !important;
-  flex: 1 1 0% !important;
-  overflow: hidden !important;
-}
-
-.mos-settings-profile .mos-settings-user small {
-  display: block !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  white-space: nowrap !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
-  overflow-wrap: normal !important;
-  word-break: normal !important;
-}
-{
- `}</style>
+        .mos-settings-profile .mos-settings-user small {
+          display: block !important;
+          width: 100% !important;
+          min-width: 0 !important;
+          white-space: nowrap !important;
+          overflow: hidden !important;
+          text-overflow: ellipsis !important;
+        }
+      `}</style>
 
       <div className="mos-settings">
         <section className="mos-settings-profile">
-          <div className="mos-settings-avatar">
-            {avatarLetter}
-          </div>
+          <img
+            className="mos-settings-avatar"
+            src={avatarSource}
+            alt={`${displayName} MOSCAT cartoon avatar`}
+            width="64"
+            height="64"
+          />
 
           <div className="mos-settings-user">
             <b title={displayName}>{displayName}</b>
