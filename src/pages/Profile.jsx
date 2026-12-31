@@ -18,7 +18,6 @@ import {
   ChevronRight,
   LogOut,
   Fingerprint,
-  ShieldCheck,
   Loader2
 } from "lucide-react";
 
@@ -192,7 +191,6 @@ export default function Profile() {
         const { data, error } = await supabase.auth.getUser();
 
         if (error) throw error;
-
         if (!active) return;
 
         setUser(data?.user || null);
@@ -235,15 +233,6 @@ export default function Profile() {
     setNotice("");
 
     try {
-      if (passkeys.length > 0) {
-        // Keep existing credentials safe. Manage or remove them
-        // from the dedicated Profile Settings page.
-        window.location.assign("/dashboard/profile-settings");
-        return;
-      }
-
-      // Registration is handled on the dedicated profile page,
-      // where the user can review and manage registered devices.
       window.location.assign("/dashboard/profile-settings");
     } catch (error) {
       setNotice(error.message || "Unable to open biometric settings.");
@@ -275,6 +264,7 @@ export default function Profile() {
     "MOSCAT Member";
 
   const biometricEnabled = passkeys.length > 0;
+  const avatarLetter = displayName.trim().charAt(0).toUpperCase() || "M";
 
   return (
     <InnerPage
@@ -285,6 +275,8 @@ export default function Profile() {
         .mos-settings {
           color: #f5efff;
           padding: 4px 0 28px;
+          width: 100%;
+          min-width: 0;
         }
 
         .mos-settings,
@@ -298,41 +290,60 @@ export default function Profile() {
           gap: 13px;
           padding: 17px;
           margin-bottom: 16px;
+          width: 100%;
+          min-width: 0;
           border: 1px solid #3c294f;
           border-radius: 18px;
           background: linear-gradient(120deg,#261638,#120b1b);
         }
 
         .mos-settings-avatar {
-          width: 48px;
-          height: 48px;
-          flex: 0 0 48px;
-          border-radius: 16px;
-          display: grid;
-          place-items: center;
+          width: 52px;
+          height: 52px;
+          min-width: 52px;
+          max-width: 52px;
+          flex: 0 0 52px;
+          aspect-ratio: 1 / 1;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          overflow: hidden;
           background: linear-gradient(135deg,#a45ee9,#572d89);
           color: #fff;
-          font-size: 19px;
+          font-size: 20px;
           font-weight: 900;
+          line-height: 1;
         }
 
         .mos-settings-user {
           min-width: 0;
-          flex: 1;
+          flex: 1 1 auto;
+          overflow: hidden;
         }
 
         .mos-settings-user b {
           display: block;
+          max-width: 100%;
           font-size: 14px;
-          overflow-wrap: anywhere;
+          line-height: 1.4;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
 
         .mos-settings-user small {
           display: block;
+          max-width: 100%;
           color: #b5a5c4;
           font-size: 10px;
           margin-top: 5px;
-          overflow-wrap: anywhere;
+          line-height: 1.4;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          overflow-wrap: normal;
+          word-break: normal;
         }
 
         .mos-settings-group {
@@ -540,6 +551,7 @@ export default function Profile() {
           color: #ffc0c9;
           font-size: 11px;
           line-height: 1.5;
+          overflow-wrap: anywhere;
         }
 
         .mos-settings-footer {
@@ -555,18 +567,33 @@ export default function Profile() {
             padding-left: 11px;
             padding-right: 11px;
           }
+
+          .mos-settings-profile {
+            gap: 11px;
+            padding: 14px;
+          }
+
+          .mos-settings-avatar {
+            width: 48px;
+            height: 48px;
+            min-width: 48px;
+            max-width: 48px;
+            flex-basis: 48px;
+          }
         }
       `}</style>
 
       <div className="mos-settings">
         <section className="mos-settings-profile">
           <div className="mos-settings-avatar">
-            {displayName.charAt(0).toUpperCase()}
+            {avatarLetter}
           </div>
 
           <div className="mos-settings-user">
-            <b>{displayName}</b>
-            <small>{user?.email || "MOSCAT account"}</small>
+            <b title={displayName}>{displayName}</b>
+            <small title={user?.email || ""}>
+              {user?.email || "MOSCAT account"}
+            </small>
           </div>
         </section>
 
@@ -613,9 +640,7 @@ export default function Profile() {
 
             <div className="mos-security-option-copy">
               <b>Push notifications</b>
-              <small>
-                Manage alerts on your device.
-              </small>
+              <small>Manage alerts on your device.</small>
             </div>
           </div>
 
