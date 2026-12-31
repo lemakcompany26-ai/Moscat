@@ -6,7 +6,8 @@ import {
   ShieldCheck, Star, Pencil, Save, MessageSquare,
   Clock3, BadgeCheck
 } from "lucide-react";
-import { supabase } from "../lib/supabase";
+import { adminSupabase as supabase } from "../lib/adminSupabase";
+
 import "./AdminReviews.css";
 
 const categories = [
