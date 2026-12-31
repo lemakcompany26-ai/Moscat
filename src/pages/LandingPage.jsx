@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
+import CookieConsent from "../components/CookieConsent";
 import { services } from "../data/services";
 import {
   Menu, X, ArrowRight, ArrowUpRight, Check, CheckCircle2,
@@ -1103,6 +1104,7 @@ export default function LandingPage() {
       </main>
       <Footer />
       <SupportLauncher />
+      <CookieConsent />
     </div>
   );
 }
