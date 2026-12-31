@@ -2,7 +2,7 @@ import "./AdminSettings.css";
 import React,{useCallback,useEffect,useState} from "react";
 import {RefreshCw,Send,CheckCircle2,Power,MessageSquare,Save} from "lucide-react";
 import InnerPage from "../components/InnerPage";
-import {supabase} from "../lib/supabase";
+import { adminSupabase as supabase } from "../lib/adminSupabase";
 
 const moneyDate=v=>v?new Date(v).toLocaleString():"Not synced";
 
