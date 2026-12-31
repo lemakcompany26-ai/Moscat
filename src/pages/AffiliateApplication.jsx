@@ -5,77 +5,40 @@ import {
   CheckCircle2,
   Clock3,
   ShieldCheck,
-  FileText,
   ChevronRight
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import InnerPage from "../components/InnerPage";
 
-const NIGERIAN_STATES = [
+const STATES = [
   "Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi",
   "Bayelsa", "Benue", "Borno", "Cross River", "Delta",
   "Ebonyi", "Edo", "Ekiti", "Enugu", "Gombe", "Imo",
   "Jigawa", "Kaduna", "Kano", "Katsina", "Kebbi",
   "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger",
-  "Ogun", "Ondo", "Osun", "Oyo", "Plateau",
-  "Rivers", "Sokoto", "Taraba", "Yobe", "Zamfara",
+  "Ogun", "Ondo", "Osun", "Oyo", "Plateau", "Rivers",
+  "Sokoto", "Taraba", "Yobe", "Zamfara",
   "Federal Capital Territory"
 ];
 
-const NIGERIAN_BANKS = [
-  "Access Bank",
-  "Access Bank (Diamond)",
-  "Citibank Nigeria",
-  "Ecobank Nigeria",
-  "Fidelity Bank",
-  "First Bank of Nigeria",
-  "First City Monument Bank (FCMB)",
-  "Globus Bank",
-  "Guaranty Trust Bank (GTBank)",
-  "Heritage Bank",
-  "Jaiz Bank",
-  "Keystone Bank",
-  "Lotus Bank",
-  "Moniepoint Microfinance Bank",
-  "Opay Digital Services",
-  "Optimus Bank",
-  "Parallex Bank",
-  "Polaris Bank",
-  "PremiumTrust Bank",
-  "Providus Bank",
-  "Raven Bank",
-  "Signature Bank",
-  "Stanbic IBTC Bank",
-  "Standard Chartered Bank",
-  "Sterling Bank",
-  "SunTrust Bank",
-  "TajBank",
-  "Titan Trust Bank",
-  "Union Bank of Nigeria",
-  "United Bank for Africa (UBA)",
-  "Unity Bank",
-  "Wema Bank",
-  "Zenith Bank",
-  "9 Payment Service Bank",
-  "Aella MFB",
-  "Accion Microfinance Bank",
-  "Carbon Microfinance Bank",
-  "FairMoney Microfinance Bank",
-  "FSDH Merchant Bank",
-  "Hasal Microfinance Bank",
-  "Kuda Microfinance Bank",
-  "Lapo Microfinance Bank",
-  "Mint Finex MFB",
-  "Paga",
-  "PalmPay",
-  "Parkway Microfinance Bank",
-  "Paystack Payments Limited",
-  "VFD Microfinance Bank",
-  "Worthy Microfinance Bank",
-  "Other / Enter bank manually"
+const BANKS = [
+  "Access Bank", "Citibank Nigeria", "Ecobank Nigeria",
+  "Fidelity Bank", "First Bank of Nigeria",
+  "First City Monument Bank (FCMB)", "Globus Bank",
+  "Guaranty Trust Bank (GTBank)", "Jaiz Bank",
+  "Keystone Bank", "Lotus Bank", "Moniepoint Microfinance Bank",
+  "Opay Digital Services", "Optimus Bank", "Parallex Bank",
+  "Polaris Bank", "PremiumTrust Bank", "Providus Bank",
+  "Stanbic IBTC Bank", "Standard Chartered Bank",
+  "Sterling Bank", "SunTrust Bank", "TajBank",
+  "Union Bank of Nigeria", "United Bank for Africa (UBA)",
+  "Unity Bank", "Wema Bank", "Zenith Bank",
+  "Kuda Microfinance Bank", "PalmPay", "Paga",
+  "Carbon Microfinance Bank", "FairMoney Microfinance Bank",
+  "VFD Microfinance Bank", "Other / Enter bank manually"
 ];
 
-const initialForm = {
+const EMPTY = {
   full_name: "",
   phone: "",
   whatsapp: "",
@@ -93,10 +56,10 @@ const initialForm = {
   nin: ""
 };
 
-const styles = `
+const css = `
 .affiliate-page{color:#f5f0ff;padding-bottom:28px}
 .affiliate-intro{background:linear-gradient(135deg,#211333,#120b1d);border:1px solid #39234f;border-radius:20px;padding:20px;margin-bottom:18px}
-.affiliate-intro .affiliate-icon{width:48px;height:48px;border-radius:15px;background:#3b2454;color:#c5a1ff;display:grid;place-items:center;margin-bottom:13px}
+.affiliate-icon{width:48px;height:48px;border-radius:15px;background:#3b2454;color:#c5a1ff;display:grid;place-items:center;margin-bottom:13px}
 .affiliate-intro h2{font-size:21px;margin:0 0 8px}
 .affiliate-intro p{color:#b9abc9;font-size:13px;line-height:1.65;margin:0}
 .affiliate-benefits{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 20px}
@@ -117,14 +80,14 @@ const styles = `
 .affiliate-phone{display:flex;align-items:center;background:#0d0913;border:1px solid #3a2a49;border-radius:11px;overflow:hidden}
 .affiliate-phone strong{padding:0 11px;color:#a8ff80;font-size:13px;border-right:1px solid #3a2a49}
 .affiliate-phone input{border:0!important;box-shadow:none!important;border-radius:0!important;min-width:0}
-.affiliate-terms{height:220px;overflow-y:auto;background:#0d0913;border:1px solid #3a2a49;border-radius:12px;padding:14px;color:#bcaecb;font-size:12px;line-height:1.75}
+.affiliate-terms{max-height:260px;overflow-y:auto;background:#0d0913;border:1px solid #3a2a49;border-radius:12px;padding:14px;color:#bcaecb;font-size:12px;line-height:1.75}
 .affiliate-terms h4{color:#e9ddf7;font-size:13px;margin:12px 0 5px}
 .affiliate-terms p{margin:5px 0 12px}
 .affiliate-check{display:flex;align-items:flex-start;gap:10px;margin-top:14px;color:#d8cbe5;font-size:12px;line-height:1.6}
 .affiliate-check input{width:18px;height:18px;accent-color:#a66cff;flex-shrink:0;margin-top:2px}
 .affiliate-submit{width:100%;border:0;border-radius:13px;padding:15px;background:linear-gradient(100deg,#8c48df,#b15cff);color:white;font-size:14px;font-weight:800;cursor:pointer;margin-top:8px}
 .affiliate-submit:disabled{opacity:.5;cursor:not-allowed}
-.affiliate-notice{padding:13px;border-radius:12px;margin:14px 0;font-size:12px;line-height:1.6;background:#21152d;border:1px solid #68458a;color:#e5d4f7}
+.affiliate-notice{padding:13px;border-radius:12px;margin:14px 0;font-size:12px;line-height:1.6;background:#21152d;border:1px solid #68458a;color:#e5d4f7;overflow-wrap:anywhere}
 .affiliate-success{padding:22px;background:#132018;border:1px solid #315a3d;border-radius:18px;text-align:center;margin:18px 0}
 .affiliate-success svg{color:#a8ff80}
 .affiliate-success h2{font-size:20px;margin:12px 0 8px}
@@ -136,7 +99,7 @@ const styles = `
 
 export default function AffiliateApplication() {
   const [user, setUser] = useState(null);
-  const [form, setForm] = useState(initialForm);
+  const [form, setForm] = useState(EMPTY);
   const [accepted, setAccepted] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -150,39 +113,61 @@ export default function AffiliateApplication() {
       try {
         const { data, error } = await supabase.auth.getUser();
         if (error) throw error;
-        if (!data.user) throw new Error("Please sign in to apply.");
+        if (!data?.user) throw new Error("Please sign in to apply.");
 
         if (!active) return;
-        setUser(data.user);
+
+        const currentUser = data.user;
+        setUser(currentUser);
+
         setForm(previous => ({
           ...previous,
-          full_name:
-            data.user.user_metadata?.full_name || "",
-          email: data.user.email || ""
+          full_name: currentUser.user_metadata?.full_name || "",
+          email: currentUser.email || ""
         }));
 
-        // This table contains only safe application status information.
-        const { data: status, error: statusError } = await supabase
+        // Status lookup is optional. A status-table permission error
+        // must never prevent an applicant from seeing the form.
+        const result = await supabase
           .from("affiliate_application_status")
           .select("status,affiliate_code,reviewed_at")
-          .eq("user_id", data.user.id)
+          .eq("user_id", currentUser.id)
           .maybeSingle();
 
-        if (statusError) throw statusError;
-        if (active && status) setExistingStatus(status);
+        if (!active) return;
+
+        if (!result.error && result.data) {
+          setExistingStatus(result.data);
+        } else if (
+          result.error &&
+          result.error.code !== "PGRST116"
+        ) {
+          console.warn(
+            "Affiliate status lookup unavailable:",
+            result.error.message
+          );
+        }
       } catch (error) {
-        if (active) setNotice(error.message || "Unable to load application.");
+        if (active) {
+          setNotice(error.message || "Unable to load application.");
+        }
       } finally {
         if (active) setLoading(false);
       }
     }
 
     initialise();
-    return () => { active = false; };
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   function update(field, value) {
-    setForm(previous => ({ ...previous, [field]: value }));
+    setForm(previous => ({
+      ...previous,
+      [field]: value
+    }));
   }
 
   async function submit(event) {
@@ -204,46 +189,60 @@ export default function AffiliateApplication() {
     const accountNumber = form.account_number.replace(/\D/g, "");
     const bvn = form.bvn.replace(/\D/g, "");
     const nin = form.nin.replace(/\D/g, "");
-    const bankName = form.bank_name === "Other / Enter bank manually"
-      ? form.manual_bank.trim()
-      : form.bank_name;
+
+    const bankName =
+      form.bank_name === "Other / Enter bank manually"
+        ? form.manual_bank.trim()
+        : form.bank_name;
 
     if (form.full_name.trim().length < 3) {
       setNotice("Enter your full legal name.");
       return;
     }
+
     if (phone.length < 10 || phone.length > 15) {
       setNotice("Enter a valid phone number with country code.");
       return;
     }
+
     if (whatsapp.length !== 10) {
       setNotice("Enter the 10 digits of your WhatsApp number after +234.");
       return;
     }
+
     if (!form.state || !form.local_area.trim()) {
       setNotice("Select your state and enter your local area.");
       return;
     }
-    if (!form.reason.trim() || !form.interest.trim()) {
-      setNotice("Complete the application reason and interest fields.");
+
+    if (
+      form.reason.trim().length < 20 ||
+      form.interest.trim().length < 10
+    ) {
+      setNotice("Please provide more information about your application and promotion plans.");
       return;
     }
+
     if (!bankName || form.payout_account_name.trim().length < 3) {
       setNotice("Complete your bank name and account name.");
       return;
     }
+
     if (accountNumber.length !== 10) {
       setNotice("Your Nigerian bank account number must contain 10 digits.");
       return;
     }
+
     if (bvn.length !== 11 && nin.length !== 11) {
       setNotice("Enter either your 11-digit BVN or your 11-digit NIN.");
       return;
     }
+
     if (bvn && bvn.length !== 11) {
       setNotice("BVN must contain exactly 11 digits.");
       return;
     }
+
     if (nin && nin.length !== 11) {
       setNotice("NIN must contain exactly 11 digits.");
       return;
@@ -255,7 +254,7 @@ export default function AffiliateApplication() {
       const payload = {
         user_id: user.id,
         full_name: form.full_name.trim(),
-        phone: phone,
+        phone,
         whatsapp: "+234" + whatsapp,
         email: form.email.trim().toLowerCase(),
         reason: form.reason.trim(),
@@ -280,25 +279,31 @@ export default function AffiliateApplication() {
       if (error) {
         if (error.code === "23505") {
           throw new Error(
-            "You already have an affiliate application. Check your application status."
+            "An application already exists for your account. Please refresh this page to check its status."
           );
         }
+
         throw error;
       }
 
-      setExistingStatus({ status: "pending", affiliate_code: null });
-      setAccepted(false);
-
-      // Clear sensitive form values immediately after successful submission.
-      setForm({
-        ...initialForm,
-        full_name: "",
-        email: user.email || ""
+      // The insert succeeded. Do not perform a second status-table
+      // query here; the database trigger updates that table.
+      setExistingStatus({
+        status: "pending",
+        affiliate_code: null
       });
 
+      setAccepted(false);
+      setForm({
+        ...EMPTY,
+        email: user.email || ""
+      });
       setNotice("");
     } catch (error) {
-      setNotice(error.message || "Application could not be submitted.");
+      setNotice(
+        error.message ||
+        "Application could not be submitted. Please try again."
+      );
     } finally {
       setSubmitting(false);
     }
@@ -306,9 +311,14 @@ export default function AffiliateApplication() {
 
   if (loading) {
     return (
-      <InnerPage title="Affiliate Programme" desc="Apply to become a MOSCAT affiliate.">
-        <style>{styles}</style>
-        <div className="affiliate-notice">Loading your application…</div>
+      <InnerPage
+        title="Affiliate Programme"
+        desc="Apply to become a MOSCAT affiliate."
+      >
+        <style>{css}</style>
+        <div className="affiliate-notice">
+          Loading your application…
+        </div>
       </InnerPage>
     );
   }
@@ -318,28 +328,37 @@ export default function AffiliateApplication() {
     const rejected = existingStatus.status === "rejected";
 
     return (
-      <InnerPage title="Affiliate Programme" desc="Your application status.">
-        <style>{styles}</style>
+      <InnerPage
+        title="Affiliate Programme"
+        desc="Your application status."
+      >
+        <style>{css}</style>
+
         <div className="affiliate-page">
           <section className="affiliate-success">
             {approved
               ? <CheckCircle2 size={42} />
               : <Clock3 size={42} />
             }
+
             <h2>
               {approved
                 ? "Your affiliate application is approved"
                 : rejected
                   ? "Application not approved"
-                  : "Application received"}
+                  : "Application received"
+              }
             </h2>
+
             <p>
               {approved
                 ? "You can now access your affiliate dashboard and share your approved referral link."
                 : rejected
                   ? "Your application was not approved. Please contact MOSCAT support for further information."
-                  : "Your application is awaiting admin review. Your affiliate link will become available after approval."}
+                  : "Your application is awaiting admin review. Your referral link will become available after approval."
+              }
             </p>
+
             <div className="affiliate-status">
               {existingStatus.status}
             </div>
@@ -348,17 +367,22 @@ export default function AffiliateApplication() {
               <p>
                 <Link
                   to="/dashboard/referrals"
-                  style={{ color: "#a8ff80", fontWeight: 800 }}
+                  style={{
+                    color: "#a8ff80",
+                    fontWeight: 800
+                  }}
                 >
-                  Open affiliate dashboard <ChevronRight size={15} />
+                  Open affiliate dashboard{" "}
+                  <ChevronRight size={15} />
                 </Link>
               </p>
             )}
           </section>
 
           <p className="affiliate-small-note">
-            Your submitted identity and bank details are not displayed on
-            this page. For account assistance, contact MOSCAT support.
+            Your submitted identity and bank details are not
+            displayed on this page. Contact MOSCAT support
+            for account assistance.
           </p>
         </div>
       </InnerPage>
@@ -368,27 +392,32 @@ export default function AffiliateApplication() {
   return (
     <InnerPage
       title="Affiliate Programme"
-      desc="Apply to earn ₦50 for every qualified referral."
+      desc="Apply to earn ₦100 for every qualified referral."
     >
-      <style>{styles}</style>
+      <style>{css}</style>
 
       <div className="affiliate-page">
         <section className="affiliate-intro">
           <div className="affiliate-icon">
             <ShieldCheck size={25} />
           </div>
+
           <h2>Become a MOSCAT Affiliate</h2>
+
           <p>
-            Introduce people to MOSCAT, share your approved referral
-            link and earn a reward when each referred user completes
-            their first successful wallet funding.
+            Introduce people to MOSCAT, share your approved
+            referral link and earn a reward when each referred
+            user completes their first successful wallet funding.
           </p>
 
           <div className="affiliate-benefits">
             <div className="affiliate-benefit">
-              <b>₦50</b>
-              <small>For each qualified referral after first successful funding.</small>
+              <b>₦100</b>
+              <small>
+                For each qualified referral after first successful funding.
+              </small>
             </div>
+
             <div className="affiliate-benefit">
               <b>₦1,000</b>
               <small>Minimum affiliate withdrawal request.</small>
@@ -446,7 +475,10 @@ export default function AffiliateApplication() {
                     maxLength={10}
                     value={form.whatsapp}
                     onChange={e =>
-                      update("whatsapp", e.target.value.replace(/\D/g, "").slice(0, 10))
+                      update(
+                        "whatsapp",
+                        e.target.value.replace(/\D/g, "").slice(0, 10)
+                      )
                     }
                     placeholder="8012345678"
                     required
@@ -476,8 +508,10 @@ export default function AffiliateApplication() {
                 required
               >
                 <option value="">Select your state</option>
-                {NIGERIAN_STATES.map(state => (
-                  <option key={state} value={state}>{state}</option>
+                {STATES.map(state => (
+                  <option key={state} value={state}>
+                    {state}
+                  </option>
                 ))}
               </select>
             </label>
@@ -512,7 +546,7 @@ export default function AffiliateApplication() {
               <textarea
                 value={form.interest}
                 onChange={e => update("interest", e.target.value)}
-                placeholder="For example: social media, community, business network…"
+                placeholder="Social media, community, business network…"
                 minLength={10}
                 required
               />
@@ -521,10 +555,9 @@ export default function AffiliateApplication() {
 
           <section className="affiliate-form-section">
             <h3>04 · PAYOUT ACCOUNT</h3>
+
             <p>
-              These details are collected for payout administration.
-              They will not be shown on your affiliate dashboard after
-              submission.
+              Provide your bank details for payout administration.
             </p>
 
             <label className="affiliate-field">
@@ -535,8 +568,10 @@ export default function AffiliateApplication() {
                 required
               >
                 <option value="">Choose your bank</option>
-                {NIGERIAN_BANKS.map(bank => (
-                  <option key={bank} value={bank}>{bank}</option>
+                {BANKS.map(bank => (
+                  <option key={bank} value={bank}>
+                    {bank}
+                  </option>
                 ))}
               </select>
             </label>
@@ -547,7 +582,7 @@ export default function AffiliateApplication() {
                 <input
                   value={form.manual_bank}
                   onChange={e => update("manual_bank", e.target.value)}
-                  placeholder="Enter the bank or payment institution name"
+                  placeholder="Enter bank name"
                   required
                 />
               </label>
@@ -557,8 +592,10 @@ export default function AffiliateApplication() {
               <span>Account name *</span>
               <input
                 value={form.payout_account_name}
-                onChange={e => update("payout_account_name", e.target.value)}
-                placeholder="Name registered on the bank account"
+                onChange={e =>
+                  update("payout_account_name", e.target.value)
+                }
+                placeholder="Name registered on bank account"
                 required
               />
             </label>
@@ -566,12 +603,14 @@ export default function AffiliateApplication() {
             <label className="affiliate-field">
               <span>Account number *</span>
               <input
-                type="text"
                 inputMode="numeric"
                 maxLength={10}
                 value={form.account_number}
                 onChange={e =>
-                  update("account_number", e.target.value.replace(/\D/g, "").slice(0, 10))
+                  update(
+                    "account_number",
+                    e.target.value.replace(/\D/g, "").slice(0, 10)
+                  )
                 }
                 placeholder="10-digit account number"
                 required
@@ -581,9 +620,10 @@ export default function AffiliateApplication() {
 
           <section className="affiliate-form-section">
             <h3>05 · IDENTITY VERIFICATION</h3>
+
             <p>
-              Enter either your BVN or NIN. At least one is required
-              for affiliate verification and payout review.
+              Enter either your BVN or NIN. At least one is
+              required for verification and payout review.
             </p>
 
             <label className="affiliate-field">
@@ -595,7 +635,10 @@ export default function AffiliateApplication() {
                 maxLength={11}
                 value={form.bvn}
                 onChange={e =>
-                  update("bvn", e.target.value.replace(/\D/g, "").slice(0, 11))
+                  update(
+                    "bvn",
+                    e.target.value.replace(/\D/g, "").slice(0, 11)
+                  )
                 }
                 placeholder="11 digits"
               />
@@ -610,15 +653,17 @@ export default function AffiliateApplication() {
                 maxLength={11}
                 value={form.nin}
                 onChange={e =>
-                  update("nin", e.target.value.replace(/\D/g, "").slice(0, 11))
+                  update(
+                    "nin",
+                    e.target.value.replace(/\D/g, "").slice(0, 11)
+                  )
                 }
                 placeholder="11 digits"
               />
             </label>
 
             <p className="affiliate-small-note">
-              Do not submit another person's identity information.
-              These fields are not displayed in the applicant dashboard.
+              Only submit identity information belonging to you.
             </p>
           </section>
 
@@ -628,88 +673,79 @@ export default function AffiliateApplication() {
             <div className="affiliate-terms">
               <h4>1. Application and approval</h4>
               <p>
-                Submitting an application does not automatically make
-                you an approved MOSCAT affiliate. MOSCAT will review
-                the information submitted and may approve or decline
-                an application.
+                Submitting an application does not automatically
+                make you an approved MOSCAT affiliate. Applications
+                are subject to administrative review.
               </p>
 
               <h4>2. Referral reward</h4>
               <p>
-                An approved affiliate earns ₦50 for each eligible
+                An approved affiliate earns ₦100 for each eligible
                 referred user after that user completes their first
-                successful wallet funding. A registration by itself
-                does not qualify for a reward.
+                successful wallet funding. Registration alone does
+                not qualify for a reward.
               </p>
 
               <h4>3. Referral tracking</h4>
               <p>
                 Referrals must register through the affiliate's
-                assigned referral link or code. The referral must
-                be a genuine, separate user account. Self-referrals,
-                duplicate accounts, fraudulent activity and attempts
-                to manipulate the referral programme are not eligible.
+                assigned referral link or code. Self-referrals,
+                duplicate accounts and fraudulent activity are
+                not eligible.
               </p>
 
               <h4>4. Pending referrals</h4>
               <p>
-                A referred user who has registered but has not yet
-                completed their first successful wallet funding may
-                appear as pending. No commission is earned until the
-                qualifying funding is confirmed.
+                A referred user who has registered but has not
+                completed their first successful wallet funding
+                may remain pending.
               </p>
 
               <h4>5. Commission and withdrawals</h4>
               <p>
-                Eligible rewards are recorded in the affiliate
-                commission balance. The minimum withdrawal request
+                Eligible rewards are subject to the MOSCAT
+                commission records. The minimum withdrawal request
                 is ₦1,000 and the maximum is ₦100,000 per request.
-                Withdrawal requests are subject to administrative
-                review and remain pending until MOSCAT confirms
-                successful payout.
+                Withdrawal requests require administrative review.
               </p>
 
               <h4>6. Payout information</h4>
               <p>
-                You must provide accurate payout account information
-                belonging to you. MOSCAT may request additional
-                verification before approving a payout. Incorrect
-                details may delay or prevent payment.
+                You must provide accurate payout account information.
+                Incorrect details may delay or prevent payment.
               </p>
 
               <h4>7. Identity verification and privacy</h4>
               <p>
-                BVN or NIN information and payout details are
-                collected for verification, fraud prevention and
-                payout administration. Access should be restricted
-                to authorised administrators who need the information
-                for these purposes. Do not submit information that
-                belongs to another person.
+                Identity and payout information must be handled
+                confidentially and accessed only by authorised
+                personnel for legitimate verification and payout
+                administration.
               </p>
 
               <h4>8. Prohibited conduct</h4>
               <p>
                 Affiliates must not make misleading claims, send
                 unsolicited spam, impersonate MOSCAT, create fake
-                accounts, promise unauthorised benefits or use
-                deceptive methods to generate referrals.
+                accounts or use deceptive methods to generate
+                referrals.
               </p>
 
               <h4>9. Programme changes</h4>
               <p>
-                MOSCAT may investigate suspicious referrals, correct
-                errors, reject ineligible rewards, suspend an affiliate
-                account or update programme rules where necessary.
-                Material changes will be communicated through
-                appropriate MOSCAT channels.
+                MOSCAT may investigate suspicious referrals,
+                correct errors, reject ineligible rewards or
+                suspend an affiliate account where necessary.
+                Material programme changes will be communicated
+                through appropriate channels.
               </p>
 
               <h4>10. Acceptance</h4>
               <p>
                 By accepting these terms and submitting your
-                application, you confirm that the information you
-                provide is accurate and that you understand the
-                programme conditions described above.
+                application, you confirm that the information
+                you provide is accurate and that you understand
+                the programme conditions described above.
               </p>
             </div>
 
@@ -719,6 +755,7 @@ export default function AffiliateApplication() {
                 checked={accepted}
                 onChange={e => setAccepted(e.target.checked)}
               />
+
               <span>
                 I have read and agree to the MOSCAT Affiliate
                 Programme Terms and confirm that the information
@@ -738,7 +775,10 @@ export default function AffiliateApplication() {
             className="affiliate-submit"
             disabled={submitting || !accepted}
           >
-            {submitting ? "Submitting application…" : "Submit affiliate application"}
+            {submitting
+              ? "Submitting application…"
+              : "Submit affiliate application"
+            }
           </button>
 
           <p className="affiliate-small-note">
