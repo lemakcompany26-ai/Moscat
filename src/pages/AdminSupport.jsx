@@ -5,7 +5,7 @@ import {
   Image, MessageCircle, RefreshCw, Search, Send, ShieldCheck,
   UserRound, X
 } from "lucide-react";
-import { supabase } from "../lib/supabase";
+import { adminSupabase as supabase } from "../lib/adminSupabase";
 import "./AdminSupport.css";
 
 const BUCKET = "moscat-support-attachments";
