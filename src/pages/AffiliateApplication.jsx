@@ -1,6 +1,6 @@
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   CheckCircle2,
   Clock3,
@@ -58,17 +58,6 @@ const EMPTY = {
   nin: ""
 };
 
-/**
- * Normalize phone numbers before sending them to Supabase.
- *
- * Nigeria:
- * 08031234567    -> +2348031234567
- * 8031234567     -> +2348031234567
- * 2348031234567  -> +2348031234567
- * +2348031234567 -> +2348031234567
- *
- * Other countries must provide their international country code.
- */
 function normalizeAffiliatePhone(value, country = "Nigeria") {
   const raw = String(value || "").trim();
   const digits = raw.replace(/\D/g, "");
@@ -190,6 +179,8 @@ function friendlyError(error) {
 }
 
 export default function AffiliateApplication() {
+  const navigate = useNavigate();
+
   const [user, setUser] = useState(null);
   const [form, setForm] = useState(EMPTY);
   const [accepted, setAccepted] = useState(false);
@@ -213,11 +204,6 @@ export default function AffiliateApplication() {
 
       if (statusError) throw statusError;
 
-      if (statusData) {
-        setApplication(statusData);
-        return statusData;
-      }
-
       const { data: applicationData, error: applicationError } =
         await supabase
           .from("affiliate_applications")
@@ -227,8 +213,21 @@ export default function AffiliateApplication() {
 
       if (applicationError) throw applicationError;
 
-      setApplication(applicationData || null);
-      return applicationData || null;
+      // Approval from either source takes priority over a stale status result.
+      const records = [statusData, applicationData].filter(Boolean);
+
+      const approvedRecord = records.find(
+        record => String(record.status || "").toLowerCase() === "approved"
+      );
+
+      const latestRecord = approvedRecord || records.sort(
+        (a, b) =>
+          new Date(b.updated_at || b.reviewed_at || 0) -
+          new Date(a.updated_at || a.reviewed_at || 0)
+      )[0] || null;
+
+      setApplication(latestRecord);
+      return latestRecord;
     } catch (error) {
       console.warn("Affiliate application status lookup failed:", error);
 
@@ -257,6 +256,7 @@ export default function AffiliateApplication() {
         if (!active) return;
 
         setUser(data.user);
+
         setForm(previous => ({
           ...previous,
           full_name:
@@ -283,13 +283,24 @@ export default function AffiliateApplication() {
     };
   }, [loadStatus]);
 
+  // Redirect immediately once an approved status is detected.
+  useEffect(() => {
+    if (
+      String(application?.status || "").toLowerCase() !== "approved"
+    ) {
+      return;
+    }
+
+    navigate("/dashboard/affiliate", { replace: true });
+  }, [application?.status, navigate]);
+
+  // Listen to both application records and poll as a fallback.
   useEffect(() => {
     if (!user?.id || !application) return;
 
-    if (
-      application.status !== "pending" &&
-      application.status !== "under_review"
-    ) {
+    const status = String(application.status || "").toLowerCase();
+
+    if (status !== "pending" && status !== "under_review") {
       return;
     }
 
@@ -305,11 +316,21 @@ export default function AffiliateApplication() {
         },
         () => loadStatus(user.id, true)
       )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "affiliate_applications",
+          filter: "user_id=eq." + user.id
+        },
+        () => loadStatus(user.id, true)
+      )
       .subscribe();
 
     const timer = window.setInterval(
       () => loadStatus(user.id, true),
-      20000
+      5000
     );
 
     return () => {
@@ -493,8 +514,11 @@ export default function AffiliateApplication() {
   }
 
   if (application) {
-    const approved = application.status === "approved";
-    const rejected = application.status === "rejected";
+    const approved =
+      String(application.status || "").toLowerCase() === "approved";
+
+    const rejected =
+      String(application.status || "").toLowerCase() === "rejected";
 
     return (
       <InnerPage
@@ -523,7 +547,7 @@ export default function AffiliateApplication() {
 
             <p>
               {approved
-                ? "Congratulations. Your affiliate access has been approved. You can now open your affiliate dashboard."
+                ? "Your affiliate access has been approved. Opening your dashboard…"
                 : rejected
                   ? "Your application was not approved. Please contact MOSCAT support if you need clarification."
                   : "Your application is now with our review team. You do not need to submit another application. This page will update when a decision is made."}
