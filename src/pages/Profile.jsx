@@ -17,8 +17,9 @@ import {
   BookOpen,
   ChevronRight,
   LogOut,
+  Fingerprint,
   ShieldCheck,
-  Fingerprint
+  Loader2
 } from "lucide-react";
 
 import { supabase } from "../lib/supabase";
@@ -53,7 +54,7 @@ const groups = [
     title: "PROGRAMMES",
     items: [
       {
-        title: "Affiliate Application",
+        title: "Affiliate Programme",
         description: "Apply and manage your affiliate application",
         icon: Handshake,
         path: "/dashboard/affiliate-application"
@@ -141,46 +142,113 @@ function SettingRow({ item }) {
   const Icon = item.icon;
 
   return (
-    <Link to={item.path} className="mos-new-setting-row">
-      <span className="mos-new-setting-icon">
-        <Icon size={21} strokeWidth={2} />
+    <Link to={item.path} className="mos-setting-row">
+      <span className="mos-setting-icon">
+        <Icon size={20} />
       </span>
 
-      <span className="mos-new-setting-copy">
+      <span className="mos-setting-copy">
         <b>{item.title}</b>
         <small>{item.description}</small>
       </span>
 
-      <ChevronRight
-        className="mos-new-setting-arrow"
-        size={20}
-      />
+      <ChevronRight size={18} className="mos-setting-arrow" />
     </Link>
+  );
+}
+
+function SwitchTrack({ checked, loading, onClick, label }) {
+  return (
+    <button
+      type="button"
+      className={"mos-switch" + (checked ? " active" : "")}
+      onClick={onClick}
+      disabled={loading}
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+    >
+      {loading ? (
+        <Loader2 size={15} className="mos-switch-loader" />
+      ) : (
+        <span className="mos-switch-knob" />
+      )}
+    </button>
   );
 }
 
 export default function Profile() {
   const [user, setUser] = useState(null);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [passkeys, setPasskeys] = useState([]);
+  const [checkingPasskeys, setCheckingPasskeys] = useState(true);
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    let alive = true;
+    let active = true;
 
-    supabase.auth.getUser().then(({ data, error }) => {
-      if (!alive) return;
+    async function loadSettings() {
+      try {
+        const { data, error } = await supabase.auth.getUser();
 
-      if (error) {
-        setNotice(error.message);
-      } else {
+        if (error) throw error;
+
+        if (!active) return;
+
         setUser(data?.user || null);
+
+        if (data?.user && supabase.auth.passkey?.list) {
+          const { data: passkeyData, error: passkeyError } =
+            await supabase.auth.passkey.list();
+
+          if (passkeyError) throw passkeyError;
+
+          const list = Array.isArray(passkeyData)
+            ? passkeyData
+            : Array.isArray(passkeyData?.passkeys)
+              ? passkeyData.passkeys
+              : [];
+
+          if (active) setPasskeys(list);
+        }
+      } catch (error) {
+        if (active) {
+          setNotice(
+            error.message || "Some account settings could not be loaded."
+          );
+        }
+      } finally {
+        if (active) setCheckingPasskeys(false);
       }
-    });
+    }
+
+    loadSettings();
 
     return () => {
-      alive = false;
+      active = false;
     };
   }, []);
+
+  async function toggleBiometric() {
+    if (!user || checkingPasskeys) return;
+
+    setNotice("");
+
+    try {
+      if (passkeys.length > 0) {
+        // Keep existing credentials safe. Manage or remove them
+        // from the dedicated Profile Settings page.
+        window.location.assign("/dashboard/profile-settings");
+        return;
+      }
+
+      // Registration is handled on the dedicated profile page,
+      // where the user can review and manage registered devices.
+      window.location.assign("/dashboard/profile-settings");
+    } catch (error) {
+      setNotice(error.message || "Unable to open biometric settings.");
+    }
+  }
 
   async function logout() {
     if (loggingOut) return;
@@ -190,6 +258,7 @@ export default function Profile() {
 
     try {
       const { error } = await supabase.auth.signOut();
+
       if (error) throw error;
 
       window.location.replace("/login");
@@ -201,8 +270,11 @@ export default function Profile() {
 
   const displayName =
     user?.user_metadata?.full_name ||
+    user?.user_metadata?.name ||
     user?.email?.split("@")[0] ||
     "MOSCAT Member";
+
+  const biometricEnabled = passkeys.length > 0;
 
   return (
     <InnerPage
@@ -210,214 +282,349 @@ export default function Profile() {
       desc="Manage your MOSCAT account and preferences."
     >
       <style>{`
-        .mos-new-settings {
-          color: #24252a;
-          padding: 5px 0 30px;
+        .mos-settings {
+          color: #f5efff;
+          padding: 4px 0 28px;
         }
 
-        .mos-new-settings,
-        .mos-new-settings * {
+        .mos-settings,
+        .mos-settings * {
           box-sizing: border-box;
         }
 
-        .mos-new-settings-group {
-          background: #fff;
-          border: 1px solid #eeeef1;
-          border-radius: 19px;
-          padding: 5px 15px;
-          margin: 0 0 15px;
-          overflow: hidden;
-        }
-
-        .mos-new-settings-heading {
-          margin: 13px 5px 5px;
-          color: #85818b;
-          font-size: 10px;
-          font-weight: 900;
-          letter-spacing: 1.2px;
-        }
-
-        .mos-new-setting-row {
-          min-height: 68px;
+        .mos-settings-profile {
           display: flex;
           align-items: center;
           gap: 13px;
-          padding: 12px 3px;
-          color: #29282d;
-          text-decoration: none;
-          border-bottom: 1px solid #f1f0f2;
+          padding: 17px;
+          margin-bottom: 16px;
+          border: 1px solid #3c294f;
+          border-radius: 18px;
+          background: linear-gradient(120deg,#261638,#120b1b);
         }
 
-        .mos-new-setting-row:last-child {
-          border-bottom: 0;
-        }
-
-        .mos-new-setting-icon {
-          width: 36px;
-          height: 36px;
-          flex: 0 0 36px;
+        .mos-settings-avatar {
+          width: 48px;
+          height: 48px;
+          flex: 0 0 48px;
+          border-radius: 16px;
           display: grid;
           place-items: center;
-          color: #18ad83;
+          background: linear-gradient(135deg,#a45ee9,#572d89);
+          color: #fff;
+          font-size: 19px;
+          font-weight: 900;
         }
 
-        .mos-new-setting-copy {
+        .mos-settings-user {
           min-width: 0;
           flex: 1;
         }
 
-        .mos-new-setting-copy b {
+        .mos-settings-user b {
           display: block;
-          font-size: 13px;
-          font-weight: 750;
-          line-height: 1.35;
+          font-size: 14px;
+          overflow-wrap: anywhere;
         }
 
-        .mos-new-setting-copy small {
+        .mos-settings-user small {
           display: block;
-          margin-top: 4px;
-          color: #929098;
+          color: #b5a5c4;
           font-size: 10px;
-          line-height: 1.4;
+          margin-top: 5px;
+          overflow-wrap: anywhere;
         }
 
-        .mos-new-setting-arrow {
-          flex: 0 0 auto;
-          color: #99979d;
+        .mos-settings-group {
+          background: #150f1e;
+          border: 1px solid #30213e;
+          border-radius: 17px;
+          padding: 5px 14px;
+          margin-bottom: 14px;
+          overflow: hidden;
         }
 
-        .mos-new-security-group {
-          background: #fff;
-          border: 1px solid #eeeef1;
-          border-radius: 19px;
-          padding: 15px;
-          margin-bottom: 15px;
-        }
-
-        .mos-new-security-heading {
-          margin: 0 0 12px;
-          color: #85818b;
+        .mos-settings-heading {
+          margin: 13px 4px 5px;
+          color: #a997b8;
           font-size: 10px;
           font-weight: 900;
           letter-spacing: 1.2px;
         }
 
-        .mos-new-security-title {
+        .mos-setting-row {
+          min-height: 65px;
           display: flex;
           align-items: center;
           gap: 11px;
-          margin-bottom: 12px;
+          padding: 11px 3px;
+          color: #f4edfb;
+          text-decoration: none;
+          border-bottom: 1px solid #30213e;
         }
 
-        .mos-new-security-title > span {
+        .mos-setting-row:last-child {
+          border-bottom: 0;
+        }
+
+        .mos-setting-icon {
           width: 37px;
           height: 37px;
           flex: 0 0 37px;
           display: grid;
           place-items: center;
-          color: #18ad83;
+          border-radius: 12px;
+          background: #2a1c37;
+          color: #c89aff;
         }
 
-        .mos-new-security-title b {
+        .mos-setting-copy {
+          min-width: 0;
+          flex: 1;
+        }
+
+        .mos-setting-copy b {
           display: block;
-          font-size: 13px;
+          font-size: 12px;
+          font-weight: 750;
+          line-height: 1.4;
         }
 
-        .mos-new-security-title small {
+        .mos-setting-copy small {
           display: block;
           margin-top: 4px;
-          color: #929098;
+          color: #a99ab8;
           font-size: 10px;
           line-height: 1.4;
         }
 
-        .mos-new-settings-logout {
+        .mos-setting-arrow {
+          flex: 0 0 auto;
+          color: #887796;
+        }
+
+        .mos-security-card {
+          background: #150f1e;
+          border: 1px solid #30213e;
+          border-radius: 17px;
+          padding: 15px;
+          margin-bottom: 14px;
+        }
+
+        .mos-security-title {
+          display: flex;
+          align-items: center;
+          gap: 11px;
+          margin-bottom: 15px;
+        }
+
+        .mos-security-title-icon {
+          width: 39px;
+          height: 39px;
+          display: grid;
+          place-items: center;
+          flex: 0 0 39px;
+          border-radius: 12px;
+          background: #2a1c37;
+          color: #c89aff;
+        }
+
+        .mos-security-title b {
+          display: block;
+          font-size: 13px;
+        }
+
+        .mos-security-title small {
+          display: block;
+          color: #a99ab8;
+          font-size: 10px;
+          margin-top: 4px;
+          line-height: 1.5;
+        }
+
+        .mos-security-option {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          padding: 12px 0;
+          border-top: 1px solid #30213e;
+        }
+
+        .mos-security-option-copy {
+          flex: 1;
+          min-width: 0;
+        }
+
+        .mos-security-option-copy b {
+          display: block;
+          font-size: 12px;
+        }
+
+        .mos-security-option-copy small {
+          display: block;
+          color: #a99ab8;
+          font-size: 10px;
+          line-height: 1.5;
+          margin-top: 4px;
+        }
+
+        .mos-switch {
+          width: 48px;
+          height: 27px;
+          flex: 0 0 48px;
+          border: 0;
+          border-radius: 30px;
+          padding: 3px;
+          display: flex;
+          align-items: center;
+          justify-content: flex-start;
+          background: #51465c;
+          cursor: pointer;
+          transition: background .2s ease;
+        }
+
+        .mos-switch.active {
+          justify-content: flex-end;
+          background: #19b77a;
+        }
+
+        .mos-switch:disabled {
+          opacity: .65;
+          cursor: wait;
+        }
+
+        .mos-switch-knob {
+          width: 21px;
+          height: 21px;
+          border-radius: 50%;
+          background: #fff;
+          box-shadow: 0 1px 4px #0005;
+        }
+
+        .mos-switch-loader {
+          color: white;
+          margin: auto;
+          animation: mos-spin 1s linear infinite;
+        }
+
+        @keyframes mos-spin {
+          to { transform: rotate(360deg); }
+        }
+
+        .mos-settings-logout {
           width: 100%;
           display: flex;
           justify-content: center;
           align-items: center;
           gap: 9px;
           padding: 15px;
-          border: 1px solid #f0d9dd;
-          border-radius: 14px;
-          background: #fff;
-          color: #d34a60;
+          border: 1px solid #653444;
+          border-radius: 13px;
+          background: #26131d;
+          color: #ff9eae;
           font-size: 12px;
           font-weight: 800;
           cursor: pointer;
         }
 
-        .mos-new-settings-logout:disabled {
+        .mos-settings-logout:disabled {
           opacity: .55;
         }
 
-        .mos-new-settings-notice {
-          margin: 12px 0;
+        .mos-settings-notice {
           padding: 12px;
+          margin: 12px 0;
           border-radius: 11px;
-          background: #fff1f2;
-          color: #b53d50;
+          background: #29151b;
+          border: 1px solid #713d4a;
+          color: #ffc0c9;
           font-size: 11px;
           line-height: 1.5;
         }
 
-        .mos-new-settings-footer {
-          margin: 17px 0 5px;
+        .mos-settings-footer {
           text-align: center;
-          color: #96919c;
+          color: #82748e;
           font-size: 9px;
-          letter-spacing: .7px;
+          letter-spacing: .8px;
+          margin: 17px 0 5px;
         }
 
-        @media (max-width: 420px) {
-          .mos-new-settings-group {
-            border-radius: 17px;
-            padding-left: 12px;
-            padding-right: 12px;
+        @media(max-width:420px) {
+          .mos-settings-group {
+            padding-left: 11px;
+            padding-right: 11px;
           }
         }
       `}</style>
 
-      <div className="mos-new-settings">
-        {groups.slice(0, 1).map(group => (
-          <section className="mos-new-settings-group" key={group.title}>
-            {group.items.map(item => (
-              <SettingRow key={item.path} item={item} />
-            ))}
-          </section>
-        ))}
+      <div className="mos-settings">
+        <section className="mos-settings-profile">
+          <div className="mos-settings-avatar">
+            {displayName.charAt(0).toUpperCase()}
+          </div>
 
-        <section className="mos-new-security-group">
-          <h3 className="mos-new-security-heading">
+          <div className="mos-settings-user">
+            <b>{displayName}</b>
+            <small>{user?.email || "MOSCAT account"}</small>
+          </div>
+        </section>
+
+        <section className="mos-settings-group">
+          <h3 className="mos-settings-heading">ACCOUNT</h3>
+          {groups[0].items.map(item => (
+            <SettingRow key={item.path} item={item} />
+          ))}
+        </section>
+
+        <section className="mos-security-card">
+          <h3 className="mos-settings-heading">
             SECURITY & NOTIFICATIONS
           </h3>
 
-          <div className="mos-new-security-title">
-            <span><Fingerprint size={22} /></span>
-            <div>
+          <div className="mos-security-option">
+            <span className="mos-security-title-icon">
+              <Fingerprint size={21} />
+            </span>
+
+            <div className="mos-security-option-copy">
               <b>Biometric sign-in</b>
               <small>
-                Use your device-supported fingerprint or face unlock.
+                {checkingPasskeys
+                  ? "Checking registered device passkeys…"
+                  : biometricEnabled
+                    ? "A device passkey is registered."
+                    : "Register a device passkey to enable this feature."}
+              </small>
+            </div>
+
+            <SwitchTrack
+              checked={biometricEnabled}
+              loading={checkingPasskeys}
+              onClick={toggleBiometric}
+              label="Manage biometric sign-in"
+            />
+          </div>
+
+          <div className="mos-security-option">
+            <span className="mos-security-title-icon">
+              <Bell size={20} />
+            </span>
+
+            <div className="mos-security-option-copy">
+              <b>Push notifications</b>
+              <small>
+                Manage alerts on your device.
               </small>
             </div>
           </div>
 
-          <div className="mos-new-biometric-switch-placeholder">
-            The biometric switch will be connected to passkey
-            registration in the next update.
-          </div>
-
-          <div style={{ marginTop: 15 }}>
-            <PushNotificationSettings />
-          </div>
+          <PushNotificationSettings />
         </section>
 
         {groups.slice(1).map(group => (
-          <section className="mos-new-settings-group" key={group.title}>
-            <h3 className="mos-new-settings-heading">
-              {group.title}
-            </h3>
-
+          <section className="mos-settings-group" key={group.title}>
+            <h3 className="mos-settings-heading">{group.title}</h3>
             {group.items.map(item => (
               <SettingRow key={item.path} item={item} />
             ))}
@@ -425,14 +632,14 @@ export default function Profile() {
         ))}
 
         {notice && (
-          <p className="mos-new-settings-notice" role="alert">
+          <div className="mos-settings-notice" role="status">
             {notice}
-          </p>
+          </div>
         )}
 
         <button
           type="button"
-          className="mos-new-settings-logout"
+          className="mos-settings-logout"
           onClick={logout}
           disabled={loggingOut}
         >
@@ -440,7 +647,7 @@ export default function Profile() {
           {loggingOut ? "Signing out…" : "Sign out"}
         </button>
 
-        <p className="mos-new-settings-footer">
+        <p className="mos-settings-footer">
           MOSCAT · ACCOUNT SETTINGS
         </p>
       </div>
