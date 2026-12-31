@@ -3909,3 +3909,110 @@ button{font:inherit}
   outline: 2px solid #a6ff69;
   outline-offset: 3px;
 }
+.maa-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.maa-table {
+  width: 100%;
+  min-width: 650px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.maa-table th,
+.maa-table td {
+  padding: 13px 10px;
+  border-bottom: 1px solid #ffffff12;
+  font-size: 10px;
+  color: #d8cde3;
+}
+
+.maa-table th {
+  color: #9b8ba9;
+  font-size: 9px;
+}
+
+.maa-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 15px;
+  color: #b9aec7;
+  font-size: 10px;
+}
+
+.maa-pagination button {
+  padding: 9px 13px;
+  border: 1px solid #49345d;
+  border-radius: 9px;
+  background: #21172c;
+  color: #fff;
+}
+
+.maa-pagination button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+.mos-settings-profile {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 17px;
+  margin-bottom: 16px;
+  border: 1px solid #3c294f;
+  border-radius: 18px;
+  background: linear-gradient(120deg, #261638, #120b1b);
+  overflow: hidden;
+}
+
+.mos-settings-avatar {
+  width: 64px;
+  height: 64px;
+  min-width: 64px;
+  max-width: 64px;
+  min-height: 64px;
+  aspect-ratio: 1 / 1;
+  flex: 0 0 64px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: linear-gradient(135deg, #a45ee9, #572d89);
+  color: #fff;
+  font-size: 22px;
+  font-weight: 900;
+}
+
+.mos-settings-user {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.mos-settings-user b {
+  display: block;
+  min-width: 0;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mos-settings-user small {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  margin-top: 5px;
+  color: #b5a5c4;
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+  word-break: normal;
+}
