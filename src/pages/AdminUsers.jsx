@@ -1,6 +1,6 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { supabase } from "../lib/supabase";
+import { adminSupabase as supabase } from "../lib/adminSupabase";
 import InnerPage from "../components/InnerPage";
 import { moscatAvatar } from "../lib/avatar";
 import "./AdminUsers.css";
