@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { adminsupabase } from "../lib/adminsupabase";
+import { adminSupabase } from "../lib/adminSupabase";
 
 const ADMIN_EMAIL = "developer.mosco.dev@gmail.com";
 const EXPIRY_KEY = "moscat_admin_expires_at";
