@@ -1,3 +1,4 @@
+
 import React, {
   Suspense,
   lazy,
@@ -31,6 +32,7 @@ const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Wallet = lazy(() => import("./pages/Wallet"));
 const Transactions = lazy(() => import("./pages/Transactions"));
 const Profile = lazy(() => import("./pages/Profile"));
+const ProfileSettings = lazy(() => import("./pages/ProfileSettings"));
 const Referrals = lazy(() => import("./pages/Referrals"));
 const Notifications = lazy(() => import("./pages/Notifications"));
 const Support = lazy(() => import("./pages/Support"));
@@ -79,7 +81,6 @@ const AdminAffiliateApplications = lazy(
 class AppErrorBoundary extends Component {
   constructor(props) {
     super(props);
-
     this.state = {
       hasError: false,
       message: ""
@@ -89,9 +90,7 @@ class AppErrorBoundary extends Component {
   static getDerivedStateFromError(error) {
     return {
       hasError: true,
-      message:
-        error?.message ||
-        "An unexpected application error occurred."
+      message: error?.message || "An unexpected application error occurred."
     };
   }
 
@@ -102,48 +101,40 @@ class AppErrorBoundary extends Component {
   render() {
     if (this.state.hasError) {
       return (
-        <main
-          style={{
-            minHeight: "100vh",
-            display: "grid",
-            placeItems: "center",
-            padding: 24,
-            background: "#0b0711",
-            color: "#fff",
-            fontFamily: "Arial, sans-serif"
-          }}
-        >
-          <section
-            style={{
-              width: "100%",
-              maxWidth: 440,
-              padding: 25,
-              borderRadius: 18,
-              background: "#171020",
-              border: "1px solid #49345e"
-            }}
-          >
-            <div
-              style={{
-                color: "#bd91ff",
-                fontSize: 13,
-                fontWeight: 800,
-                letterSpacing: 2
-              }}
-            >
+        <main style={{
+          minHeight: "100vh",
+          display: "grid",
+          placeItems: "center",
+          padding: 24,
+          background: "#0b0711",
+          color: "#fff",
+          fontFamily: "Arial, sans-serif"
+        }}>
+          <section style={{
+            width: "100%",
+            maxWidth: 440,
+            padding: 25,
+            borderRadius: 18,
+            background: "#171020",
+            border: "1px solid #49345e"
+          }}>
+            <div style={{
+              color: "#bd91ff",
+              fontSize: 13,
+              fontWeight: 800,
+              letterSpacing: 2
+            }}>
               MOSCAT
             </div>
 
             <h2>Something went wrong</h2>
 
-            <p
-              style={{
-                color: "#c6b9d3",
-                fontSize: 13,
-                lineHeight: 1.7,
-                overflowWrap: "anywhere"
-              }}
-            >
+            <p style={{
+              color: "#c6b9d3",
+              fontSize: 13,
+              lineHeight: 1.7,
+              overflowWrap: "anywhere"
+            }}>
               {this.state.message}
             </p>
 
@@ -288,6 +279,10 @@ function AppRoutes() {
           <Route
             path="/dashboard/profile"
             element={<Private><Profile /></Private>}
+          />
+          <Route
+            path="/dashboard/profile-settings"
+            element={<Private><ProfileSettings /></Private>}
           />
           <Route
             path="/dashboard/referrals"
