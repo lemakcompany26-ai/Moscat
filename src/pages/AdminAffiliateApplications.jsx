@@ -7,7 +7,7 @@ import {
   CreditCard, Search, X, Banknote, Users, Receipt,
   ExternalLink
 } from "lucide-react";
-import { adminSupabase } from "../lib/adminSupabase";
+import { adminSupabase as supabase } from "../lib/adminSupabase";
 
 const ADMIN_EMAIL = "developer.mosco.dev@gmail.com";
 
