@@ -1,21 +1,28 @@
-src/pages/AdminDashboardNew.css
+
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { supabase } from "../lib/supabase";
+import { adminSupabase } from "../lib/adminSupabase";
 import "./AdminDashboardNew.css";
 
-const money = value => "₦" + Number(value || 0).toLocaleString("en-NG", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2
-});
+const ADMIN_EMAIL = "developer.mosco.dev@gmail.com";
 
-const date = value => value ? new Date(value).toLocaleString("en-NG", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit"
-}) : "—";
+const money = value =>
+  "₦" +
+  Number(value || 0).toLocaleString("en-NG", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+
+const date = value =>
+  value
+    ? new Date(value).toLocaleString("en-NG", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      })
+    : "—";
 
 const navigation = [
   ["Overview", "/admin", "◫"],
@@ -28,8 +35,36 @@ const navigation = [
   ["Settings", "/admin/settings", "⚙"]
 ];
 
+function isAdministrator(user) {
+  return (
+    user?.email?.toLowerCase() === ADMIN_EMAIL &&
+    user?.app_metadata?.role === "admin"
+  );
+}
+
+function friendlyError(error) {
+  const message = String(error?.message || "").toLowerCase();
+
+  if (
+    message.includes("permission denied") ||
+    message.includes("row-level security")
+  ) {
+    return "Administrator access could not be verified for some dashboard information.";
+  }
+
+  if (
+    message.includes("network") ||
+    message.includes("fetch")
+  ) {
+    return "Unable to connect to MOSCAT. Check your internet connection and try again.";
+  }
+
+  return error?.message || "Unable to load the administrator dashboard.";
+}
+
 export default function AdminDashboard() {
   const location = useLocation();
+
   const [admin, setAdmin] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -63,51 +98,74 @@ export default function AdminDashboard() {
     setMessage("");
 
     try {
-      const results = await Promise.all([
-        supabase.auth.getUser(),
+      const auth = await adminSupabase.auth.getUser();
 
-        supabase.from("profiles")
+      if (auth.error) throw auth.error;
+
+      const currentAdmin = auth.data?.user;
+
+      if (!isAdministrator(currentAdmin)) {
+        setAdmin(null);
+        setMessage(
+          "Administrator access is required. Please sign in again."
+        );
+        setLoading(false);
+        return;
+      }
+
+      setAdmin(currentAdmin);
+
+      const results = await Promise.all([
+        adminSupabase
+          .from("profiles")
           .select("id", { count: "exact", head: true }),
 
-        supabase.from("wallets")
+        adminSupabase
+          .from("wallets")
           .select("balance"),
 
-        supabase.from("wallet_transactions")
+        adminSupabase
+          .from("wallet_transactions")
           .select("id,user_id,type,amount,status,reference,created_at")
           .order("created_at", { ascending: false })
           .limit(100),
 
-        supabase.from("bill_orders")
+        adminSupabase
+          .from("bill_orders")
           .select("id")
           .order("created_at", { ascending: false })
           .limit(100),
 
-        supabase.from("otp_orders")
+        adminSupabase
+          .from("otp_orders")
           .select("id")
           .order("created_at", { ascending: false })
           .limit(100),
 
-        supabase.from("promo_codes")
+        adminSupabase
+          .from("promo_codes")
           .select("*")
           .order("created_at", { ascending: false })
           .limit(15),
 
-        supabase.from("reviews")
+        adminSupabase
+          .from("reviews")
           .select("id", { count: "exact", head: true })
           .eq("status", "pending"),
 
-        supabase.from("moscat_support_messages")
+        adminSupabase
+          .from("moscat_support_messages")
           .select("id", { count: "exact", head: true })
           .eq("sender_role", "user")
           .eq("status", "escalated_to_admin"),
 
-        supabase.from("affiliate_applications")
+        adminSupabase
+          .from("affiliate_applications")
           .select("id", { count: "exact", head: true })
           .eq("status", "pending")
       ]);
 
       const [
-        auth,
         customers,
         wallets,
         tx,
@@ -119,17 +177,10 @@ export default function AdminDashboard() {
         affiliates
       ] = results;
 
-      if (auth.error) throw auth.error;
-
-      setAdmin(auth.data?.user || null);
-
-      const failed = results.slice(1).find(x => x.error);
+      const failed = results.find(result => result.error);
 
       if (failed) {
-        setMessage(
-          "Some dashboard information could not load: " +
-          failed.error.message
-        );
+        throw failed.error;
       }
 
       const transactions = tx.data || [];
@@ -144,16 +195,20 @@ export default function AdminDashboard() {
         customers: customers.count || 0,
 
         walletBalance: walletRows.reduce(
-          (n, x) => n + Number(x.balance || 0), 0
+          (total, item) =>
+            total + Number(item.balance || 0),
+          0
         ),
 
         successfulCredits: transactions
-          .filter(x =>
-            x.type === "credit" &&
-            x.status === "successful"
+          .filter(item =>
+            item.type === "credit" &&
+            item.status === "successful"
           )
           .reduce(
-            (n, x) => n + Number(x.amount || 0), 0
+            (total, item) =>
+              total + Number(item.amount || 0),
+            0
           ),
 
         transactions: transactions.length,
@@ -163,31 +218,35 @@ export default function AdminDashboard() {
 
       const ids = [
         ...new Set(
-          transactions.map(x => x.user_id).filter(Boolean)
+          transactions
+            .map(item => item.user_id)
+            .filter(Boolean)
         )
       ];
 
       let profiles = [];
 
       if (ids.length) {
-        const result = await supabase
+        const profileResult = await adminSupabase
           .from("profiles")
           .select("id,full_name,username")
           .in("id", ids);
 
-        if (!result.error) profiles = result.data || [];
+        if (!profileResult.error) {
+          profiles = profileResult.data || [];
+        }
       }
 
-      const map = Object.fromEntries(
-        profiles.map(x => [x.id, x])
+      const profileMap = Object.fromEntries(
+        profiles.map(item => [item.id, item])
       );
 
       setActivity(
-        transactions.slice(0, 10).map(x => ({
-          ...x,
+        transactions.slice(0, 10).map(item => ({
+          ...item,
           customer:
-            map[x.user_id]?.full_name ||
-            map[x.user_id]?.username ||
+            profileMap[item.user_id]?.full_name ||
+            profileMap[item.user_id]?.username ||
             "MOSCAT customer"
         }))
       );
@@ -195,20 +254,32 @@ export default function AdminDashboard() {
       setPromos(promoData);
 
     } catch (error) {
-      setMessage(
-        error.message || "Unable to load the admin dashboard."
-      );
+      console.error("[MOSCAT ADMIN DASHBOARD]", error);
+      setMessage(friendlyError(error));
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadDashboard();
+    let active = true;
+
+    const run = async () => {
+      if (!active) return;
+      await loadDashboard();
+    };
+
+    run();
+
+    return () => {
+      active = false;
+    };
   }, [loadDashboard]);
 
   useEffect(() => {
-    const channel = supabase
+    let active = true;
+
+    const channel = adminSupabase
       .channel("moscat-admin-dashboard-support-count")
       .on(
         "postgres_changes",
@@ -218,34 +289,54 @@ export default function AdminDashboard() {
           table: "moscat_support_messages"
         },
         () => {
-          loadDashboard();
+          if (active) loadDashboard();
         }
       )
       .subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      active = false;
+      adminSupabase.removeChannel(channel);
     };
   }, [loadDashboard]);
 
   async function createPromo(event) {
     event.preventDefault();
 
-    if (!admin?.id) {
-      return setMessage(
-        "Your administrator session could not be verified."
-      );
+    if (!isAdministrator(admin)) {
+      setMessage("Administrator access is required.");
+      return;
     }
 
     const code = form.code.trim().toUpperCase();
 
-    if (!code) return setMessage("Enter a promo code.");
+    if (!code) {
+      setMessage("Enter a promo code.");
+      return;
+    }
+
+    if (
+      form.limit &&
+      (!Number.isInteger(Number(form.limit)) ||
+        Number(form.limit) < 1)
+    ) {
+      setMessage("Enter a valid maximum user limit.");
+      return;
+    }
+
+    if (
+      Number(form.bonus) < 0 ||
+      Number(form.minimum) < 0
+    ) {
+      setMessage("Promo amounts cannot be negative.");
+      return;
+    }
 
     setSaving(true);
     setMessage("");
 
     try {
-      const { error } = await supabase
+      const { error } = await adminSupabase
         .from("promo_codes")
         .insert({
           code,
@@ -277,34 +368,49 @@ export default function AdminDashboard() {
       await loadDashboard();
 
     } catch (error) {
-      setMessage(
-        error.message || "Could not create the promo campaign."
-      );
+      console.error("[MOSCAT PROMO CREATE]", error);
+      setMessage(friendlyError(error));
     } finally {
       setSaving(false);
     }
   }
 
   async function togglePromo(promo) {
-    const { error } = await supabase
-      .from("promo_codes")
-      .update({ is_active: !promo.is_active })
-      .eq("id", promo.id);
+    if (!isAdministrator(admin)) {
+      setMessage("Administrator access is required.");
+      return;
+    }
 
-    if (error) return setMessage(error.message);
+    try {
+      const { error } = await adminSupabase
+        .from("promo_codes")
+        .update({
+          is_active: !promo.is_active
+        })
+        .eq("id", promo.id);
 
-    setMessage(
-      promo.is_active
-        ? "Promo campaign deactivated."
-        : "Promo campaign activated."
-    );
+      if (error) throw error;
 
-    await loadDashboard();
+      setMessage(
+        promo.is_active
+          ? "Promo campaign deactivated."
+          : "Promo campaign activated."
+      );
+
+      await loadDashboard();
+
+    } catch (error) {
+      console.error("[MOSCAT PROMO UPDATE]", error);
+      setMessage(friendlyError(error));
+    }
   }
 
   async function signOutAdmin() {
-    await supabase.auth.signOut();
-    window.location.href = "/admin/login";
+    try {
+      await adminSupabase.auth.signOut();
+    } finally {
+      window.location.replace("/admin/login");
+    }
   }
 
   return (
@@ -318,7 +424,9 @@ export default function AdminDashboard() {
           </span>
         </Link>
 
-        <div className="ma-new-nav-label">WORKSPACE</div>
+        <div className="ma-new-nav-label">
+          WORKSPACE
+        </div>
 
         <nav className="ma-new-nav">
           {navigation.map(([label, path, symbol]) => (
@@ -357,12 +465,16 @@ export default function AdminDashboard() {
 
         <div className="ma-new-sidebar-bottom">
           <div className="ma-new-avatar">
-            {(admin?.email || "A").charAt(0).toUpperCase()}
+            {(admin?.email || "A")
+              .charAt(0)
+              .toUpperCase()}
           </div>
 
           <div className="ma-new-admin-info">
             <b>Administrator</b>
-            <small>{admin?.email || "Admin account"}</small>
+            <small>
+              {admin?.email || "Admin account"}
+            </small>
           </div>
 
           <button
@@ -380,7 +492,9 @@ export default function AdminDashboard() {
           <div>
             <span>CONTROL CENTRE / OVERVIEW</span>
             <h1>Dashboard</h1>
-            <p>Manage your MOSCAT financial operations.</p>
+            <p>
+              Manage your MOSCAT financial operations.
+            </p>
           </div>
 
           <div className="ma-new-header-actions">
@@ -402,10 +516,14 @@ export default function AdminDashboard() {
           {navigation.map(([label, path]) => (
             <Link key={path} to={path}>
               {label}
-              {path === "/admin/support" && supportCount > 0
+
+              {path === "/admin/support" &&
+              supportCount > 0
                 ? ` (${supportCount})`
                 : ""}
-              {path === "/admin/affiliates" && affiliateCount > 0
+
+              {path === "/admin/affiliates" &&
+              affiliateCount > 0
                 ? ` (${affiliateCount})`
                 : ""}
             </Link>
@@ -470,7 +588,9 @@ export default function AdminDashboard() {
           {[
             [
               "REGISTERED CUSTOMERS",
-              loading ? "—" : stats.customers.toLocaleString(),
+              loading
+                ? "—"
+                : stats.customers.toLocaleString(),
               "Customer profiles",
               "/admin/users",
               "Manage customers →"
@@ -525,7 +645,10 @@ export default function AdminDashboard() {
               "Review applications →"
             ]
           ].map(([label, value, desc, path, action]) => (
-            <article className="ma-new-stat" key={label}>
+            <article
+              className="ma-new-stat"
+              key={label}
+            >
               <div>
                 <span>{label}</span>
                 <i>✦</i>
@@ -537,7 +660,9 @@ export default function AdminDashboard() {
               {path ? (
                 <Link to={path}>{action}</Link>
               ) : (
-                <small className="ma-new-muted">{action}</small>
+                <small className="ma-new-muted">
+                  {action}
+                </small>
               )}
             </article>
           ))}
@@ -557,8 +682,12 @@ export default function AdminDashboard() {
 
           <div className="ma-new-support-summary">
             <div>
-              <strong>{loading ? "—" : supportCount}</strong>
-              <span>Messages waiting for human support</span>
+              <strong>
+                {loading ? "—" : supportCount}
+              </strong>
+              <span>
+                Messages waiting for human support
+              </span>
             </div>
 
             <p>
@@ -628,7 +757,9 @@ export default function AdminDashboard() {
                           <span
                             className={
                               "ma-new-status " +
-                              String(item.status || "pending").toLowerCase()
+                              String(
+                                item.status || "pending"
+                              ).toLowerCase()
                             }
                           >
                             {item.status || "Pending"}
@@ -713,9 +844,11 @@ export default function AdminDashboard() {
                 </span>
 
                 <strong>
-                  {path === "/admin/support" && supportCount > 0
+                  {path === "/admin/support" &&
+                  supportCount > 0
                     ? supportCount
-                    : path === "/admin/affiliates" && affiliateCount > 0
+                    : path === "/admin/affiliates" &&
+                      affiliateCount > 0
                     ? affiliateCount
                     : "→"}
                 </strong>
@@ -749,10 +882,10 @@ export default function AdminDashboard() {
               maxLength="32"
               placeholder="PROMO CODE"
               value={form.code}
-              onChange={e =>
+              onChange={event =>
                 setForm({
                   ...form,
-                  code: e.target.value.toUpperCase()
+                  code: event.target.value.toUpperCase()
                 })
               }
             />
@@ -760,10 +893,10 @@ export default function AdminDashboard() {
             <input
               placeholder="Campaign description"
               value={form.description}
-              onChange={e =>
+              onChange={event =>
                 setForm({
                   ...form,
-                  description: e.target.value
+                  description: event.target.value
                 })
               }
             />
@@ -773,8 +906,11 @@ export default function AdminDashboard() {
               min="1"
               placeholder="Maximum users"
               value={form.limit}
-              onChange={e =>
-                setForm({ ...form, limit: e.target.value })
+              onChange={event =>
+                setForm({
+                  ...form,
+                  limit: event.target.value
+                })
               }
             />
 
@@ -782,8 +918,11 @@ export default function AdminDashboard() {
               type="datetime-local"
               aria-label="Campaign expiry"
               value={form.expiry}
-              onChange={e =>
-                setForm({ ...form, expiry: e.target.value })
+              onChange={event =>
+                setForm({
+                  ...form,
+                  expiry: event.target.value
+                })
               }
             />
 
@@ -793,8 +932,11 @@ export default function AdminDashboard() {
               step="0.01"
               placeholder="Signup bonus ₦"
               value={form.bonus}
-              onChange={e =>
-                setForm({ ...form, bonus: e.target.value })
+              onChange={event =>
+                setForm({
+                  ...form,
+                  bonus: event.target.value
+                })
               }
             />
 
@@ -804,8 +946,11 @@ export default function AdminDashboard() {
               step="0.01"
               placeholder="Minimum funding ₦"
               value={form.minimum}
-              onChange={e =>
-                setForm({ ...form, minimum: e.target.value })
+              onChange={event =>
+                setForm({
+                  ...form,
+                  minimum: event.target.value
+                })
               }
             />
 
@@ -818,7 +963,10 @@ export default function AdminDashboard() {
 
           <div className="ma-new-promo-list">
             {promos.map(promo => (
-              <div className="ma-new-promo-row" key={promo.id}>
+              <div
+                className="ma-new-promo-row"
+                key={promo.id}
+              >
                 <div>
                   <b>{promo.code}</b>
                   <small>
@@ -837,7 +985,9 @@ export default function AdminDashboard() {
                 <span
                   className={
                     "ma-new-status " +
-                    (promo.is_active ? "successful" : "failed")
+                    (promo.is_active
+                      ? "successful"
+                      : "failed")
                   }
                 >
                   {promo.is_active ? "ACTIVE" : "INACTIVE"}
@@ -847,7 +997,9 @@ export default function AdminDashboard() {
                   type="button"
                   onClick={() => togglePromo(promo)}
                 >
-                  {promo.is_active ? "Deactivate" : "Activate"}
+                  {promo.is_active
+                    ? "Deactivate"
+                    : "Activate"}
                 </button>
               </div>
             ))}
