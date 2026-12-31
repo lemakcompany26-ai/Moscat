@@ -1,7 +1,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { adminSupabase as supabase } from "../lib/adminSupabase";
+import { adminSupabase } from "../lib/adminSupabase";
 
 import "./AdminDashboardNew.css";
 
