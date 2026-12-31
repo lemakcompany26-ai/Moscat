@@ -20,6 +20,8 @@ import Profile from "./pages/Profile";
 import Referrals from "./pages/Referrals";
 import Notifications from "./pages/Notifications";
 import Support from "./pages/Support";
+import AffiliateApplication from "./pages/AffiliateApplication";
+import LoginSettings from "./pages/LoginSettings";
 
 import SmsOtp from "./pages/SmsOtp";
 import OrdersPage from "./pages/OrdersPage";
@@ -56,6 +58,7 @@ import AdminSettings from "./pages/AdminSettings";
 import AdminReviews from "./pages/AdminReviews";
 import AdminSupport from "./pages/AdminSupport";
 import AdminAnnouncements from "./pages/AdminAnnouncements";
+import AdminAffiliateApplications from "./pages/AdminAffiliateApplications";
 
 import AdminRoute from "./components/AdminRoute";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -173,6 +176,15 @@ export default function App() {
         <Route
           path="/dashboard/api-keys"
           element={<Private><DeveloperKeys /></Private>}
+        />
+
+        <Route
+          path="/dashboard/affiliate-application"
+          element={<Private><AffiliateApplication /></Private>}
+        />
+        <Route
+          path="/dashboard/login-settings"
+          element={<Private><LoginSettings /></Private>}
         />
 
         <Route
@@ -343,6 +355,10 @@ export default function App() {
         <Route
           path="/admin/announcements"
           element={<Admin><AdminAnnouncements /></Admin>}
+        />
+        <Route
+          path="/admin/affiliates"
+          element={<Admin><AdminAffiliateApplications /></Admin>}
         />
 
         <Route path="*" element={<NotFound />} />
