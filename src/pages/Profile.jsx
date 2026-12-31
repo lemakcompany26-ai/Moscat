@@ -580,8 +580,59 @@ export default function Profile() {
             max-width: 48px;
             flex-basis: 48px;
           }
-        }
-      `}</style>
+      
+/* MOSCAT profile header layout lock */
+.mos-settings-profile {
+  display: flex !important;
+  align-items: center !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  gap: 14px !important;
+}
+
+.mos-settings-profile .mos-settings-avatar {
+  width: 64px !important;
+  height: 64px !important;
+  min-width: 64px !important;
+  min-height: 64px !important;
+  max-width: 64px !important;
+  max-height: 64px !important;
+  flex: 0 0 64px !important;
+  aspect-ratio: 1 / 1 !important;
+  display: grid !important;
+  place-items: center !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  overflow: hidden !important;
+  line-height: 1 !important;
+}
+
+.mos-settings-profile .mos-settings-avatar img {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border-radius: 50% !important;
+}
+
+.mos-settings-profile .mos-settings-user {
+  min-width: 0 !important;
+  flex: 1 1 0% !important;
+  overflow: hidden !important;
+}
+
+.mos-settings-profile .mos-settings-user small {
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+}
+{
+ `}</style>
 
       <div className="mos-settings">
         <section className="mos-settings-profile">
