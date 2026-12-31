@@ -1,6 +1,6 @@
 
 import React,{useState} from "react";
-import {supabase} from "../lib/supabase";
+import { adminSupabase as supabase } from "../lib/adminSupabase";
 
 const options=[
  ["fleexa-sms","Fleexa · SMS OTP"],
