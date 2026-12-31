@@ -1,6 +1,6 @@
 
 import React, { useCallback, useEffect, useState } from "react";
-import { supabase } from "../lib/supabase";
+import { adminSupabase as supabase } from "../lib/adminSupabase";
 
 const SERVICES = [
   ["fleexa", "server_1", "sms-otp", "SMS OTP · Server 1"],
