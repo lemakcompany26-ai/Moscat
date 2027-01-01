@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
@@ -8,17 +9,49 @@ import {
 import "../components/AuthPage.css";
 import "../components/AuthExperience.css";
 
-const CUSTOMER_EXPIRY_KEY =
-  "moscat_customer_expires_at";
-
-const CUSTOMER_SESSION_DURATION =
-  20 * 60 * 1000;
+const CUSTOMER_EXPIRY_KEY = "moscat_customer_expires_at";
+const CUSTOMER_SESSION_DURATION = 20 * 60 * 1000;
+const REFERRAL_KEY = "moscat_pending_referral_code";
 
 function startCustomerSession() {
   localStorage.setItem(
     CUSTOMER_EXPIRY_KEY,
     String(Date.now() + CUSTOMER_SESSION_DURATION)
   );
+}
+
+function getReferralCode() {
+  const urlCode =
+    new URLSearchParams(window.location.search)
+      .get("ref")
+      ?.trim()
+      .toUpperCase() || "";
+
+  const sessionCode =
+    sessionStorage.getItem(REFERRAL_KEY) || "";
+
+  const localCode =
+    localStorage.getItem(REFERRAL_KEY) || "";
+
+  const code = (
+    urlCode ||
+    sessionCode ||
+    localCode
+  )
+    .trim()
+    .toUpperCase();
+
+  if (code) {
+    sessionStorage.setItem(REFERRAL_KEY, code);
+    localStorage.setItem(REFERRAL_KEY, code);
+  }
+
+  return code;
+}
+
+function clearReferralCode() {
+  sessionStorage.removeItem(REFERRAL_KEY);
+  localStorage.removeItem(REFERRAL_KEY);
 }
 
 export default function ProfileCompletion() {
@@ -54,38 +87,16 @@ export default function ProfileCompletion() {
 
         if (!active) return;
 
-        if (
-          currentUser.app_metadata?.role === "admin"
-        ) {
+        if (currentUser.app_metadata?.role === "admin") {
           await supabase.auth.signOut();
-
           navigate("/login", { replace: true });
           return;
         }
 
         setUser(currentUser);
 
-        const urlCode =
-          new URLSearchParams(window.location.search)
-            .get("ref")
-            ?.trim()
-            .toUpperCase() || "";
-
-        const storedCode =
-          sessionStorage.getItem(
-            "moscat_pending_referral_code"
-          ) || "";
-
+        const code = getReferralCode();
         const meta = currentUser.user_metadata || {};
-
-        const code = (
-          urlCode ||
-          storedCode ||
-          meta.referral_code ||
-          ""
-        )
-          .trim()
-          .toUpperCase();
 
         setReferralCode(code);
 
@@ -95,47 +106,46 @@ export default function ProfileCompletion() {
         const metadataUsername =
           meta.username || "";
 
-        // Look up the existing profile before showing the form.
-        // Existing Google users with a completed profile go
-        // directly to the dashboard.
-        let existingProfile = null;
+        const {
+          data: existingProfile,
+          error: profileError,
+        } = await supabase
+          .from("profiles")
+          .select(
+            "id,full_name,username,profile_completed"
+          )
+          .eq("id", currentUser.id)
+          .maybeSingle();
 
-        const { data: profile, error: profileError } =
-          await supabase
-            .from("profiles")
-            .select(
-              "id,full_name,username,profile_completed"
-            )
-            .eq("id", currentUser.id)
-            .maybeSingle();
-
-        if (!profileError) {
-          existingProfile = profile;
-        }
+        if (profileError) throw profileError;
 
         if (!active) return;
 
-        const savedName =
-          existingProfile?.full_name ||
-          metadataName;
+        // The database flag is the only authority for completion.
+        // Google metadata containing a name or username is not
+        // sufficient to bypass this screen.
+        if (existingProfile?.profile_completed === true) {
+          // If a referral code was carried through Google OAuth,
+          // attempt attribution before leaving this page.
+          if (code) {
+            const { error: referralError } =
+              await supabase.rpc(
+                "moscat_attach_referral",
+                {
+                  p_referral_code: code,
+                }
+              );
 
-        const savedUsername =
-          existingProfile?.username ||
-          metadataUsername;
+            if (referralError) {
+              throw new Error(
+                "Your profile is complete, but your referral could not be linked yet. Please try again."
+              );
+            }
 
-        const profileIsComplete =
-          existingProfile?.profile_completed === true ||
-          Boolean(
-            savedName?.trim() &&
-            savedUsername?.trim()
-          );
+            clearReferralCode();
+          }
 
-        if (profileIsComplete) {
           startCustomerSession();
-
-          sessionStorage.removeItem(
-            "moscat_pending_referral_code"
-          );
 
           navigate("/dashboard", {
             replace: true,
@@ -146,8 +156,12 @@ export default function ProfileCompletion() {
         }
 
         setForm({
-          full_name: savedName,
-          username: savedUsername,
+          full_name:
+            existingProfile?.full_name ||
+            metadataName,
+          username:
+            existingProfile?.username ||
+            metadataUsername,
           promo_code: meta.promo_code || "",
         });
       } catch (error) {
@@ -225,37 +239,55 @@ export default function ProfileCompletion() {
         .toUpperCase();
 
       if (full_name.length < 3) {
-        throw Error("Enter your full name.");
+        throw new Error("Enter your full name.");
       }
 
       if (!/^[a-z0-9_]{3,30}$/.test(username)) {
-        throw Error(
+        throw new Error(
           "Username must be 3–30 characters using letters, numbers or underscores."
         );
       }
 
       if (promo_code && !(await checkPromo())) {
-        throw Error(
+        throw new Error(
           "This promo code is invalid or inactive."
         );
       }
 
-      // Save profile details to authentication metadata.
+      // Keep the referral code available through profile saving
+      // and OAuth/session transitions.
+      const activeReferralCode =
+        referralCode || getReferralCode();
+
+      if (activeReferralCode) {
+        sessionStorage.setItem(
+          REFERRAL_KEY,
+          activeReferralCode
+        );
+
+        localStorage.setItem(
+          REFERRAL_KEY,
+          activeReferralCode
+        );
+      }
+
+      // Update authentication metadata.
       const { error: metaError } =
         await supabase.auth.updateUser({
           data: {
             full_name,
             username,
             promo_code,
-            ...(referralCode
-              ? { referral_code: referralCode }
+            ...(activeReferralCode
+              ? { referral_code: activeReferralCode }
               : {}),
           },
         });
 
       if (metaError) throw metaError;
 
-      // Save the customer's profile.
+      // Save the profile and mark it complete only after
+      // the user has submitted valid details.
       const { error: profileError } =
         await supabase.from("profiles").upsert(
           {
@@ -272,24 +304,26 @@ export default function ProfileCompletion() {
 
       if (profileError) throw profileError;
 
-      if (referralCode) {
-        const { error: refError } =
+      // Attach the referral to this authenticated user.
+      if (activeReferralCode) {
+        const { error: referralError } =
           await supabase.rpc(
             "moscat_attach_referral",
             {
-              p_referral_code: referralCode,
+              p_referral_code: activeReferralCode,
             }
           );
 
-        if (refError) throw refError;
+        if (referralError) {
+          // Keep the referral code so attribution can be retried.
+          throw new Error(
+            "Your profile was saved, but the referral could not be linked. Please contact support before continuing."
+          );
+        }
 
-        sessionStorage.removeItem(
-          "moscat_pending_referral_code"
-        );
+        clearReferralCode();
       }
 
-      // Start the 20-minute customer session only after
-      // the profile has been saved successfully.
       startCustomerSession();
 
       navigate("/dashboard", {
