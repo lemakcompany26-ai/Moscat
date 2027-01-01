@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { App as CapacitorApp } from "@capacitor/app";
@@ -7,12 +8,20 @@ import { supabase } from "../lib/supabase";
 
 const CUSTOMER_EXPIRY_KEY = "moscat_customer_expires_at";
 const CUSTOMER_SESSION_DURATION = 20 * 60 * 1000;
+const REFERRAL_KEY = "moscat_pending_referral_code";
 
 function startCustomerSession() {
   localStorage.setItem(
     CUSTOMER_EXPIRY_KEY,
     String(Date.now() + CUSTOMER_SESSION_DURATION)
   );
+}
+
+function preserveReferralCode(code) {
+  if (!code) return;
+
+  sessionStorage.setItem(REFERRAL_KEY, code);
+  localStorage.setItem(REFERRAL_KEY, code);
 }
 
 export default function NativeAuthRedirectHandler() {
@@ -49,11 +58,11 @@ export default function NativeAuthRedirectHandler() {
 
       const query = new URLSearchParams({
         provider: safeProvider,
-        reference
+        reference,
       });
 
       navigate(`/dashboard/wallet?${query.toString()}`, {
-        replace: true
+        replace: true,
       });
     };
 
@@ -65,7 +74,7 @@ export default function NativeAuthRedirectHandler() {
 
       const {
         data: { user },
-        error: userError
+        error: userError,
       } = await supabase.auth.getUser();
 
       if (userError) throw userError;
@@ -79,15 +88,23 @@ export default function NativeAuthRedirectHandler() {
         throw new Error("Please use the administrator login.");
       }
 
+      const referralCode =
+        sessionStorage.getItem(REFERRAL_KEY) ||
+        localStorage.getItem(REFERRAL_KEY) ||
+        "";
+
+      preserveReferralCode(referralCode.trim().toUpperCase());
+
       const { data: profile, error: profileError } =
         await supabase
           .from("profiles")
-          .select("id, full_name, username, profile_completed")
+          .select("id, profile_completed")
           .eq("id", user.id)
           .maybeSingle();
 
       if (profileError) {
         console.error("MOSCAT profile lookup failed:", profileError);
+
         throw new Error(
           "We signed you in, but could not verify your profile. Please try again."
         );
@@ -95,44 +112,27 @@ export default function NativeAuthRedirectHandler() {
 
       if (!active) return;
 
-      const metadata = user.user_metadata || {};
-
-      const savedName =
-        profile?.full_name ||
-        metadata.full_name ||
-        metadata.name ||
-        "";
-
-      const savedUsername =
-        profile?.username ||
-        metadata.username ||
-        "";
-
-      const profileComplete =
-        profile?.profile_completed === true ||
-        Boolean(savedName.trim() && savedUsername.trim());
-
       await closeBrowser();
 
       if (!active) return;
 
+      const profileComplete =
+        profile?.profile_completed === true;
+
       if (profileComplete) {
         startCustomerSession();
 
-        sessionStorage.removeItem(
-          "moscat_pending_referral_code"
-        );
-
         navigate("/dashboard", {
           replace: true,
-          state: { welcome: false }
+          state: { welcome: false },
         });
 
         return;
       }
 
       navigate("/complete-profile", {
-        replace: true
+        replace: true,
+        state: { googleSignup: true },
       });
     };
 
@@ -192,14 +192,13 @@ export default function NativeAuthRedirectHandler() {
             state: {
               oauthError:
                 error?.message ||
-                "Google sign-in could not be completed."
-            }
+                "Google sign-in could not be completed.",
+            },
           });
         }
       }
     };
 
-    // Handle payment returns without mixing website and app destinations.
     try {
       const currentUrl = new URL(window.location.href);
 
@@ -235,11 +234,11 @@ export default function NativeAuthRedirectHandler() {
           } else {
             const query = new URLSearchParams({
               provider,
-              reference
+              reference,
             });
 
             navigate(`/dashboard/wallet?${query.toString()}`, {
-              replace: true
+              replace: true,
             });
           }
         }
@@ -254,11 +253,15 @@ export default function NativeAuthRedirectHandler() {
     if (Capacitor.isNativePlatform()) {
       CapacitorApp.addListener("appUrlOpen", ({ url }) => {
         handleCallback(url);
-      }).then((handle) => {
-        listenerHandle = handle;
+      })
+        .then((handle) => {
+          listenerHandle = handle;
 
-        if (!active) handle.remove();
-      });
+          if (!active) handle.remove();
+        })
+        .catch((error) => {
+          console.error("MOSCAT app URL listener failed:", error);
+        });
 
       CapacitorApp.getLaunchUrl()
         .then((launch) => {
@@ -289,7 +292,7 @@ export default function NativeAuthRedirectHandler() {
         placeItems: "center",
         padding: 22,
         background: "rgba(8, 5, 14, 0.96)",
-        color: "#ffffff"
+        color: "#ffffff",
       }}
     >
       <div
@@ -300,7 +303,7 @@ export default function NativeAuthRedirectHandler() {
           borderRadius: 22,
           background: "#171020",
           border: "1px solid rgba(167, 110, 230, 0.35)",
-          textAlign: "center"
+          textAlign: "center",
         }}
       >
         <div style={{ fontSize: 34, marginBottom: 12 }}>✓</div>
@@ -323,7 +326,7 @@ export default function NativeAuthRedirectHandler() {
             background: "#8b5cf6",
             color: "#ffffff",
             textDecoration: "none",
-            fontWeight: 700
+            fontWeight: 700,
           }}
         >
           Return to MOSCAT app
