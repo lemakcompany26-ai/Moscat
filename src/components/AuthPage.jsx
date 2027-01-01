@@ -22,12 +22,31 @@ import { MoscatLogo, MoscatAvatar } from "./MoscatBrand";
 import "./AuthPage.css";
 import "./AuthExperience.css";
 
+const REFERRAL_KEY = "moscat_pending_referral_code";
+
 const rules = [
   ["length", (p) => p.length >= 8, "At least 8 characters"],
   ["number", (p) => /[0-9]/.test(p), "One number"],
   ["lower", (p) => /[a-z]/.test(p), "One lowercase letter"],
   ["upper", (p) => /[A-Z]/.test(p), "One uppercase letter"],
 ];
+
+function getReferralCode() {
+  const params = new URLSearchParams(window.location.search);
+  return (
+    params.get("ref") ||
+    sessionStorage.getItem(REFERRAL_KEY) ||
+    localStorage.getItem(REFERRAL_KEY) ||
+    ""
+  ).trim().toUpperCase();
+}
+
+function preserveReferralCode(code) {
+  if (!code) return;
+
+  sessionStorage.setItem(REFERRAL_KEY, code);
+  localStorage.setItem(REFERRAL_KEY, code);
+}
 
 export default function AuthPage({ type = "login" }) {
   const nav = useNavigate();
@@ -63,8 +82,6 @@ export default function AuthPage({ type = "login" }) {
 
   const verifying = step.startsWith("verify");
 
-  // Determine whether a Google-authenticated customer needs
-  // to complete their profile before entering the dashboard.
   async function routeAuthenticatedUser(user, welcome = false) {
     if (!user || routingUser.current) return;
 
@@ -80,31 +97,20 @@ export default function AuthPage({ type = "login" }) {
     routingUser.current = true;
 
     try {
-      startCustomerSession();
-
-      let profileComplete = false;
-
-      const { data: profile, error: profileError } = await supabase
+      const { data: profile, error } = await supabase
         .from("profiles")
-        .select("username, full_name")
+        .select("profile_completed")
         .eq("id", user.id)
         .maybeSingle();
 
-      if (!profileError && profile) {
-        profileComplete =
-          Boolean(profile.username?.trim()) &&
-          Boolean(profile.full_name?.trim());
-      } else {
-        const metadata = user.user_metadata || {};
+      if (error) throw error;
 
-        profileComplete =
-          Boolean(metadata.username?.trim()) &&
-          Boolean(
-            (metadata.full_name || metadata.name || "").trim()
-          );
-      }
+      const profileComplete =
+        profile?.profile_completed === true;
 
       if (profileComplete) {
+        startCustomerSession();
+
         nav("/dashboard", {
           replace: true,
           state: { welcome },
@@ -126,12 +132,12 @@ export default function AuthPage({ type = "login" }) {
     }
   }
 
-  // Restore sessions and listen for Google OAuth completion.
   useEffect(() => {
     if (type !== "login") return;
 
     let active = true;
     let authSubscription;
+    let appListener;
 
     async function restoreCustomerSession() {
       try {
@@ -194,32 +200,36 @@ export default function AuthPage({ type = "login" }) {
 
     restoreCustomerSession();
 
-    let appListener;
-
     if (Capacitor.isNativePlatform()) {
-      CapacitorApp.addListener("appStateChange", async ({ isActive }) => {
-        if (!isActive || !active) return;
+      CapacitorApp.addListener(
+        "appStateChange",
+        async ({ isActive }) => {
+          if (!isActive || !active) return;
 
-        setBusy(false);
+          setBusy(false);
 
-        const { data: sessionData } = await supabase.auth.getSession();
+          const { data: sessionData } =
+            await supabase.auth.getSession();
 
-        if (
-          active &&
-          nativeGooglePending.current &&
-          sessionData?.session?.user
-        ) {
-          nativeGooglePending.current = false;
-          await routeAuthenticatedUser(
-            sessionData.session.user,
-            true
-          );
+          if (
+            active &&
+            nativeGooglePending.current &&
+            sessionData?.session?.user
+          ) {
+            nativeGooglePending.current = false;
+            await routeAuthenticatedUser(
+              sessionData.session.user,
+              true
+            );
+          }
         }
-      }).then((listener) => {
-        appListener = listener;
-      }).catch((error) => {
-        console.error("Native app listener failed:", error);
-      });
+      )
+        .then((listener) => {
+          appListener = listener;
+        })
+        .catch((error) => {
+          console.error("Native app listener failed:", error);
+        });
     }
 
     const onVisibilityChange = async () => {
@@ -228,7 +238,8 @@ export default function AuthPage({ type = "login" }) {
       if (nativeGooglePending.current) {
         setBusy(false);
 
-        const { data: sessionData } = await supabase.auth.getSession();
+        const { data: sessionData } =
+          await supabase.auth.getSession();
 
         if (sessionData?.session?.user) {
           nativeGooglePending.current = false;
@@ -319,11 +330,8 @@ export default function AuthPage({ type = "login" }) {
           throw Error("The promo code is invalid or inactive.");
         }
 
-        const referralCode =
-          new URLSearchParams(window.location.search)
-            .get("ref")
-            ?.trim()
-            .toUpperCase() || "";
+        const referralCode = getReferralCode();
+        preserveReferralCode(referralCode);
 
         const { error } = await supabase.auth.signUp({
           email,
@@ -475,18 +483,8 @@ export default function AuthPage({ type = "login" }) {
     routingUser.current = false;
 
     try {
-      const ref =
-        new URLSearchParams(window.location.search)
-          .get("ref")
-          ?.trim()
-          .toUpperCase() || "";
-
-      if (ref) {
-        sessionStorage.setItem(
-          "moscat_pending_referral_code",
-          ref
-        );
-      }
+      const ref = getReferralCode();
+      preserveReferralCode(ref);
 
       const isNative = Capacitor.isNativePlatform();
 
@@ -520,7 +518,6 @@ export default function AuthPage({ type = "login" }) {
           presentationStyle: "popover",
         });
 
-        // Do not leave the login button permanently loading.
         setBusy(false);
       }
     } catch (err) {
@@ -543,7 +540,10 @@ export default function AuthPage({ type = "login" }) {
 
       if (error) throw error;
 
-      const { data } = await supabase.auth.getUser();
+      const { data, error: userError } =
+        await supabase.auth.getUser();
+
+      if (userError) throw userError;
 
       if (data.user?.app_metadata?.role === "admin") {
         await supabase.auth.signOut();
